@@ -1,0 +1,252 @@
+/*
+ * The player's device. Shows whatever the TV tells it to, with big buttons.
+ */
+/* In ?local test mode every tab is a separate player, so keep identity per tab. */
+const idStore = LOCAL_MODE ? {
+  get(k, d) { try { const v = sessionStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+} : store;
+
+const Player = {
+  pid: null,
+  name: '',
+  code: '',
+  net: null,
+  view: null,
+  connected: false,
+  lastPong: 0,
+  draft: '',
+
+  start(code) {
+    document.title = 'Boxing Day Games';
+    this.pid = idStore.get('bdg-pid', null) || makeId();
+    idStore.set('bdg-pid', this.pid);
+    this.name = idStore.get('bdg-name', '');
+    this.code = (code || idStore.get('bdg-code', '') || '').toUpperCase();
+    Awake.init();
+    this.bindUi();
+    // If we've played before with this code and name, go straight in.
+    if (this.code && this.name && idStore.get('bdg-code', '') === this.code) this.join();
+    else this.renderJoin();
+  },
+
+  renderJoin(error = '') {
+    $('#app').innerHTML = `
+      <div class="player">
+        <div class="content">
+          <form class="joinform" id="joinForm" autocomplete="off">
+            <div class="title" style="font-size:1.6em">🎄 Boxing Day Games</div>
+            <label for="nameIn">Your name</label>
+            <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>
+            <label for="codeIn">Game code (on the TV)</label>
+            <input id="codeIn" class="code" maxlength="4" value="${esc(this.code)}" placeholder="ABCD" autocapitalize="characters" required>
+            ${error ? `<div style="color:var(--bad);font-weight:700">${esc(error)}</div>` : ''}
+            <button class="pbig" type="submit">Join the game ▶</button>
+          </form>
+        </div>
+      </div>`;
+    const nameIn = $('#nameIn');
+    if (!this.name) nameIn.focus();
+    $('#joinForm').addEventListener('submit', e => {
+      e.preventDefault();
+      this.name = cleanName($('#nameIn').value);
+      this.code = $('#codeIn').value.trim().toUpperCase();
+      if (!this.name || this.code.length !== 4) return;
+      idStore.set('bdg-name', this.name);
+      idStore.set('bdg-code', this.code);
+      this.join();
+    });
+  },
+
+  join() {
+    this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}` }, true);
+    this.net = Net.join(this.code, {
+      onOpen: () => { this.connected = true; this.lastPong = Date.now(); this.hello(); this.renderBanner(); },
+      onClose: () => { this.connected = false; this.renderBanner(); },
+      onMessage: m => this.onMessage(m),
+      onStatus: s => {
+        this.status = s;
+        if (s === 'nohost' && !this.view) {
+          this.renderMessage({ emoji: '🔎', head: "Can't find that game", text: `Is the TV showing code ${this.code}? Still trying…`, buttons: [{ label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
+        }
+        this.renderBanner();
+      },
+    });
+    clearInterval(this.pinger);
+    this.pinger = setInterval(() => {
+      if (!this.net) return;
+      this.net.send({ type: 'ping' });
+      if (!LOCAL_MODE && this.connected && Date.now() - this.lastPong > 15000) {
+        this.connected = false;
+        this.renderBanner();
+        this.net.reconnect();
+      }
+    }, 5000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.net && Date.now() - this.lastPong > 6000) this.net.reconnect();
+    });
+  },
+
+  hello() { this.net.send({ type: 'hello', pid: this.pid, name: this.name }); },
+
+  onMessage(m) {
+    this.lastPong = Date.now();
+    if (!this.connected) { this.connected = true; this.renderBanner(); }
+    if (m.type === 'view') { this.view = m.view; this.render(); }
+    else if (m.type === 'who') this.hello();
+    else if (m.type === 'removed') {
+      this.view = null;
+      this.renderMessage({ emoji: '👋', head: 'You were removed from the game', text: '', buttons: [{ label: 'Join again', action: '__hello', style: 'gold' }] }, true);
+    }
+  },
+
+  send(action, value) {
+    if (!this.net) return;
+    this.net.send({ type: 'act', action, value });
+  },
+
+  /* ------------------------- Rendering ------------------------- */
+  shell(inner) {
+    const me = this.view?.me;
+    const bar = me
+      ? `<div class="bar"><span class="token" style="background:${me.color}">${me.emoji}</span>
+           <span class="name">${esc(me.name)}</span>
+           ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
+           ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}</div>`
+      : '';
+    return `<div class="player">${bar}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
+  },
+
+  render() {
+    const v = this.view;
+    if (!v) return;
+    if (v.kind === 'choice') this.renderChoice(v);
+    else if (v.kind === 'text') this.renderText(v);
+    else this.renderMessage(v);
+    this.renderBanner();
+  },
+
+  renderBanner() {
+    const el = $('#connBanner');
+    if (!el) return;
+    el.innerHTML = this.connected || !this.view ? '' : '<div class="conn-banner">📡 Reconnecting to the TV…</div>';
+  },
+
+  buttonsHtml(buttons) {
+    return (buttons || []).map((b, i) =>
+      `<button class="pbig ${b.style || ''}" data-btn="${i}">${esc(b.label)}</button>`).join('');
+  },
+
+  renderMessage(v, standalone = false) {
+    const inner = `
+      <div class="bigmsg ${v.mood || ''}">
+        ${v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
+        ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
+        ${v.text ? `<div class="text">${v.html ? v.text : esc(v.text)}</div>` : ''}
+      </div>
+      ${this.buttonsHtml(v.buttons)}`;
+    $('#app').innerHTML = standalone ? `<div class="player"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);
+    this.currentButtons = v.buttons || [];
+  },
+
+  renderChoice(v) {
+    const opts = v.options.map((o, i) => {
+      const st = o.style != null ? ANSWER_STYLES[o.style % ANSWER_STYLES.length] : null;
+      const bg = o.color || st?.color || '#455a64';
+      const fg = o.textColor || st?.text || '#fff';
+      const sym = o.sym ?? st?.sym ?? '';
+      const sel = v.selected != null && v.selected === o.value;
+      return `<button class="pbtn ${sel ? 'sel' : ''}" data-opt="${i}" style="background:${bg};color:${fg}" ${o.disabled ? 'disabled' : ''}>
+        ${sym ? `<span class="sym">${esc(sym)}</span>` : ''}
+        <span class="lbl">${esc(o.label)}${o.note ? `<span class="pnote">${esc(o.note)}</span>` : ''}</span>
+      </button>`;
+    }).join('');
+    $('#app').innerHTML = this.shell(`
+      ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
+      ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
+      <div class="pbtns ${v.layout === 'list' ? 'list' : 'grid'}">${opts}</div>
+      ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}
+      ${this.buttonsHtml(v.buttons)}`);
+    this.currentButtons = v.buttons || [];
+  },
+
+  renderText(v) {
+    // Keep whatever the player was typing if the screen refreshes.
+    const old = $('#textIn');
+    if (old) this.draft = old.value;
+    const helpers = (v.helpers || []).map((h, i) => {
+      const st = ANSWER_STYLES[(h.style ?? i) % ANSWER_STYLES.length];
+      return `<button class="pbtn" data-helper="${i}" style="background:${st.color};color:${st.text}">
+        <span class="sym">${st.sym}</span><span class="lbl">${esc(h.label)}</span></button>`;
+    }).join('');
+    $('#app').innerHTML = this.shell(`
+      ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
+      ${v.word ? `<div class="bluff-word" style="font-size:2.2em">${esc(v.word)}</div>` : ''}
+      <form id="textForm" style="display:flex;flex-direction:column;gap:12px">
+        <label class="prompt" for="textIn">${esc(v.prompt)}</label>
+        <textarea id="textIn" class="textanswer" maxlength="140" placeholder="${esc(v.placeholder || '')}">${esc(this.draft)}</textarea>
+        <button class="pbig" type="submit">Send my bluff ✔</button>
+      </form>
+      ${helpers ? `<div class="or">${esc(v.helpersTitle || 'Or choose one:')}</div><div class="pbtns list">${helpers}</div>` : ''}`);
+    $('#textForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const text = $('#textIn').value.trim();
+      if (!text) { $('#textIn').focus(); return; }
+      this.draft = '';
+      this.send(v.action, { text });
+    });
+    $('#textIn').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#textForm').requestSubmit(); }
+    });
+    this.currentButtons = [];
+  },
+
+  bindUi() {
+    $('#app').addEventListener('click', e => {
+      const v = this.view;
+      const opt = e.target.closest('[data-opt]');
+      if (opt && v?.kind === 'choice') {
+        const o = v.options[+opt.dataset.opt];
+        if (!o || o.disabled) return;
+        // Show the selection immediately, before the TV confirms.
+        document.querySelectorAll('.pbtn.sel').forEach(b => b.classList.remove('sel'));
+        opt.classList.add('sel');
+        if (navigator.vibrate) navigator.vibrate(30);
+        this.send(v.action, o.value);
+        return;
+      }
+      const helper = e.target.closest('[data-helper]');
+      if (helper && v?.kind === 'text') {
+        const h = v.helpers[+helper.dataset.helper];
+        this.draft = '';
+        this.send(v.action, h.value);
+        return;
+      }
+      const btn = e.target.closest('[data-btn]');
+      if (btn) {
+        const b = this.currentButtons[+btn.dataset.btn];
+        if (!b) return;
+        if (b.action === '__rejoin') { this.view = null; this.renderJoin(); return; }
+        if (b.action === '__hello') { this.hello(); return; }
+        this.send(b.action, b.value);
+      }
+    });
+    // Laptop keyboard shortcuts: 1–8 or A–H choose an answer; Enter presses the main button.
+    document.addEventListener('keydown', e => {
+      if (e.target.matches('input, textarea')) return;
+      const v = this.view;
+      if (!v) return;
+      if (v.kind === 'choice') {
+        let idx = -1;
+        if (/^[1-8]$/.test(e.key)) idx = +e.key - 1;
+        else if (/^[a-hA-H]$/.test(e.key) && v.layout === 'grid') idx = e.key.toUpperCase().charCodeAt(0) - 65;
+        const el = idx >= 0 && document.querySelector(`[data-opt="${idx}"]`);
+        if (el) { el.click(); e.preventDefault(); }
+      }
+      if (e.key === 'Enter') {
+        const b = document.querySelector('[data-btn="0"]');
+        if (b) { b.click(); e.preventDefault(); }
+      }
+    });
+  },
+};

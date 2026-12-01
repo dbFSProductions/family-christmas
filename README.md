@@ -1,1 +1,49 @@
-# family-christmas
+# 🎄 Boxing Day Games
+
+Party games for the family, played in a web browser with nothing to install.
+One laptop is plugged into the **TV** and everyone else uses their **own phone, iPad or laptop** as a controller.
+
+## The games
+
+| Game | What happens |
+|---|---|
+| 🎓 **Christmas Quiz** | Like Trivial Pursuit without the board. Players take turns choosing a category, and *everyone* answers every question. Get one right to win that category's wedge. In the quick game the first to 3 wedges wins; in the full game you need all 6. Categories: Geography, TV & Film, History, Music (60s–90s), Science & Nature, Sport & Leisure. |
+| 🤥 **Bluff** | Like Balderdash. The TV shows a real but obscure word. Everyone invents a fake meaning on their device, or taps one of three **ready-made bluffs** if they'd rather not type. Then everyone votes for the meaning they think is real. You get **+2** for spotting the real one and **+1** for each person you fool. |
+| 🎵 **Name That Tune** | The TV laptop plays clips from **your own music folder**, such as the shared music drive on the network. Players guess the artist, the song or the decade. The songs never leave the laptop. |
+
+There are **no timers**. Each question waits until everyone has answered. The TV also has *Show the answer* / *Move on* buttons in case someone wanders off to put the kettle on.
+
+### Designed for everyone
+- Answer buttons are huge and use **colour + shape** (🔴▲ 🔵◆ 🟢● 🟡■). They match the answers on the TV, so you can play without reading your own screen.
+- The TV can **read questions aloud** in a British voice. Choose *Off*, *Questions* or *Questions + answers* on the TV's menu screen.
+- On a laptop you can answer with the keyboard: keys **1–4** (or **A–D**). **Enter** presses the big button.
+- Phones are kept awake during the game. If one drops off the Wi-Fi it reconnects by itself and carries on.
+- 🏆 The TV keeps count of who has won the most games over the day.
+
+## How to play on the day
+
+1. **TV laptop:** open the games link and choose **📺 This is the TV screen**. Press ⛶ to go full screen.
+2. **Everyone else:** scan the QR code on the TV, type your name once, and you're in.
+3. Pick a game, either on the TV or from any phone.
+
+The TV laptop needs to stay on this page; don't close the tab. If it does get closed or refreshed, just open it again. Everyone reconnects by themselves, but the game in progress restarts from the menu.
+
+### Name That Tune: choosing the music
+1. On the TV laptop, open the network music share in Finder / File Explorer first, so the computer can see it.
+2. In the game, press **📁 Choose a music folder** and pick the top music folder, or a sub-folder such as "60s".
+   The browser may ask to "upload" the files. Nothing is actually uploaded: the files are read on the laptop.
+3. It reads the details of a random 400 songs, which takes a few seconds. Choose *1960–1999 only* or *Any year*, then start.
+
+MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser (Chrome, Edge, Safari or Firefox) on the TV laptop.
+
+## What it needs
+- **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.
+- Hosting for the files somewhere with an `https://` address (for example GitHub Pages), so that phones can open the link.
+
+## Adding your own questions
+- Quiz questions are in `data/trivia-questions.js`, in the format `['Question?', 'Right answer', 'Wrong', 'Wrong', 'Wrong']`.
+- Bluff words are in `data/bluff-words.js`.
+
+## Testing without internet
+Add `?local` to the address, open the TV in one tab and the players in other tabs of the same browser:
+`index.html?host&local` and `index.html?join&local`. For this you need to serve the folder over HTTP, for example with `python3 -m http.server`.
