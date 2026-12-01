@@ -9,6 +9,7 @@ const GAME_LIST = [
   { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Win a wedge in all 6 categories to win.', make: h => new TriviaGame(h, 6) },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Invent fake meanings for strange words. Fool the family!', make: h => new BluffGame(h, 5) },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The longer game of fibbing.', make: h => new BluffGame(h, 8) },
+  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions on 60s, 70s, 80s and 90s music.', make: h => new MusicQuizGame(h, 16) },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Clips from your own music collection, played on the TV.', make: h => new MusicGame(h) },
 ];
 

@@ -9,6 +9,7 @@ One laptop is plugged into the **TV** and everyone else uses their **own phone, 
 |---|---|
 | 🎓 **Christmas Quiz** | Like Trivial Pursuit without the board. Players take turns choosing a category, and *everyone* answers every question. Get one right to win that category's wedge. In the quick game the first to 3 wedges wins; in the full game you need all 6. Categories: Geography, TV & Film, History, Music (60s–90s), Science & Nature, Sport & Leisure. |
 | 🤥 **Bluff** | Like Balderdash. The TV shows a real but obscure word. Everyone invents a fake meaning on their device, or taps one of three **ready-made bluffs** if they'd rather not type. Then everyone votes for the meaning they think is real. You get **+2** for spotting the real one and **+1** for each person you fool. |
+| 🎤 **Music Quiz** | A round of 16 written music questions. The decades take turns: 60s, 70s, 80s, 90s. Everyone answers every question and scores +1 for each right answer. There are 100 questions, kept separate from the quiz's Music category so they don't repeat. |
 | 🎵 **Name That Tune** | The TV laptop plays clips from **your own music folder**, such as the shared music drive on the network. Players guess the artist, the song or the decade. The songs never leave the laptop. |
 
 There are **no timers**. Each question waits until everyone has answered. The TV also has *Show the answer* / *Move on* buttons in case someone wanders off to put the kettle on.
@@ -42,6 +43,7 @@ MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser (Chrome, 
 
 ## Adding your own questions
 - Quiz questions are in `data/trivia-questions.js`, in the format `['Question?', 'Right answer', 'Wrong', 'Wrong', 'Wrong']`.
+- Music Quiz questions are in `data/music-questions.js`, grouped by decade.
 - Bluff words are in `data/bluff-words.js`.
 
 ## Testing without internet
