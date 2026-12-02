@@ -333,7 +333,9 @@ class MusicGame {
       this.answers = {};
       this.results = {};
       const ok = await this.loadAndPlay(t);
-      if (this.dead || this.h.game !== this) { this.stopAudio(); return; }
+      // The game was left while loading. destroy() already stopped the audio, and the
+      // <audio> element may now belong to a new game, so don't touch it.
+      if (this.dead || this.h.game !== this) return;
       if (!ok) continue;
       this.usedArtists.push(t.artist);
       this.phase = 'play';

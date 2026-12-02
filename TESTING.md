@@ -4,6 +4,14 @@ The automated check (`tests/e2e.js`, see the bottom of this page) covers the
 connections and game logic in desktop Chrome. Everything below needs **real
 devices on your home Wi-Fi**, so it can only be checked by hand.
 
+## Before you start
+
+The fixes are on the `claude/kind-hawking-km4sgw` branch. The live (GitHub Pages)
+link only gets them once that branch is merged into `main`. After merging, wait
+about 10 minutes and **reload the page on the TV and on every phone**.
+The quickest way to see you're on the new version is section 3: on the old
+version, a removed player is back within 5 seconds.
+
 ## What you need
 
 - The **TV laptop**, plugged into the TV, with the music drive (NAS) reachable.
@@ -22,18 +30,20 @@ browser and what was on screen.
 - [ ] Press **⛶**: the TV goes full screen and everything fits without scrolling.
 - [ ] iPhone: scan the QR code with the **Camera app**. The page opens and the join form already has the code filled in.
 - [ ] Android: scan the QR code (Camera or Google Lens). Same result.
+- [ ] **Before the Android phone joins:** change the filled-in code to `ZZZZ` and press Join. It says "Can't find that game".
+      Press **Change name or code**. The join form **stays put** while you type slowly for 15 seconds. *(It used to flicker back.)*
+      Then put the right code back in and join.
+      (Do this before the phone's first proper join: once a phone has joined, it goes straight back into the game whenever it's reopened.)
 - [ ] Each phone: type a name and join. The name appears on the TV with a token and a green dot.
-- [ ] On one phone, choose **Change name or code** (from "Can't find that game", reached by typing a wrong code such as `ZZZZ`). The join form **stays put** while you type slowly for 15 seconds. *(This used to flicker back.)*
-- [ ] Then enter the right code. It joins.
 
 ## 2. Staying connected (10 min)
 
 - [ ] **Lock a phone** during a quiz question, **with at least one other player still to answer**. Wait 30 seconds, then unlock it. Within about 10 seconds it shows the current question again, and its earlier answer is still selected. (If everyone else has already answered, the TV moves on without the locked phone after about 13 seconds. That's expected: the phone then shows the answer screen.)
 - [ ] **Switch apps** on the iPhone (e.g. open Messages), then come back. It reconnects by itself.
-- [ ] **Turn a phone's Wi-Fi off** for 20 seconds, then back on. The phone shows "Reconnecting to the TV…", then carries on. The TV shows that player greyed out and then back.
+- [ ] Put a phone in **Airplane mode** for 30 seconds, then turn it off again. (Turning just the Wi-Fi off doesn't work as a test: the phone carries on over mobile data.) The phone shows "Reconnecting to the TV…", then carries on. The TV shows that player greyed out and then back.
 - [ ] While a question is waiting on that player, the TV moves on once they're greyed out. It doesn't wait forever.
 - [ ] **Refresh the TV page.** It comes back with the **same code** (it may say "Waiting for code to free up…" for a bit). Every phone reconnects by itself, without anyone re-typing anything.
-- [ ] If the TV still says "Waiting for code to free up…" after about 15 seconds, a **New code** button appears and **stays visible**. Pressing it gives a working new code, and the pill stays **Online**. *(The button used to flash up for only a split second.)*
+- [ ] If the TV still says "Waiting for code to free up…" after about 15 seconds, a **New code** button appears and **stays visible**. Pressing it gives a working new code, and the pill stays **Online**. *(The button used to flash up for only a split second.)* Everyone then has to **scan the new QR code** to rejoin.
 - [ ] Leave the phones idle on the lobby for 5 minutes. The screens stay awake and connected.
 
 ## 3. Removing a player (2 min)
