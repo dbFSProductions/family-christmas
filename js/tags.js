@@ -41,7 +41,15 @@ const Tags = (() => {
     const ver = h[3];
     const flags = h[5];
     const size = synch(h, 6);
-    const d = await bytes(file, 10, Math.min(size, 512 * 1024));
+    // Text frames normally come before the album art, so 64KB is usually plenty.
+    let out = parseId3(await bytes(file, 10, Math.min(size, 64 * 1024)), ver, flags);
+    if ((!out.title || !out.artist) && size > 64 * 1024) {
+      out = parseId3(await bytes(file, 10, Math.min(size, 1024 * 1024)), ver, flags);
+    }
+    return out;
+  }
+
+  function parseId3(d, ver, flags) {
     let p = 0;
     if ((flags & 0x40) && ver >= 3) p = ver === 4 ? synch(d, 0) : be32(d, 0) + 4;
     const idLen = ver === 2 ? 3 : 4;
@@ -250,5 +258,5 @@ const Tags = (() => {
     };
   }
 
-  return { read, isAudio: f => AUDIO_RE.test(f.name) && !f.name.startsWith('._'), _cleanTitle: cleanTitle, _fromPath: fromPath };
+  return { read, fromPath, isAudio: f => AUDIO_RE.test(f.name) && !f.name.startsWith('._'), _cleanTitle: cleanTitle };
 })();

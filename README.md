@@ -10,7 +10,7 @@ One laptop is plugged into the **TV** and everyone else uses their **own phone, 
 | 🎓 **Christmas Quiz** | Like Trivial Pursuit without the board. Players take turns choosing a category, and *everyone* answers every question. Get one right to win that category's wedge. In the quick game the first to 3 wedges wins; in the full game you need all 6. Categories: Geography, TV & Film, History, Music (60s–90s), Science & Nature, Sport & Leisure. |
 | 🤥 **Bluff** | Like Balderdash. The TV shows a real but obscure word. Everyone invents a fake meaning on their device, or taps one of three **ready-made bluffs** if they'd rather not type. Then everyone votes for the meaning they think is real. You get **+2** for spotting the real one and **+1** for each person you fool. |
 | 🎤 **Music Quiz** | A round of 16 written music questions. The decades take turns: 60s, 70s, 80s, 90s. Everyone answers every question and scores +1 for each right answer. There are 100 questions, kept separate from the quiz's Music category so they don't repeat. |
-| 🎵 **Name That Tune** | The TV laptop plays clips from **your own music folder**, such as the shared music drive on the network. Players guess the artist, the song or the decade. The songs never leave the laptop. |
+| 🎵 **Name That Tune** | The TV laptop plays clips of **well-known hits found in your own music folder**, such as the NAS. Players guess the artist, the song or the decade. The songs never leave the laptop. |
 
 There are **no timers**. Each question waits until everyone has answered. The TV also has *Show the answer* / *Move on* buttons in case someone wanders off to put the kettle on.
 
@@ -30,12 +30,17 @@ There are **no timers**. Each question waits until everyone has answered. The TV
 The TV laptop needs to stay on this page; don't close the tab. If it does get closed or refreshed, just open it again. Everyone reconnects by themselves, but the game in progress restarts from the menu.
 
 ### Name That Tune: choosing the music
-1. On the TV laptop, open the network music share in Finder / File Explorer first, so the computer can see it.
-2. In the game, press **📁 Choose a music folder** and pick the top music folder, or a sub-folder such as "60s".
-   The browser may ask to "upload" the files. Nothing is actually uploaded: the files are read on the laptop.
-3. It reads the details of a random 400 songs, which takes a few seconds. Choose *1960–1999 only* or *Any year*, then start.
+1. On the TV laptop, connect to the NAS in Finder / File Explorer first, so the computer can see it.
+2. In the game, press **📁 Choose a music folder** and pick the **whole music folder**. The browser may ask to "upload" the files. Nothing is actually uploaded: the files are read on the laptop.
+3. The game looks through every file for **well-known hits from 1960–1999**. It has a built-in list of about 4,600 hits by nearly 1,000 artists, so it skips the album tracks and obscure songs nobody would know (sorry, early Decca Bowie). It also:
+   - prefers the studio version over live, demo, remix and karaoke versions;
+   - uses each hit's *original* year, so a 2009 remaster of a 1972 song still counts as the 70s;
+   - opens compilation tracks (Now albums, "Various Artists") to see what they really are.
+4. Choose the decades you want, then start. "Anything in the folder" is there if you want random surprises instead.
 
-MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser (Chrome, Edge, Safari or Firefox) on the TV laptop.
+MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser on the TV laptop. Chrome can't play Apple Lossless files, so if a lot of songs get skipped, use Safari.
+
+The hit list is in `data/hits-1.js` to `data/hits-4.js`. Add a line there if a family favourite is missing.
 
 ## What it needs
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.

@@ -3,11 +3,24 @@
  * The TV laptop picks a music folder (e.g. the shared music drive on the network);
  * nothing is uploaded anywhere, songs are read directly from the folder.
  */
+const DECADES = [
+  { id: 1960, label: '60s' }, { id: 1970, label: '70s' }, { id: 1980, label: '80s' }, { id: 1990, label: '90s' },
+];
+// Versions to avoid when a proper studio recording is also on the drive.
+const ODD_VERSION_RE = /\b(live|demo|remix|mix|karaoke|instrumental|acoustic|version|edit|cover|tribute|rehearsal|session|take \d|bbc|unplugged|medley|backing track|in the style of)\b/i;
+
+// Folders where the file name alone can't tell us the artist — worth opening the file to check.
+const COMPILATION_PATH_RE = /various|compilation|soundtrack|\bost\b|\bhits\b|now that|best of|greatest|collection|anthology|essential|\b(60|70|80|90)s\b|sixties|seventies|eighties|nineties|christmas|xmas|party/i;
+
 const MusicLibrary = {
   files: [],
+  // "Big hits" mode: songs on the drive that are on the built-in hit list.
+  hitMap: new Map(),   // hit.id -> { hit, files: [] }
+  hitTracks: [],
+  // "Anything" mode: a random sample of whatever is on the drive.
   readSet: new Set(),
   tracks: [],
-  scanning: false,
+  phase: 'idle',       // idle | matching | reading | sampling | done
   done: 0,
   total: 0,
   bound: false,
@@ -24,38 +37,93 @@ const MusicLibrary = {
         this.files = files;
         this.readSet = new Set();
         this.tracks = [];
-        this.scan(400);
+        this.findHits();
       });
     }
   },
 
-  async scan(count) {
-    if (this.scanning) return;
-    const pending = shuffle(this.files.filter(f => !this.readSet.has(f))).slice(0, count);
-    this.scanning = true;
+  get busy() { return ['matching', 'reading', 'sampling'].includes(this.phase); },
+
+  addHit(hit, file) {
+    let e = this.hitMap.get(hit.id);
+    if (!e) { e = { hit, files: [] }; this.hitMap.set(hit.id, e); }
+    if (!e.files.includes(file)) e.files.push(file);
+  },
+
+  /* Step 1: match every file's folder/file name against the hit list (instant, no file reading).
+     Step 2: open only the files whose names *might* be a hit (e.g. tracks on compilations). */
+  async findHits() {
+    this.hitMap = new Map();
+    this.phase = 'matching';
+    this.done = 0;
+    this.total = this.files.length;
+    Host.update();
+    const maybe = [];
+    for (let i = 0; i < this.files.length; i++) {
+      const f = this.files[i];
+      const p = Tags.fromPath(f);
+      const parts = (f.webkitRelativePath || f.name).split('/');
+      const artists = [p.dashArtist, p.folderArtist, parts.length >= 2 ? parts[parts.length - 2] : ''].filter(Boolean);
+      const titles = [p.dashTitle, p.title].filter(Boolean);
+      let hit = null;
+      for (const a of artists) { for (const t of titles) { hit = Hits.match(a, t); if (hit) break; } if (hit) break; }
+      if (hit) this.addHit(hit, f);
+      else if (titles.some(Hits.titleMightBeHit) || COMPILATION_PATH_RE.test(f.webkitRelativePath || f.name) || titles.some(t => /^(track|audio ?track|piste)\s*\d+$/i.test(t))) maybe.push(f);
+      if (i % 2000 === 1999) { this.done = i + 1; Host.update(); await new Promise(r => setTimeout(r, 0)); }
+    }
+    // Step 2: read the tags of the "maybe" files (capped, so a giant drive stays quick).
+    const pending = shuffle(maybe).slice(0, 5000);
+    this.phase = 'reading';
     this.done = 0;
     this.total = pending.length;
     Host.update();
-    let lastUpdate = 0;
+    let last = 0;
+    const worker = async () => {
+      while (pending.length) {
+        const f = pending.pop();
+        const t = await Tags.read(f);
+        const hit = Hits.match(t.artist, t.title);
+        if (hit) this.addHit(hit, f);
+        this.done++;
+        if (Date.now() - last > 400) { last = Date.now(); Host.update(); }
+      }
+    };
+    await Promise.all(Array.from({ length: 8 }, worker));
+    this.hitTracks = Array.from(this.hitMap.values()).map(e => {
+      const good = e.files.filter(f => !ODD_VERSION_RE.test(f.webkitRelativePath || f.name));
+      return { hit: e.hit, files: good.length ? good : e.files, artist: e.hit.artist, title: e.hit.title, year: e.hit.year };
+    });
+    this.phase = 'done';
+    Host.update();
+  },
+
+  /* "Anything in the folder" mode: read a random sample of song details. */
+  async sample(count) {
+    if (this.busy) return;
+    const pending = shuffle(this.files.filter(f => !this.readSet.has(f))).slice(0, count);
+    this.phase = 'sampling';
+    this.done = 0;
+    this.total = pending.length;
+    Host.update();
+    let last = 0;
     const worker = async () => {
       while (pending.length) {
         const f = pending.pop();
         this.readSet.add(f);
         const t = await Tags.read(f);
-        if (t.artist && t.title) this.tracks.push(t);
+        if (t.artist && t.title) this.tracks.push({ ...t, files: [f] });
         this.done++;
-        if (Date.now() - lastUpdate > 400) { lastUpdate = Date.now(); Host.update(); }
+        if (Date.now() - last > 400) { last = Date.now(); Host.update(); }
       }
     };
     await Promise.all(Array.from({ length: 6 }, worker));
-    this.scanning = false;
+    this.phase = 'done';
     Host.update();
   },
 
-  eligible(era) {
-    if (era === 'any') return this.tracks;
-    return this.tracks.filter(t => t.year && t.year >= 1960 && t.year <= 1999);
-  },
+  hitsInDecades(decades) { return this.hitTracks.filter(t => decades.includes(Math.floor(t.year / 10) * 10)); },
+
+  eligible(mode, decades) { return mode === 'any' ? this.tracks : this.hitsInDecades(decades); },
 };
 
 class MusicGame {
@@ -67,9 +135,10 @@ class MusicGame {
     this.over = false;
     this.round = 0;
     this.rounds = store.get('bdg-music-rounds', 10);
-    this.era = store.get('bdg-music-era', '6099');
+    this.mode = store.get('bdg-music-mode', 'hits');
+    this.decades = store.get('bdg-music-decades', [1960, 1970, 1980, 1990]);
     this.startAt = store.get('bdg-music-start', 'intro');
-    this.usedFiles = new Set();
+    this.usedTracks = new Set();
     this.usedArtists = [];
     this.audio = document.getElementById('audio');
     this.clipSeconds = 20;
@@ -132,7 +201,48 @@ class MusicGame {
   }
 
   /* ------------------------- Questions ------------------------- */
+  /* A song from the hit list: wrong answers come from the hit list too, so they're fair and familiar. */
+  buildHitQuestion(t) {
+    const h = t.hit;
+    const overlaps = x => [...x.artistParts].some(v => h.artistParts.has(v));
+    const types = ['artist', 'artist', 'title', 'title'];
+    const y = h.year % 10;
+    if (y !== 0 && y !== 9) types.push('decade'); // skip songs right on a decade boundary
+    const type = pickRandom(types);
+    if (type === 'decade') {
+      const opts = ['1960s', '1970s', '1980s', '1990s'];
+      return { type, prompt: 'Which decade is this song from?', opts, correct: Math.floor((h.year - 1960) / 10) };
+    }
+    if (type === 'artist') {
+      const artists = [];
+      for (const x of shuffle(Hits.list.filter(x => Math.abs(x.year - h.year) <= 4))) {
+        if (artists.length >= 3) break;
+        if (overlaps(x) || artists.includes(x.artist)) continue;
+        if (artists.some(a => Hits.byArtist(a)[0] && [...Hits.byArtist(a)[0].artistParts].some(v => x.artistParts.has(v)))) continue;
+        artists.push(x.artist);
+      }
+      if (artists.length < 3) return null;
+      const opts = shuffle([h.artist, ...artists]);
+      return { type, prompt: "Who's singing?", opts, correct: opts.indexOf(h.artist) };
+    }
+    // Title: their other hits first (much harder than random songs!), then hits from the same era.
+    const titles = [];
+    const keys = new Set([h.titleKey]);
+    const same = shuffle(Hits.list.filter(x => x !== h && overlaps(x))); // includes duets, e.g. Queen and Bowie hits for 'Under Pressure'
+    const era = shuffle(Hits.list.filter(x => Math.abs(x.year - h.year) <= 3 && x.artist !== h.artist));
+    for (const x of [...same, ...era]) {
+      if (titles.length >= 3) break;
+      if (keys.has(x.titleKey)) continue;
+      keys.add(x.titleKey);
+      titles.push(x.title);
+    }
+    if (titles.length < 3) return null;
+    const opts = shuffle([h.title, ...titles]);
+    return { type, prompt: "What's the song called?", opts, correct: opts.indexOf(h.title) };
+  }
+
   buildQuestion(t, pool) {
+    if (t.hit) return this.buildHitQuestion(t);
     const same = (a, b) => a.toLowerCase() === b.toLowerCase();
     const types = ['artist', 'artist', 'title', 'title'];
     if (t.year && t.year >= 1960 && t.year <= 1999 && !t.compilation) types.push('decade');
@@ -171,16 +281,16 @@ class MusicGame {
   async newQuestion() {
     this.phase = 'loading';
     this.h.update();
-    const pool = MusicLibrary.eligible(this.era);
-    // Wrong answers come from the same era where possible.
-    const distractorPool = pool.length >= 12 ? pool : MusicLibrary.tracks;
+    const pool = MusicLibrary.eligible(this.mode, this.decades);
+    const distractorPool = MusicLibrary.tracks;
     for (let tries = 0; tries < 30; tries++) {
-      let candidates = pool.filter(t => !this.usedFiles.has(t.file));
-      if (!candidates.length) { this.usedFiles.clear(); candidates = pool; }
+      let candidates = pool.filter(t => !this.usedTracks.has(t));
+      if (!candidates.length) { this.usedTracks.clear(); candidates = pool; }
       // Avoid the same artist twice in a short space of time.
       const fresh = candidates.filter(t => !this.usedArtists.slice(-6).some(a => a.toLowerCase() === t.artist.toLowerCase()));
       const t = pickRandom(fresh.length ? fresh : candidates);
-      this.usedFiles.add(t.file);
+      this.usedTracks.add(t);
+      t.file = pickRandom(t.files);
       const q = this.buildQuestion(t, distractorPool);
       if (!q) continue;
       this.track = t;
@@ -205,12 +315,22 @@ class MusicGame {
     if (this.phase === 'setup' && p.host) {
       if (action === 'pickFolder') document.getElementById('musicFolder').click();
       else if (action === 'pickFiles') document.getElementById('musicFiles').click();
-      else if (action === 'scanMore') MusicLibrary.scan(400);
+      else if (action === 'scanMore') MusicLibrary.sample(400);
       else if (action === 'rounds') { this.rounds = +value; store.set('bdg-music-rounds', this.rounds); this.h.update(); }
-      else if (action === 'era') { this.era = value; store.set('bdg-music-era', value); this.h.update(); }
+      else if (action === 'mode') {
+        this.mode = value; store.set('bdg-music-mode', value);
+        if (value === 'any' && !MusicLibrary.tracks.length) MusicLibrary.sample(400);
+        this.h.update();
+      }
+      else if (action === 'decade') {
+        const d = +value;
+        this.decades = this.decades.includes(d) ? this.decades.filter(x => x !== d) : [...this.decades, d].sort();
+        store.set('bdg-music-decades', this.decades);
+        this.h.update();
+      }
       else if (action === 'startAt') { this.startAt = value; store.set('bdg-music-start', value); this.h.update(); }
       else if (action === 'begin') {
-        if (MusicLibrary.eligible(this.era).length < 8) return;
+        if (MusicLibrary.busy || MusicLibrary.eligible(this.mode, this.decades).length < 8) return;
         Speech.say("Name That Tune! Listen carefully, then answer on your device.", { force: false });
         setTimeout(() => this.newQuestion(), Speech.mode === 'off' ? 0 : 3500);
         this.phase = 'loading';
@@ -296,41 +416,52 @@ class MusicGame {
           <div class="stage-title" style="font-size:1.6em;text-align:left">1. Choose your music</div>
           <p>Pick a folder of music on this laptop — the shared music drive on the network works too
             (open it in Finder / File Explorer first so it shows up). MP3, M4A and FLAC files work best.</p>
-          <p class="muted">Your browser may say it will “upload” the files. It won't — the songs never leave this laptop.
-            Only a sample of songs is read, so a big collection is fine.</p>
+          <p class="muted">Pick the top of the whole collection if you like — the game looks for well-known 60s–90s hits
+            and ignores the rest. Your browser may say it will “upload” the files. It won't — the songs never leave this laptop.
+            Listing a very big folder can take a minute before anything appears.</p>
           <div class="row">
             <button class="btn primary" data-act="pickFolder" data-primary>📁 Choose a music folder</button>
             <button class="btn" data-act="pickFiles">🎵 …or pick some songs</button>
           </div>
         </div>`;
-    } else if (L.scanning) {
+    } else if (L.busy) {
+      const label = {
+        matching: 'Looking through your music for the big hits…',
+        reading: 'Checking song details on compilations and oddly-named files…',
+        sampling: 'Reading song details…',
+      }[L.phase];
       body = `
         <div class="box">
-          <div class="stage-title" style="font-size:1.6em">Reading song details…</div>
+          <div class="stage-title" style="font-size:1.5em">${label}</div>
           <div class="progress"><div style="width:${L.total ? (100 * L.done) / L.total : 0}%"></div></div>
-          <p class="center muted">${L.done} of ${L.total} songs checked (from ${L.files.length.toLocaleString()} in the folder)</p>
+          <p class="center muted">${L.done.toLocaleString()} of ${L.total.toLocaleString()} · ${L.files.length.toLocaleString()} music files in the folder ·
+            ${L.hitTracks.length || L.hitMap.size} hits found so far</p>
         </div>`;
     } else {
-      const strict = L.eligible('6099').length;
-      const enough = L.eligible(this.era).length >= 8;
+      const count = d => L.hitsInDecades([d]).length;
+      const pool = L.eligible(this.mode, this.decades).length;
+      const enough = pool >= 8;
+      const decadeBtns = DECADES.map(d =>
+        `<button class="btn small ${this.decades.includes(d.id) ? 'on' : ''}" data-act="decade" data-val="${d.id}">${this.decades.includes(d.id) ? '✔ ' : ''}${d.label} (${count(d.id)})</button>`).join('');
       body = `
         <div class="box">
-          <p>Found <b>${L.files.length.toLocaleString()}</b> songs. Checked a random <b>${L.readSet.size.toLocaleString()}</b>:
-            <b>${L.tracks.length}</b> have song details, and <b>${strict}</b> of those are tagged as 1960–1999.</p>
-          <div class="row">
-            <button class="btn small" data-act="scanMore">➕ Check another 400 songs</button>
-            <button class="btn small" data-act="pickFolder">📁 Choose a different folder</button>
-          </div>
+          <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s–90s among
+            <b>${L.files.length.toLocaleString()}</b> music files.</p>
+          <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
         </div>
         <div class="box">
           <div><b>Which songs?</b></div>
-          <div class="opt-group">${opt('era', '6099', `1960–1999 only (${strict})`, this.era)}${opt('era', 'any', `Any year (${L.tracks.length})`, this.era)}</div>
+          <div class="opt-group">${opt('mode', 'hits', '⭐ Big hits only', this.mode)}${opt('mode', 'any', '🎲 Anything in the folder', this.mode)}</div>
+          ${this.mode === 'hits'
+            ? `<div style="margin-top:.8em"><b>Which decades?</b></div><div class="opt-group">${decadeBtns}</div>`
+            : `<p class="muted" style="margin:.4em 0 0">Random songs from a sample of ${L.readSet.size} files — expect some surprises!
+                 <button class="btn small" data-act="scanMore">➕ Sample 400 more</button></p>`}
           <div style="margin-top:.8em"><b>Play each song from…</b></div>
           <div class="opt-group">${opt('startAt', 'intro', 'The start (intro)', this.startAt)}${opt('startAt', 'middle', 'The middle (chorus-ish)', this.startAt)}</div>
           <div style="margin-top:.8em"><b>How many songs?</b></div>
           <div class="opt-group">${[5, 10, 15, 20].map(n => opt('rounds', n, n, this.rounds)).join('')}</div>
         </div>
-        ${enough ? '' : '<div class="box" style="background:#6b2f2f">Not enough songs with that setting — try “Any year” or check more songs.</div>'}
+        ${enough ? '' : `<div class="box" style="background:#6b2f2f">Not enough songs with that setting (${pool}) — choose more decades or “Anything in the folder”.</div>`}
         <div class="actions"><button class="btn primary" data-act="begin" ${enough ? 'data-primary' : 'disabled'}>▶ Start Name That Tune</button></div>`;
     }
     return `<div class="stage-title" style="font-size:2em">🎵 Name That Tune</div><div class="setup">${body}</div>`;
