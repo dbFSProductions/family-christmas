@@ -90,8 +90,10 @@ const Speech = {
   },
   /* Split at "..." pauses and sentence ends (but not after "Dr." or "Mrs."). */
   chunks(text) {
+    // (No lookbehind in this regex: older iPhones can't parse it.)
     return String(text)
-      .split(/\s*\.\.\.\s*|(?<=[a-z0-9)]{3}[.!?]|[!?])\s+(?=[A-Z0-9"“'])/)
+      .replace(/([a-z0-9)]{3}[.!?]|[!?])\s+(?=[A-Z0-9"“'])/g, '$1\n')
+      .split(/\n|\s*\.\.\.\s*/)
       .map(t => t.trim()).filter(Boolean);
   },
   stop() { if ('speechSynthesis' in window) speechSynthesis.cancel(); },

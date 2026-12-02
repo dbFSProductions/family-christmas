@@ -28,7 +28,7 @@ browser and what was on screen.
 
 ## 2. Staying connected (10 min)
 
-- [ ] **Lock a phone** during a quiz question. Wait 30 seconds, then unlock it. Within about 10 seconds it shows the current question again, and its earlier answer is still selected.
+- [ ] **Lock a phone** during a quiz question, **with at least one other player still to answer**. Wait 30 seconds, then unlock it. Within about 10 seconds it shows the current question again, and its earlier answer is still selected. (If everyone else has already answered, the TV moves on without the locked phone after about 13 seconds. That's expected: the phone then shows the answer screen.)
 - [ ] **Switch apps** on the iPhone (e.g. open Messages), then come back. It reconnects by itself.
 - [ ] **Turn a phone's Wi-Fi off** for 20 seconds, then back on. The phone shows "Reconnecting to the TV…", then carries on. The TV shows that player greyed out and then back.
 - [ ] While a question is waiting on that player, the TV moves on once they're greyed out. It doesn't wait forever.
