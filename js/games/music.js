@@ -149,6 +149,9 @@ class MusicGame {
   }
 
   destroy() {
+    this.dead = true;
+    clearTimeout(this.beginTimer);
+    clearTimeout(this.revealTimer);
     this.stopAudio();
     this.audio.onplay = this.audio.onpause = this.audio.onerror = this.audio.onloadedmetadata = null;
   }
@@ -168,7 +171,14 @@ class MusicGame {
     clearInterval(this.fadeTimer);
     a.volume = 1;
     if (fromClipStart) a.currentTime = this.clipStart || 0;
-    a.play().catch(e => console.warn('play failed', e));
+    a.play().then(() => {
+      if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
+    }).catch(e => {
+      console.warn('play failed', e);
+      if (this.dead || e.name === 'AbortError') return;
+      this.playBlocked = true;
+      this.h.update();
+    });
     if (seconds) {
       this.clipTimer = setTimeout(() => {
         this.fadeTimer = setInterval(() => {
@@ -177,6 +187,30 @@ class MusicGame {
         }, 100);
       }, seconds * 1000);
     }
+  }
+
+  /* Browsers (Safari especially) only let a page start sound from a click.
+     Playing a split second of silence during the Start click unlocks the
+     <audio> element so the songs that follow can play from timers. */
+  unlockAudio() {
+    if (MusicGame.unlocked) return;
+    const a = this.audio;
+    const n = 1600; // 0.2s of 8kHz 8-bit silence
+    const buf = new ArrayBuffer(44 + n);
+    const v = new DataView(buf);
+    const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    const url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    const onplay = a.onplay, onpause = a.onpause;
+    a.onplay = a.onpause = null;
+    a.src = url;
+    a.play().then(() => { MusicGame.unlocked = true; a.pause(); })
+      .catch(e => console.warn('audio unlock failed', e))
+      .finally(() => { a.onplay = onplay; a.onpause = onpause; URL.revokeObjectURL(url); });
   }
 
   loadAndPlay(track) {
@@ -188,6 +222,7 @@ class MusicGame {
       const done = ok => { if (!settled) { settled = true; resolve(ok); } };
       a.onerror = () => done(false);
       a.onloadedmetadata = () => {
+        if (this.dead) return done(false);
         const d = a.duration;
         if (!isFinite(d) || d < 45) return done(false); // skip interludes and jingles
         this.clipStart = this.startAt === 'middle' ? Math.floor(d * 0.3) : 0;
@@ -298,7 +333,7 @@ class MusicGame {
       this.answers = {};
       this.results = {};
       const ok = await this.loadAndPlay(t);
-      if (this.h.game !== this) return;
+      if (this.dead || this.h.game !== this) { this.stopAudio(); return; }
       if (!ok) continue;
       this.usedArtists.push(t.artist);
       this.phase = 'play';
@@ -331,8 +366,9 @@ class MusicGame {
       else if (action === 'startAt') { this.startAt = value; store.set('bdg-music-start', value); this.h.update(); }
       else if (action === 'begin') {
         if (MusicLibrary.busy || MusicLibrary.eligible(this.mode, this.decades).length < 8) return;
+        this.unlockAudio(); // must happen inside the click, or Safari blocks the first song
         Speech.say("Name That Tune! Listen carefully, then answer on your device.", { force: false });
-        setTimeout(() => this.newQuestion(), Speech.mode === 'off' ? 0 : 3500);
+        this.beginTimer = setTimeout(() => { if (!this.dead && this.h.game === this) this.newQuestion(); }, Speech.mode === 'off' ? 0 : 3500);
         this.phase = 'loading';
         this.h.update();
       }
@@ -347,6 +383,7 @@ class MusicGame {
       else if (action === 'stop') this.stopAudio();
       else if (action === 'reveal') this.reveal();
       else if (action === 'skip' && p.host) { this.stopAudio(); this.newQuestion(); }
+      else if (action === 'unblock' && p.host) this.playClip(true);
       return;
     }
     if (this.phase === 'reveal') {
@@ -370,6 +407,7 @@ class MusicGame {
     if (this.phase !== 'play') return;
     clearTimeout(this.revealTimer);
     this.phase = 'reveal';
+    this.revealedAt = Date.now();
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
       if (correct) this.scores[pid] = (this.scores[pid] || 0) + 1;
@@ -488,6 +526,7 @@ class MusicGame {
         return `
           <div class="stage-sub" style="margin:0">Song ${this.round + 1} of ${this.rounds}</div>
           ${eq}
+          ${this.playBlocked ? '<div class="box" style="background:#6b2f2f;text-align:center">🔇 The browser stopped the song from playing. <button class="btn small primary" data-act="unblock">▶ Click to play</button></div>' : ''}
           <div class="question-text" style="margin-top:0">${esc(this.q.prompt)}</div>
           <div class="answers">${tiles}</div>
           <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}</div>

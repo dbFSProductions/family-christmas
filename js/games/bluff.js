@@ -23,6 +23,8 @@ class BluffGame {
     return shuffle(avail).slice(0, this.rounds);
   }
 
+  destroy() { clearTimeout(this.timer); }
+
   scoreFor(pid) { return this.scores[pid] || 0; }
   add(pid, n) { this.scores[pid] = (this.scores[pid] || 0) + n; }
 
@@ -128,6 +130,7 @@ class BluffGame {
     if (this.phase !== 'vote') return;
     clearTimeout(this.timer);
     this.phase = 'reveal';
+    this.revealedAt = Date.now();
     this.roundPoints = {};
     const give = (pid, n, why) => {
       this.add(pid, n);

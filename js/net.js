@@ -25,12 +25,17 @@ const Net = (() => {
     const byPid = new Map();
     let peer = null;
     let idTakenTries = 0;
+    let dead = false; // set by destroy(): stops pending retries from bringing this peer back
 
     function create() {
+      if (dead) return;
       onStatus('connecting');
-      peer = new Peer(PREFIX + code, PEER_OPTS);
-      peer.on('open', () => { idTakenTries = 0; onStatus('ready'); });
-      peer.on('connection', conn => {
+      const me = new Peer(PREFIX + code, PEER_OPTS);
+      peer = me;
+      // Ignore events from a peer we've already thrown away (destroying one fires 'disconnected').
+      const stale = () => dead || peer !== me;
+      me.on('open', () => { if (!stale()) { idTakenTries = 0; onStatus('ready'); } });
+      me.on('connection', conn => {
         let pid = null;
         conn.on('data', msg => {
           if (!msg || typeof msg !== 'object') return;
@@ -48,23 +53,27 @@ const Net = (() => {
         conn.on('close', gone);
         conn.on('error', gone);
       });
-      peer.on('disconnected', () => {
+      me.on('disconnected', () => {
+        if (stale()) return;
         onStatus('reconnecting');
-        setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500);
+        setTimeout(() => { if (!stale() && !me.destroyed && me.disconnected) me.reconnect(); }, 1500);
       });
-      peer.on('error', err => {
+      me.on('error', err => {
+        if (stale()) return;
         console.warn('Host peer error', err.type, err);
         if (err.type === 'unavailable-id') {
           // Usually: the page was reloaded and the server hasn't noticed the old one left yet.
           idTakenTries++;
           onStatus('code-busy');
-          peer.destroy();
+          peer = null;
+          me.destroy();
           setTimeout(create, 3000);
         } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
           onStatus('reconnecting');
           setTimeout(() => {
-            if (peer.destroyed) create();
-            else if (peer.disconnected) peer.reconnect();
+            if (stale()) return;
+            if (me.destroyed) { peer = null; create(); }
+            else if (me.disconnected) me.reconnect();
           }, 3000);
         }
       });
@@ -77,7 +86,7 @@ const Net = (() => {
         if (c && c.open) { try { c.send(msg); } catch (e) { console.warn(e); } }
       },
       idTakenTries: () => idTakenTries,
-      destroy() { try { peer.destroy(); } catch { /* ignore */ } },
+      destroy() { dead = true; try { peer?.destroy(); } catch { /* ignore */ } },
     };
   }
 
@@ -105,9 +114,10 @@ const Net = (() => {
       }
       if (peer && !peer.destroyed && !peer.open) return; // still opening; 'open' will call back
       peer = new Peer(PEER_OPTS);
-      peer.on('open', () => cb());
+      peer.on('open', () => { if (!stopped) cb(); });
       peer.on('disconnected', () => scheduleRetry(2000));
       peer.on('error', err => {
+        if (stopped) return;
         console.warn('Player peer error', err.type, err);
         if (err.type === 'peer-unavailable') onStatus('nohost');
         else onStatus('offline');
@@ -128,10 +138,10 @@ const Net = (() => {
         const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
         conn = c;
         const openTimer = setTimeout(() => { if (!c.open) { try { c.close(); } catch { /* ignore */ } scheduleRetry(500); } }, 9000);
-        c.on('open', () => { clearTimeout(openTimer); onStatus('open'); onOpen(); });
-        c.on('data', msg => onMessage(msg));
-        c.on('close', () => { if (conn === c) { onClose(); scheduleRetry(1500); } });
-        c.on('error', () => { if (conn === c) { onClose(); scheduleRetry(1500); } });
+        c.on('open', () => { clearTimeout(openTimer); if (stopped) return; onStatus('open'); onOpen(); });
+        c.on('data', msg => { if (!stopped) onMessage(msg); });
+        c.on('close', () => { if (conn === c && !stopped) { onClose(); scheduleRetry(1500); } });
+        c.on('error', () => { if (conn === c && !stopped) { onClose(); scheduleRetry(1500); } });
       });
     }
 
@@ -141,9 +151,19 @@ const Net = (() => {
       send(msg) { if (conn && conn.open) { try { conn.send(msg); } catch (e) { console.warn(e); } } },
       isOpen() { return !!(conn && conn.open); },
       reconnect() {
+        if (stopped) return;
         if (conn) { try { conn.close(); } catch { /* ignore */ } }
         conn = null;
         connect();
+      },
+      /* Leave for good (e.g. the player is changing their name or code). */
+      stop() {
+        stopped = true;
+        clearTimeout(retryTimer);
+        if (conn) { try { conn.close(); } catch { /* ignore */ } }
+        if (peer) { try { peer.destroy(); } catch { /* ignore */ } }
+        conn = null;
+        peer = null;
       },
     };
   }
@@ -170,18 +190,22 @@ const Net = (() => {
   function localJoin(code, { onOpen, onMessage, onClose, onStatus }) {
     const ch = new BroadcastChannel('bdg-' + code);
     let me = null;
+    let stopped = false;
+    const bye = () => { if (!stopped && me) ch.postMessage({ to: 'host', from: me, kind: 'close' }); };
     const api = {
       setPid(pid) { me = pid; },
       send(msg) {
+        if (stopped) return;
         if (msg.type === 'hello') me = msg.pid;
         ch.postMessage({ to: 'host', from: me, data: msg });
       },
-      isOpen() { return true; },
-      reconnect() { onOpen(); },
+      isOpen() { return !stopped; },
+      reconnect() { if (!stopped) onOpen(); },
+      stop() { bye(); stopped = true; window.removeEventListener('pagehide', bye); ch.close(); },
     };
-    ch.onmessage = e => { if (e.data.to === me) onMessage(e.data.data); };
-    window.addEventListener('pagehide', () => ch.postMessage({ to: 'host', from: me, kind: 'close' }));
-    setTimeout(() => { onStatus('open'); onOpen(); }, 50);
+    ch.onmessage = e => { if (!stopped && e.data.to === me) onMessage(e.data.data); };
+    window.addEventListener('pagehide', bye);
+    setTimeout(() => { if (!stopped) { onStatus('open'); onOpen(); } }, 50);
     return api;
   }
 

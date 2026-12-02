@@ -1,0 +1,99 @@
+# Testing before Boxing Day
+
+The automated check (`tests/e2e.js`, see the bottom of this page) covers the
+connections and game logic in desktop Chrome. Everything below needs **real
+devices on your home Wi-Fi**, so it can only be checked by hand.
+
+## What you need
+
+- The **TV laptop**, plugged into the TV, with the music drive (NAS) reachable.
+- At least **one iPhone or iPad** and **one Android phone**. Add any laptop someone will play on.
+- The real **https link** (GitHub Pages). Don't use `?local`: it skips the real connection code.
+- About **45 minutes**. Have a second person if you can.
+
+Tick each box as you go. If something fails, write down which device, which
+browser and what was on screen.
+
+---
+
+## 1. Joining (10 min)
+
+- [ ] TV laptop: open the link, choose **📺 This is the TV screen**. The pill says **Online** within about 10 seconds.
+- [ ] Press **⛶**: the TV goes full screen and everything fits without scrolling.
+- [ ] iPhone: scan the QR code with the **Camera app**. The page opens and the join form already has the code filled in.
+- [ ] Android: scan the QR code (Camera or Google Lens). Same result.
+- [ ] Each phone: type a name and join. The name appears on the TV with a token and a green dot.
+- [ ] On one phone, choose **Change name or code** (from "Can't find that game", reached by typing a wrong code such as `ZZZZ`). The join form **stays put** while you type slowly for 15 seconds. *(This used to flicker back.)*
+- [ ] Then enter the right code. It joins.
+
+## 2. Staying connected (10 min)
+
+- [ ] **Lock a phone** during a quiz question, **with at least one other player still to answer**. Wait 30 seconds, then unlock it. Within about 10 seconds it shows the current question again, and its earlier answer is still selected. (If everyone else has already answered, the TV moves on without the locked phone after about 13 seconds. That's expected: the phone then shows the answer screen.)
+- [ ] **Switch apps** on the iPhone (e.g. open Messages), then come back. It reconnects by itself.
+- [ ] **Turn a phone's Wi-Fi off** for 20 seconds, then back on. The phone shows "Reconnecting to the TV…", then carries on. The TV shows that player greyed out and then back.
+- [ ] While a question is waiting on that player, the TV moves on once they're greyed out. It doesn't wait forever.
+- [ ] **Refresh the TV page.** It comes back with the **same code** (it may say "Waiting for code to free up…" for a bit). Every phone reconnects by itself, without anyone re-typing anything.
+- [ ] If the TV still says "Waiting for code to free up…" after about 15 seconds, a **New code** button appears and **stays visible**. Pressing it gives a working new code, and the pill stays **Online**. *(The button used to flash up for only a split second.)*
+- [ ] Leave the phones idle on the lobby for 5 minutes. The screens stay awake and connected.
+
+## 3. Removing a player (2 min)
+
+- [ ] On the TV lobby, press **✕** next to a player. The phone shows "You were removed from the game".
+- [ ] Wait **30 seconds**. The player does **not** come back on the TV. *(They used to reappear within 5 seconds.)*
+- [ ] On the phone, press **Join again**. They're back on the TV.
+
+## 4. Speech on the TV (5 min)
+
+Set **🔊 Questions + answers** on the TV menu, then:
+
+- [ ] Christmas Quiz: the question and all four answers are read out in full, in a British voice.
+- [ ] Bluff: when voting starts, **every** option is read out, down to "Vote now." *(Chrome's best voices used to stop partway through long speech. It's now read a sentence at a time. Check there are no odd long gaps.)*
+- [ ] Press **☰ Menu** on the TV just after the last person answers a question. The TV stays quiet in the lobby: no answer is read out.
+- [ ] Try **🔇 Off**: nothing is said.
+
+## 5. Name That Tune (15 min)
+
+Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one to watch: it blocks sound that doesn't start straight from a click.
+
+- [ ] Connect to the NAS in Finder / File Explorer, then **📁 Choose a music folder** and pick the whole music folder.
+- [ ] Note how long the scan takes and how many hits it finds. Do the counts per decade look sensible?
+- [ ] Press **▶ Start**. **The very first song is audible.** *(Start now unlocks the sound on its click.)*
+- [ ] If the first song is silent, a red bar should say "The browser stopped the song from playing" with a **▶ Click to play** button. Click it: the song plays. Write down which browser this happened in.
+- [ ] Play 5 songs. Check **⏮ Play again**, **⏩ Play a bit more**, **⏸ Pause**, **Skip this song** and **Keep listening** on the answer screen.
+- [ ] Do the multiple-choice answers make sense? Are the wrong answers plausible, with no duplicates? Note any song that's wrongly named or in the wrong decade.
+- [ ] Press **☰ Menu** while it says "Finding a song…". No song starts playing afterwards in the lobby.
+- [ ] Try a folder of **Apple Lossless (ALAC) .m4a** files in Chrome: these are expected to be skipped. In Safari they should play.
+
+## 6. Playing through each game (10 min)
+
+Play a short round of each with at least 3 devices:
+
+- [ ] 🎓 Christmas Quiz (quick): the chooser rotates, wedges show on the TV chips, and the winner gets a 🏆.
+- [ ] 🤥 Bluff (5 words): typing a bluff, tapping a ready-made bluff, **Change my bluff**, and voting all work. You can't vote for your own bluff, and the scores add up.
+- [ ] 🎤 Music Quiz: 16 questions, cycling through the decades.
+- [ ] On a phone, tap **Next ▶** the instant the answer appears. Nothing happens for about 3 seconds, so everyone gets to see and hear the answer. After that, Next works. *(This delay is new.)* The TV's own Next button always works straight away.
+- [ ] On a laptop player: keys **1–4** answer, and **Enter** presses Next.
+- [ ] **Play again** and **Back to the games menu** both work from a phone at the end of a game.
+- [ ] The trophy count on the TV goes up for each winner and survives a TV refresh.
+
+## 7. Small screens and accessibility (3 min)
+
+- [ ] The smallest phone you have: answer buttons are big, and no text is cut off or needs sideways scrolling.
+- [ ] A long Bluff option (type the full 140 characters) still fits on the phone and the TV.
+- [ ] The iPad in landscape and portrait both look fine.
+
+---
+
+## The automated check (for whoever changes the code)
+
+`tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS
+connections. It checks joining, removing a player, changing the code,
+"New code", the 3-second guard on Next, leaving a game partway through, and
+splitting long speech. It needs Node and Playwright, plus a local PeerJS server:
+
+```sh
+npm i peer                       # in a scratch folder
+node -e "require('peer').PeerServer({port:9000,path:'/',host:'127.0.0.1'})" &
+python3 -m http.server 8080 &    # in this folder
+node tests/e2e.js                # takes about 1.5 minutes
+```
