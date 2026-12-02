@@ -16,6 +16,7 @@ const Player = {
   connected: false,
   lastPong: 0,
   draft: '',
+  removed: false, // the TV removed us: stay quiet until "Join again"
 
   start(code) {
     document.title = 'Boxing Day Games';
@@ -25,6 +26,9 @@ const Player = {
     this.code = (code || idStore.get('bdg-code', '') || '').toUpperCase();
     Awake.init();
     this.bindUi();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && this.net && !this.removed && Date.now() - this.lastPong > 6000) this.net.reconnect();
+    });
     // If we've played before with this code and name, go straight in.
     if (this.code && this.name && idStore.get('bdg-code', '') === this.code) this.join();
     else this.renderJoin();
@@ -58,10 +62,21 @@ const Player = {
     });
   },
 
+  /* Drop the current connection completely (changing name/code). */
+  leave() {
+    clearInterval(this.pinger);
+    this.net?.stop?.();
+    this.net = null;
+    this.connected = false;
+    this.view = null;
+  },
+
   join() {
+    this.leave();
+    this.removed = false;
     this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}` }, true);
     this.net = Net.join(this.code, {
-      onOpen: () => { this.connected = true; this.lastPong = Date.now(); this.hello(); this.renderBanner(); },
+      onOpen: () => { this.connected = true; this.lastPong = Date.now(); if (!this.removed) this.hello(); this.renderBanner(); },
       onClose: () => { this.connected = false; this.renderBanner(); },
       onMessage: m => this.onMessage(m),
       onStatus: s => {
@@ -74,7 +89,7 @@ const Player = {
     });
     clearInterval(this.pinger);
     this.pinger = setInterval(() => {
-      if (!this.net) return;
+      if (!this.net || this.removed) return;
       this.net.send({ type: 'ping' });
       if (!LOCAL_MODE && this.connected && Date.now() - this.lastPong > 15000) {
         this.connected = false;
@@ -82,9 +97,6 @@ const Player = {
         this.net.reconnect();
       }
     }, 5000);
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.net && Date.now() - this.lastPong > 6000) this.net.reconnect();
-    });
   },
 
   hello() { this.net.send({ type: 'hello', pid: this.pid, name: this.name }); },
@@ -92,9 +104,11 @@ const Player = {
   onMessage(m) {
     this.lastPong = Date.now();
     if (!this.connected) { this.connected = true; this.renderBanner(); }
+    if (this.removed) return;
     if (m.type === 'view') { this.view = m.view; this.render(); }
     else if (m.type === 'who') this.hello();
     else if (m.type === 'removed') {
+      this.removed = true;
       this.view = null;
       this.renderMessage({ emoji: '👋', head: 'You were removed from the game', text: '', buttons: [{ label: 'Join again', action: '__hello', style: 'gold' }] }, true);
     }
@@ -226,8 +240,14 @@ const Player = {
       if (btn) {
         const b = this.currentButtons[+btn.dataset.btn];
         if (!b) return;
-        if (b.action === '__rejoin') { this.view = null; this.renderJoin(); return; }
-        if (b.action === '__hello') { this.hello(); return; }
+        if (b.action === '__rejoin') { this.leave(); this.renderJoin(); return; }
+        if (b.action === '__hello') {
+          this.removed = false;
+          this.lastPong = Date.now();
+          this.renderMessage({ emoji: '📡', head: 'Joining again…', text: '' }, true);
+          if (this.net?.isOpen()) this.hello(); else this.net?.reconnect();
+          return;
+        }
         this.send(b.action, b.value);
       }
     });

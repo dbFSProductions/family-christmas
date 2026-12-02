@@ -140,6 +140,8 @@ const Host = {
       if (this.game && this.game.over) this.startGame(this.game.gameId);
       return;
     }
+    // Let everyone see the answer (and hear it read out) before a phone can move things on.
+    if (action === 'next' && !actor.host && this.game?.revealedAt && Date.now() - this.game.revealedAt < 3000) return;
     this.game?.onAction(actor, action, value);
   },
 
@@ -268,7 +270,7 @@ const Host = {
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
-        ${this.netStatus === 'code-busy' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
+        ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen">⛶</button>
       </div>`;

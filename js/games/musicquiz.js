@@ -14,9 +14,11 @@ class MusicQuizGame {
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
     this.order = Array.from({ length }, (_, i) => MUSIC_QUIZ_DECADES[(start + i) % MUSIC_QUIZ_DECADES.length].id);
     Speech.say(`Music Quiz! ${length} questions from the sixties to the nineties.`);
-    setTimeout(() => { if (this.h.game === this) this.ask(); }, Speech.mode === 'off' ? 0 : 3000);
+    this.introTimer = setTimeout(() => { if (this.h.game === this) this.ask(); }, Speech.mode === 'off' ? 0 : 3000);
     this.phase = 'intro';
   }
+
+  destroy() { clearTimeout(this.introTimer); clearTimeout(this.timer); }
 
   scoreFor(pid) { return this.scores[pid] || 0; }
   decade(id) { return MUSIC_QUIZ_DECADES.find(d => d.id === id); }
@@ -69,6 +71,7 @@ class MusicQuizGame {
     if (this.phase !== 'question') return;
     clearTimeout(this.timer);
     this.phase = 'reveal';
+    this.revealedAt = Date.now();
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
       if (correct) this.scores[pid] = (this.scores[pid] || 0) + 1;

@@ -78,11 +78,21 @@ const Speech = {
     if (!('speechSynthesis' in window)) return;
     if (this.mode === 'off' && !force) return;
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    if (this.voice) u.voice = this.voice;
-    u.lang = this.voice?.lang || 'en-GB';
-    u.rate = 0.92;
-    speechSynthesis.speak(u);
+    // Chrome's best voices tend to stop part-way through long speech (~15s),
+    // so read it out a sentence at a time. The browser queues them in order.
+    for (const chunk of this.chunks(text)) {
+      const u = new SpeechSynthesisUtterance(chunk);
+      if (this.voice) u.voice = this.voice;
+      u.lang = this.voice?.lang || 'en-GB';
+      u.rate = 0.92;
+      speechSynthesis.speak(u);
+    }
+  },
+  /* Split at "..." pauses and sentence ends (but not after "Dr." or "Mrs."). */
+  chunks(text) {
+    return String(text)
+      .split(/\s*\.\.\.\s*|(?<=[a-z0-9)]{3}[.!?]|[!?])\s+(?=[A-Z0-9"“'])/)
+      .map(t => t.trim()).filter(Boolean);
   },
   stop() { if ('speechSynthesis' in window) speechSynthesis.cancel(); },
   /* Read a question, plus the options if the mode says so. */

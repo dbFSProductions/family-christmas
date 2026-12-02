@@ -21,6 +21,8 @@ class TriviaGame {
     Speech.say(`Christmas Quiz! First to win ${target === 6 ? 'all six' : target} wedges wins. ${this.chooserName()}, choose a category.`);
   }
 
+  destroy() { clearTimeout(this.revealTimer); }
+
   cat(id) { return TRIVIA_CATEGORIES.find(c => c.id === id); }
   W(pid) { return this.wedges[pid] || (this.wedges[pid] = []); }
   scoreFor(pid) { return this.points[pid] || 0; }
@@ -88,6 +90,7 @@ class TriviaGame {
     if (this.phase !== 'question') return;
     clearTimeout(this.revealTimer);
     this.phase = 'reveal';
+    this.revealedAt = Date.now();
     this.results = {};
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
