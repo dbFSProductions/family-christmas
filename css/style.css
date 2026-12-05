@@ -360,3 +360,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .dialog-box { background: var(--bg2); border: 2px solid rgba(255,255,255,.2); border-radius: 20px; padding: 1.4em 1.6em; max-width: 30em; font-size: clamp(16px, 1.6vw, 30px); }
 .dialog-msg { font-size: 1.2em; font-weight: 700; margin-bottom: 1em; }
 .dialog-btns { display: flex; gap: .8em; justify-content: flex-end; }
+/* Make the version easy to spot */
+.ver-inline { font-size: .75em; font-weight: 800; color: var(--gold); border: 2px solid var(--gold); border-radius: 999px; padding: .05em .6em; margin-left: .6em; vertical-align: middle; }
+.ver { font-size: .95rem; font-weight: 800; color: var(--gold); opacity: 1; }
+.ver-pill { font-size: .7em; font-weight: 800; color: var(--gold); border: 2px solid var(--gold); border-radius: 999px; padding: 0 .5em; }

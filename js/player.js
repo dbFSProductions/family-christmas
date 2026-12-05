@@ -128,7 +128,8 @@ const Player = {
       ? `<div class="bar"><span class="token" style="background:${me.color}">${me.emoji}</span>
            <span class="name">${esc(me.name)}</span>
            ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
-           ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}</div>`
+           ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
+           <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span></div>`
       : '';
     return `<div class="player">${bar}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
   },
