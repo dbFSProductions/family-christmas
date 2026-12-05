@@ -4,10 +4,20 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v21 · 5 Dec 2026';
+const APP_VERSION = 'v22 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
+
+/* A dice face as a picture (n = null shows a blank, ready-to-roll face). */
+function dieSvg(n) {
+  const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]],
+    4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]],
+    6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] }[n] || [];
+  return `<svg viewBox="0 0 100 100" class="die-svg"><rect x="4" y="4" width="92" height="92" rx="18" fill="#fff" stroke="#c9c9c9" stroke-width="3"/>
+    ${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="#1a1a1a"/>`).join('')}${n ? '' : '<text x="50" y="66" text-anchor="middle" font-size="46" font-weight="900" fill="#bbb">?</text>'}</svg>`;
+}
+
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

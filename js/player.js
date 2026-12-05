@@ -167,6 +167,7 @@ const Player = {
     clearInterval(this.countTimer);
     if (v.kind === 'choice') this.renderChoice(v);
     else if (v.kind === 'buzzer') this.renderBuzzer(v);
+    else if (v.kind === 'roll') this.renderRoll(v);
     else if (v.kind === 'text') this.renderText(v);
     else if (v.kind === 'message' || !v.kind) this.renderMessage(v);
     else this.renderMessage({ emoji: '🔄', head: 'Please reload this page', text: 'The TV is showing something this phone doesn’t know about yet.' });
@@ -187,9 +188,9 @@ const Player = {
   renderMessage(v, standalone = false) {
     const inner = `
       <div class="bigmsg ${v.mood || ''}">
-        ${v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
+        ${v.die ? `<div class="pdie">${dieSvg(v.die)}</div>` : v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
         ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
-        ${v.text ? `<div class="text">${v.html ? v.text : esc(v.text)}</div>` : ''}
+        ${v.text ? `<div class="text ${v.html ? '' : 'pre'}">${v.html ? v.text : esc(v.text)}</div>` : ''}
         ${v.progress ? this.progressHtml(v.progress) : ''}
         ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
@@ -222,6 +223,7 @@ const Player = {
       </button>`;
     }).join('');
     $('#app').innerHTML = this.shell(`
+      ${v.die ? `<div class="pdie small">${dieSvg(v.die)}</div>` : ''}
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
       ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span><b id="countNum"></b>&nbsp;seconds left</span></div>' : ''}
@@ -262,6 +264,24 @@ const Player = {
         ${(v.buttons || []).map((b, i) => `<button class="safe-btn" data-btn="${i}">${esc(b.label)}${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}
       </div>`);
     this.currentButtons = v.buttons || [];
+  },
+
+  /* Snakes & Questions: the whole screen is a dice to tap. */
+  renderRoll(v) {
+    $('#app').innerHTML = this.shell(`
+      ${v.title ? `<div class="title" style="font-size:1.5em">${esc(v.title)}</div>` : ''}
+      <button class="rollbtn ${v.rolling ? 'rolling' : ''}" data-roll ${v.rolling ? 'disabled' : ''}>
+        <span class="pdie">${dieSvg(v.rolling ? 1 + Math.floor(Math.random() * 6) : null)}</span>
+        <span>${v.rolling ? 'Rolling…' : '🎲 Tap to roll'}</span></button>
+      ${v.prompt ? `<div class="note">${esc(v.prompt)}</div>` : ''}`);
+    this.currentButtons = [];
+    if (v.rolling) {
+      this.countTimer = setInterval(() => {
+        const d = $('.rollbtn.rolling .pdie');
+        if (!d) return clearInterval(this.countTimer);
+        d.innerHTML = dieSvg(1 + Math.floor(Math.random() * 6));
+      }, 90);
+    }
   },
 
   renderText(v) {
@@ -308,6 +328,14 @@ const Player = {
     });
     $('#app').addEventListener('click', e => {
       const v = this.view;
+      const roll = e.target.closest('[data-roll]');
+      if (roll && v?.kind === 'roll' && !v.rolling) {
+        roll.classList.add('rolling');
+        roll.disabled = true;
+        if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+        this.send(v.action, 'roll');
+        return;
+      }
       const opt = e.target.closest('[data-opt]');
       if (opt && v?.kind === 'choice') {
         // The finger that pressed the buzzer mustn't also tap a letter that appears under it.
@@ -348,6 +376,11 @@ const Player = {
       if (e.target.matches('input, textarea')) return;
       const v = this.view;
       if (!v) return;
+      if (v.kind === 'roll' && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        $('[data-roll]')?.click();
+        return;
+      }
       if (v.kind === 'buzzer' && (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'b')) {
         e.preventDefault();
         $('[data-buzz]')?.classList.add('pressed');

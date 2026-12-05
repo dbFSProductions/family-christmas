@@ -97,6 +97,7 @@ Play a short round of each with at least 3 devices:
 - [ ] On a laptop player, **Space** buzzes, and then a **letter key** picks that letter.
 - [ ] 🤥 Bluff (5 words): typing a bluff, tapping a ready-made bluff, **Change my bluff**, and voting all work. You can't vote for your own bluff, and the scores add up.
 - [ ] 🎤 Music Quiz: 16 questions, cycling through the decades.
+- [ ] 🐍 Snakes & Questions (3 devices): the board fills the TV and the snakes and ladders are easy to see from the sofa. Only the player whose turn it is gets the big **🎲 Tap to roll**; the dice tumbles on the TV and the phone. Rolling 3–6 with both pieces at home passes the turn. A 1 or 2 brings a piece out onto square 1. The two piece buttons say what each move does, and the TV highlights both landing squares. On a question square the other phones show the question and answer with **✅ Correct / ❌ Wrong**, and the player's own phone doesn't show the answer. Wrong sends the piece back. Land on someone: they go home. Lock the phone whose turn it is, then unlock it: the roll button (or the piece choice) comes back.
 - [ ] On a phone, tap **Next ▶** the instant the answer appears. Nothing happens for about 3 seconds, so everyone gets to see and hear the answer. After that, Next works. *(This delay is new.)* The TV's own Next button always works straight away.
 - [ ] On a laptop player: keys **1–4** answer, and **Enter** presses Next.
 - [ ] **Play again** and **Back to the games menu** both work from a phone at the end of a game.
@@ -117,6 +118,7 @@ ladder (using a generated song with 1.5 seconds of silence at the start), the fo
 progress bar, the Home Screen steps and that the TV screens fit with 8 players. It runs
 in `?local` mode, so it only needs the folder served (`python3 -m http.server 8080`)
 and then `node tests/local.js` (add a folder name to save screenshots).
+`tests/snakes.js` plays through Snakes & Questions (leaving home, a question judged wrong, knocking a piece home, a snake, a bounce off the finish and a win) and checks that the board fits the TV at three sizes.
 `tests/azure.js` checks the Azure voice option the same way, against a pretend Azure, so no key is needed.
 
 `tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS
