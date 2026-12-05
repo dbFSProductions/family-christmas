@@ -188,7 +188,7 @@ const Player = {
   renderMessage(v, standalone = false) {
     const inner = `
       <div class="bigmsg ${v.mood || ''}">
-        ${v.die ? `<div class="pdie">${dieSvg(v.die)}</div>` : v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
+        ${v.die ? `<div class="pdie huge">${dieSvg(v.die)}</div>` : v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
         ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
         ${v.text ? `<div class="text ${v.html ? '' : 'pre'}">${v.html ? v.text : esc(v.text)}</div>` : ''}
         ${v.progress ? this.progressHtml(v.progress) : ''}
@@ -223,7 +223,7 @@ const Player = {
       </button>`;
     }).join('');
     $('#app').innerHTML = this.shell(`
-      ${v.die ? `<div class="pdie small">${dieSvg(v.die)}</div>` : ''}
+      ${v.die ? `<div class="pdie huge">${dieSvg(v.die)}</div>` : ''}
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
       ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span><b id="countNum"></b>&nbsp;seconds left</span></div>' : ''}

@@ -52,23 +52,35 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await shot(tv, 'snakes-tv-start');
   await shot(gran, 'snakes-phone-roll');
 
-  // A 5 can't get a piece out of home: the turn passes.
+  check(await G(() => Host.players.every(p => Host.game.P(p.pid).every(x => x === 1))), 'every piece starts on square 1');
+  check(await tv.evaluate(() => document.querySelectorAll('.sl-piece').length === 6), '…and the TV shows all 6 there');
+  check(await tv.evaluate(() => !document.querySelector('.sl-side')), 'the board has the whole screen (no side panel)');
+
+  // Gran rolls a 5: piece 1 goes from 1 to 6.
   await G(() => { Host.game.nextDice = [5]; });
   await gran.click('[data-roll]');
-  check(await waitFor(() => G(() => Host.game.phase === 'nomove')), 'a 5 with both pieces at home: no move');
-  check(await waitFor(() => G(() => Host.game.turnPid === Host.players.find(p => p.name === 'Ben').pid && Host.game.phase === 'roll'), 6000), "…and it's Ben's turn");
+  check(await waitFor(() => G(() => Host.game.phase === 'choose')), 'any roll lets you choose a piece');
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]:not([disabled])').length === 2));
+  check(await gran.evaluate(() => document.body.innerText.includes('1 → 6')), 'the piece buttons say where it goes');
+  await shot(gran, 'snakes-phone-choose');
+  await shot(tv, 'snakes-tv-choose');
+  await gran.click('[data-opt="0"]');
+  const gid0 = await id('Gran');
+  check(await waitFor(() => G(g => Host.game.P(g)[0] === 6, gid0)), "Gran's piece 1 is on square 6");
 
-  // Ben rolls a 2: piece 1 leaves home onto square 1.
-  await G(() => { Host.game.nextDice = [2]; });
+  // Ben's piece 1 is on 3: a 6 takes it to 9, roll again. Then a 5 takes piece 2 onto Gran on square 6.
+  await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Ben').pid), 6000);
+  await G(() => { Host.game.nextDice = [6, 5]; Host.game.P(Host.players.find(p => p.name === 'Ben').pid)[0] = 3; Host.update(); });
   await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-roll]')));
   await ben.click('[data-roll]');
-  check(await waitFor(() => G(() => Host.game.phase === 'choose')), 'a 2: Ben chooses a piece');
   await waitFor(() => ben.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
-  check(await ben.evaluate(() => document.body.innerText.includes('Leaves home')), 'the piece buttons say what the move does');
-  await shot(ben, 'snakes-phone-choose');
-  await shot(tv, 'snakes-tv-choose');
   await ben.click('[data-opt="0"]');
-  check(await waitFor(() => G(() => Host.game.P(Host.players.find(p => p.name === 'Ben').pid)[0] === 1)), "Ben's piece 1 is on square 1");
+  check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('Roll again')), 8000), 'square 9: Ben rolls again');
+  await ben.click('[data-roll]');
+  await waitFor(() => ben.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
+  check(await ben.evaluate(() => document.body.innerText.includes('Sends Gran back to the start')), 'the button warns that it sends Gran back to the start');
+  await ben.click('[data-opt="1"]');
+  check(await waitFor(() => G(g => Host.game.P(g)[0] === 1, gid0), 6000), "Ben lands on Gran's square 6 and her piece goes back to square 1");
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Lily').pid), 6000);
 
   // Set up a question: Lily's piece on 1 rolls a 1 to square 2 (Geography).
@@ -81,8 +93,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => G(() => Host.game.phase === 'question')), 'landing on square 2 asks a Geography question');
   const ans = await G(() => Host.game.q.answer);
   check(await waitFor(() => gran.evaluate(a => document.body.innerText.includes(a) && document.querySelectorAll('[data-btn]').length === 2, ans)), "Gran's phone shows the question, its answer, and Correct / Wrong");
-  check(!(await lily.evaluate(a => document.body.innerText.includes('Answer: ' + a), ans)), "Lily's phone doesn't show the answer");
-  check(!(await tv.evaluate(a => document.querySelector('.sl-side').innerText.includes(a), ans)), "the TV doesn't show the answer");
+  const qtext = await G(() => Host.game.q.q);
+  check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
+    "Lily's phone says it's a Geography question, but shows neither the question nor the answer");
+  check(await tv.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q), [ans, qtext]), "the TV shows neither the question nor the answer");
   await shot(gran, 'snakes-phone-judge');
   await shot(lily, 'snakes-phone-answering');
   await shot(tv, 'snakes-tv-question');
@@ -91,35 +105,35 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
-  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[1] = 3; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
+  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
-  check(await gran.evaluate(() => document.body.innerText.includes('Sends Ben home')), 'the button warns that it sends Ben home');
+  check(await gran.evaluate(() => document.body.innerText.includes('Sends Ben back to the start')), 'the button warns that it sends Ben back');
   await gran.click('[data-opt="0"]');
-  check(await waitFor(() => G(bid => Host.game.P(bid)[1] === 0, bid), 6000), "Gran lands on Ben's square and Ben's piece goes home");
+  check(await waitFor(() => G(bid => Host.game.P(bid)[1] === 1, bid), 6000), "Gran lands on Ben's square and Ben's piece goes back to the start");
 
-  // Snake: square 15 slides to 3.
+  // Snake: square 16 slides to 6.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 13; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid]);
+  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 14; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 3, gid), 6000), 'the snake on 15 slides down to 3');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 6, gid), 6000), 'the snake on 16 slides down to 6');
 
-  // Bounce: from 44, a 5 goes up to 48 and back 1 to 47… which is a snake down to 35.
+  // Bounce: from 46, a 6 goes up to 50 and back 2 to 48… which is a snake down to 34.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 44; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid]);
+  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.nextDice = [6]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
-  check(await G(() => Host.game.moves[0].to === 47 && Host.game.moves[0].note.includes('bounces')), 'an overshoot bounces back from the finish');
+  check(await G(() => Host.game.moves[0].to === 48 && Host.game.moves[0].note.includes('bounces')), 'an overshoot bounces back from the finish');
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 35, gid), 8000), '…and the snake on 47 takes it to 35');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 34, gid), 8000), '…and the snake on 48 takes it to 34');
 
-  // Win: piece 2 already finished, piece 1 on 44 rolls a 4.
+  // Win: piece 2 already finished, piece 1 on 46 rolls a 4.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 44; g.P(gid)[1] = 48; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid]);
+  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.P(gid)[1] = 50; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   check(await G(() => !Host.game.moves[1].ok), "a finished piece can't move");
@@ -135,10 +149,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
     await tv.setViewportSize({ width: w, height: h });
     await sleep(250);
     const r = await tv.evaluate(() => {
-      const m = document.querySelector('.host main'), s = document.querySelector('.sl-side');
-      return { main: m.scrollHeight <= m.clientHeight + 2, side: s.scrollHeight <= s.clientHeight + 2 };
+      const m = document.querySelector('.host main'), hd = document.querySelector('.host header');
+      return { main: m.scrollHeight <= m.clientHeight + 2, side: hd.scrollWidth <= hd.clientWidth + 2 };
     });
-    check(r.main && r.side, `${w}×${h}: the board and side panel fit`);
+    check(r.main && r.side, `${w}×${h}: the board and the header's status line fit`);
   }
   // 8 players, with all 16 pieces piled on square 1 (where everyone comes in).
   for (const name of ['Grandad', 'Auntie Sue', 'Tom', 'Uncle Bob', 'Mia']) {
@@ -149,10 +163,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
   }
   check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 8)), '8 players');
   const fit = () => tv.evaluate(() => {
-    const m = document.querySelector('.host main'), s = document.querySelector('.sl-side');
+    const m = document.querySelector('.host main'), hd = document.querySelector('.host header');
     const cell = [...document.querySelectorAll('.sl-cell')].find(c => c.querySelectorAll('.sl-piece').length > 10);
     const spill = cell ? cell.querySelector('.sl-stack').getBoundingClientRect().height > cell.getBoundingClientRect().height + 2 : true;
-    return m.scrollHeight <= m.clientHeight + 2 && s.scrollHeight <= s.clientHeight + 2 && !spill;
+    return m.scrollHeight <= m.clientHeight + 2 && hd.scrollWidth <= hd.clientWidth + 2 && !spill;
   });
   for (const ph of ['choose', 'question']) {
     for (const [w, h] of [[1366, 768], [1280, 720]]) {
@@ -177,7 +191,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   // Quick game: the first piece to the finish wins.
   await tv.evaluate(() => Host.startGame('snakes-quick'));
   await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
-  await G(() => { const g = Host.game; g.P(g.turnPid)[0] = 44; g.nextDice = [4]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await G(() => { const g = Host.game; g.P(g.turnPid)[0] = 46; g.nextDice = [4]; Host.onAction(HOST_ACTOR, 'roll'); });
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000), 'quick game: one piece at the finish wins');
