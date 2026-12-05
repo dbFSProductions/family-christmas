@@ -2,8 +2,9 @@
  * Music Quiz — a straight round of music questions, 60s to 90s.
  * Decades take turns (60s, 70s, 80s, 90s, 60s…). Everyone answers every question,
  * +1 point for each right answer. No timers.
- * Buzz-in game (hard): answers are hidden at first. Buzz in with the first letter
- * for +3, lose a point if it's wrong, or play safe with the four answers for +1.
+ * Buzz-in game (hard): answers are hidden and every phone is a buzzer. The first to
+ * buzz has 10 seconds to give the first letter: right is +3, wrong or too slow is −1
+ * and it goes to the next buzzer. If nobody gets it, the four answers appear (+1).
  */
 class MusicQuizGame {
   constructor(host, length, hard = false) {
@@ -11,7 +12,7 @@ class MusicQuizGame {
     this.length = length;
     this.hard = hard;
     this.title = hard ? 'Music Quiz — buzz in' : 'Music Quiz';
-    this.calls = {};
+    this.buzz = null;
     this.answers = {};
     this.results = {};
     this.scores = {};
@@ -20,12 +21,12 @@ class MusicQuizGame {
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
     this.order = Array.from({ length }, (_, i) => MUSIC_QUIZ_DECADES[(start + i) % MUSIC_QUIZ_DECADES.length].id);
     Speech.say(`Music Quiz! ${length} questions from the sixties to the nineties.`
-      + (hard ? ' Buzz-in rules: answers are hidden. Buzz in with the first letter for three points, but lose one if you get it wrong.' : ''));
+      + (hard ? ' Buzz-in rules: answers are hidden. Buzz first and give the first letter for three points. Wrong or too slow loses one.' : ''));
     this.introTimer = setTimeout(() => { if (this.h.game === this) this.ask(); }, Speech.mode === 'off' ? 0 : 3000);
     this.phase = 'intro';
   }
 
-  destroy() { clearTimeout(this.introTimer); clearTimeout(this.timer); }
+  destroy() { clearTimeout(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); }
 
   scoreFor(pid) { return this.scores[pid] || 0; }
   decade(id) { return MUSIC_QUIZ_DECADES.find(d => d.id === id); }
@@ -49,25 +50,37 @@ class MusicQuizGame {
     this.q = this.draw(this.order[this.round]);
     this.answers = {};
     this.results = {};
-    this.calls = Blind.fresh();
-    this.phase = this.hard ? 'blind' : 'question';
+    this.buzz?.destroy();
+    this.buzz = null;
+    const add = (pid, n) => { this.scores[pid] = (this.scores[pid] || 0) + n; };
+    if (this.hard) {
+      this.phase = 'blind';
+      this.buzz = new BuzzRound(this, this.answerText(), {
+        onRight: pid => { add(pid, 3); this.results[pid] = { correct: true, blind: true }; this.reveal(); },
+        onWrong: (pid, L) => { add(pid, -1); this.results[pid] = { correct: false, blind: true }; Speech.say(L ? 'No!' : 'Too slow!'); },
+        onAllOut: () => this.endBlind(),
+        update: () => this.h.update(),
+      });
+    } else this.phase = 'question';
     this.read();
     this.h.update();
   }
 
   read() {
     const text = `Question ${this.round + 1}. ${this.q.q}`;
-    if (this.phase === 'blind') Speech.question(text + ' ... Buzz in if you know it.', null);
+    if (this.phase === 'blind') Speech.question(text + ' ... Buzz if you know it!', null);
     else Speech.question(text, this.q.opts);
   }
 
   answerText() { return this.q.opts[this.q.correct]; }
-  optionPlayers() { return this.h.activePlayers().filter(p => Blind.passed(this.calls, p.pid)); }
+  optionPlayers() { return this.h.activePlayers(); }
 
   onAction(p, action, value) {
-    if ((action === 'buzz' || action === 'letter') && this.phase === 'blind' && !p.host) {
-      if (Blind.act(this.calls, p.pid, action, value)) { this.h.update(); this.maybeEndBlind(); }
-    } else if (action === 'answer' && this.phase === 'question' && !p.host && Blind.passed(this.calls, p.pid)) {
+    if (this.phase === 'blind' && !p.host && (action === 'buzz' || action === 'pass' || action === 'letter')) {
+      if (action === 'buzz') this.buzz.buzz(p.pid);
+      else if (action === 'pass') this.buzz.pass(p.pid);
+      else this.buzz.letter(p.pid, value);
+    } else if (action === 'answer' && this.phase === 'question' && !p.host) {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     } else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read();
@@ -77,30 +90,23 @@ class MusicQuizGame {
   }
 
   onPlayersChanged() {
-    if (this.phase === 'blind') this.maybeEndBlind();
+    if (this.phase === 'blind') this.buzz.playersChanged();
     if (this.phase === 'question') this.maybeReveal();
-  }
-
-  maybeEndBlind() {
-    if (!Blind.allIn(this.calls, this.h.activePlayers())) return;
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.endBlind(), 1000);
   }
 
   endBlind() {
     if (this.phase !== 'blind') return;
     clearTimeout(this.timer);
-    Blind.closeOut(this.calls);
+    this.buzz.stop();
     this.phase = 'question';
-    if (!this.optionPlayers().length) { this.reveal(); return; }
-    if (Speech.mode === 'all') Speech.question('Here are the answers.', this.q.opts);
-    else Speech.say('Here are the answers.');
+    if (Speech.mode === 'all') Speech.question('Nobody got it. Here are the answers.', this.q.opts);
+    else Speech.say('Nobody got it. Here are the answers.');
     this.h.update();
   }
 
   maybeReveal() {
     const ps = this.optionPlayers();
-    if (ps.every(p => p.pid in this.answers) && (ps.length || this.hard)) {
+    if (ps.length && ps.every(p => p.pid in this.answers)) {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.reveal(), 1200);
     }
@@ -109,20 +115,14 @@ class MusicQuizGame {
   reveal() {
     if (this.phase !== 'question' && this.phase !== 'blind') return;
     clearTimeout(this.timer);
-    Blind.closeOut(this.calls);
+    this.buzz?.stop();
     this.phase = 'reveal';
     this.revealedAt = Date.now();
     const add = (pid, n) => { this.scores[pid] = (this.scores[pid] || 0) + n; };
-    for (const [pid, c] of Object.entries(this.calls)) {
-      if (!c.letter) continue;
-      const correct = Blind.rightLetter(this.calls, pid, this.answerText());
-      add(pid, correct ? 3 : -1);
-      this.results[pid] = { correct, blind: true };
-    }
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
       if (correct) add(pid, 1);
-      this.results[pid] = { correct };
+      this.results[pid] = { correct, picked: true };
     }
     const right = this.h.players.filter(p => this.results[p.pid]?.correct).map(p => p.name);
     Speech.say(`The answer is ${this.answerText()}.` + (right.length ? ` Well done ${listNames(right)}.` : ' Nobody got that one!'));
@@ -147,15 +147,13 @@ class MusicQuizGame {
   /* ------------------------- TV ------------------------- */
   chipWaiting(p) {
     if (!p.connected) return false;
-    if (this.phase === 'blind') return !(this.calls[p.pid]?.pass || this.calls[p.pid]?.letter);
-    return this.phase === 'question' && Blind.passed(this.calls, p.pid) && !(p.pid in this.answers);
+    return this.phase === 'question' && !(p.pid in this.answers);
   }
   chipStatus(p) {
-    if (this.phase === 'blind') return Blind.chipStatus(this.calls, p);
-    if (this.phase === 'question' && this.calls[p.pid]?.letter) return '🔔✓';
+    if (this.phase === 'blind') return this.buzz.chipStatus(p);
     if (this.phase === 'question' && p.pid in this.answers) return '✓';
     const r = this.results[p.pid];
-    if (this.phase === 'reveal' && r) return r.blind ? (r.correct ? '+3' : '−1') : r.correct ? '+1' : '';
+    if (this.phase === 'reveal' && r) return r.picked ? (r.correct ? '+1' : '') : r.blind ? (r.correct ? '+3' : '−1') : '';
     return '';
   }
 
@@ -173,9 +171,7 @@ class MusicQuizGame {
           <span class="muted">Question ${this.round + 1} of ${this.length}</span>
         </div>
         <div class="question-text">${esc(this.q.q)}</div>
-        <div class="blind-hint">🔔 Know it? Buzz in on your phone and give the <b>first letter</b> of the answer.<br>
-          <span class="muted">Right: +3. Wrong: −1. Or play safe and see the four answers for +1.</span></div>
-        <div class="stage-sub" style="margin-top:1em">${Blind.waitingText(this.calls, this.h.activePlayers())}</div>
+        ${this.buzz.tvHtml()}
         <div class="actions">
           <button class="btn" data-act="reread">🔊 Read again</button>
           <button class="btn" data-act="showOptions">Show the answers</button>
@@ -200,8 +196,8 @@ class MusicQuizGame {
             <button class="btn" data-act="reveal">Show the answer</button>
           </div>`;
       } else {
-        const right = this.h.players.filter(p => this.results[p.pid]?.correct && !this.results[p.pid]?.blind);
-        footer = `${Blind.revealHtml(this.calls, this.h.players, this.answerText(), (p, ok) => ok ? '+3' : '−1')}
+        const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked);
+        footer = `${this.buzz ? this.buzz.revealHtml('+3') : ''}
           <div class="stage-sub" style="margin-top:1em;color:var(--text)">${right.length ? `✅ ${esc(listNames(right.map(p => p.name)))} got it!` : '😮 Nobody got that one!'}</div>
           <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.length ? 'Final scores ▶' : 'Next ▶'}</button></div>`;
       }
@@ -226,10 +222,7 @@ class MusicQuizGame {
     if (this.phase === 'intro') return { kind: 'message', emoji: '🎤', head: 'Music Quiz', text: 'Get ready…' };
     if (this.phase === 'blind') {
       const d = this.decade(this.q.dec);
-      return Blind.phoneView(this.calls, p, { title: `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`, prompt: this.q.q, prize: '+3', forfeit: '−1' });
-    }
-    if (this.phase === 'question' && !Blind.passed(this.calls, p.pid)) {
-      return { kind: 'message', emoji: '🔒', head: `Locked in: ${this.calls[p.pid].letter}`, text: 'Everyone else is choosing from the answers…' };
+      return this.buzz.phoneView(p, { title: `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`, prompt: this.q.q, prize: '+3 if right' });
     }
     if (this.phase === 'question') {
       const d = this.decade(this.q.dec);

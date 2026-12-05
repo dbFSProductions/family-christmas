@@ -1,14 +1,16 @@
 /*
  * "Buzz in" rounds, used by the harder Christmas Quiz and Music Quiz.
  *
- * The question appears WITHOUT the answers. Each player either:
- *   🔔 buzzes ("I know it!") and then proves it by tapping the FIRST LETTER of the answer, or
- *   🤷 passes, and gets the usual four options once the buzzers are done.
- * The letter is checked by the TV, so nobody has to act as judge.
- * Buzzing in and getting it wrong costs you (each game decides what).
+ * The question appears on the TV WITHOUT the answers, and every phone becomes one
+ * big buzzer. The first to buzz has 10 seconds to tap the FIRST LETTER of the answer.
+ * Wrong, or too slow: they lose a point and it passes to whoever buzzed next.
+ * Nobody right (or everyone passes)? The four answers appear for everyone.
+ * The TV checks the letter, so nobody has to judge, and you can't buzz first
+ * and think afterwards.
  */
 const Blind = {
   ALPHABET: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+  SECONDS: 10,
 
   /* Letters that count as right for an answer: the first letter of the first word,
      and (for two- or three-word answers such as "Arthur Lowe") of the last word too.
@@ -33,96 +35,165 @@ const Blind = {
   },
 
   canBuzz(answer) { return this.letters(answer).length > 0; },
-
-  /* State for one question: pid -> { buzz: true, letter } | { pass: true } */
-  fresh() { return {}; },
-
-  /* Handle a phone's press. Returns true if something changed. */
-  act(calls, pid, action, value) {
-    const c = calls[pid];
-    if (action === 'buzz') {
-      if (c) return false; // buzzing and passing are final
-      if (value === 'know') calls[pid] = { buzz: true, letter: null };
-      else if (value === 'pass') calls[pid] = { pass: true };
-      else return false;
-      return true;
-    }
-    if (action === 'letter') {
-      if (!c?.buzz || c.letter) return false;
-      const L = String(value || '').toUpperCase();
-      if (!this.ALPHABET.includes(L)) return false;
-      c.letter = L;
-      return true;
-    }
-    return false;
-  },
-
-  /* Everyone still here has locked in a letter or passed. */
-  allIn(calls, players) {
-    return players.length > 0 && players.every(p => calls[p.pid]?.pass || calls[p.pid]?.letter);
-  },
-
-  /* When the TV moves on early: buzzed but no letter yet counts as a pass (no forfeit). */
-  closeOut(calls) {
-    for (const [pid, c] of Object.entries(calls)) if (c.buzz && !c.letter) calls[pid] = { pass: true };
-  },
-
-  passed(calls, pid) { return !calls[pid] || !!calls[pid].pass; },
-
-  rightLetter(calls, pid, answer) {
-    const c = calls[pid];
-    return !!(c?.letter && this.letters(answer).includes(c.letter));
-  },
-
-  /* Phone screen while the question is "blind". `prize` and `forfeit` are short phrases. */
-  phoneView(calls, p, { title, prompt, prize, forfeit }) {
-    const c = calls[p.pid];
-    if (!c) {
-      return {
-        kind: 'choice', title, prompt, layout: 'list', action: 'buzz',
-        options: [
-          { value: 'know', label: 'I know it!', sym: '🔔', color: '#c62828', note: `Prove it with the first letter. Right: ${prize}. Wrong: ${forfeit}.` },
-          { value: 'pass', label: 'Show me the answers', sym: '🤷', color: '#455a64', note: 'Safe: answer from four choices for a point' },
-        ],
-      };
-    }
-    if (c.buzz && !c.letter) {
-      return {
-        kind: 'choice', title: '🔔 You buzzed in!', prompt: 'What does the answer start with?',
-        layout: 'letters', action: 'letter',
-        note: 'Ignore “The” or “A”. For a person, their first or last name both count.',
-        options: this.ALPHABET.map(L => ({ value: L, label: L })),
-      };
-    }
-    if (c.letter) return { kind: 'message', emoji: '🔒', head: `Locked in: ${c.letter}`, text: 'Fingers crossed! Waiting for the others…' };
-    if (c.benched) return { kind: 'message', emoji: '🪑', head: 'No buzzing this time', text: 'That was the forfeit for the last wrong letter. The answers will appear once the buzzers are done.' };
-    return { kind: 'message', emoji: '🤷', head: 'Playing it safe', text: 'The answers will appear once the buzzers are done.' };
-  },
-
-  chipStatus(calls, p) {
-    const c = calls[p.pid];
-    if (!c) return '';
-    if (c.benched) return '🪑';
-    if (c.pass) return '🤷';
-    return c.letter ? '🔔✓' : '🔔…';
-  },
-
-  /* TV text while waiting in the blind stage. */
-  waitingText(calls, players) {
-    const waiting = players.filter(p => !(calls[p.pid]?.pass || calls[p.pid]?.letter)).map(p => p.name);
-    const buzzed = players.filter(p => calls[p.pid]?.buzz).map(p => p.name);
-    const bits = [];
-    if (buzzed.length) bits.push(`🔔 ${esc(listNames(buzzed))} buzzed in`);
-    bits.push(waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone is in!');
-    return bits.join(' · ');
-  },
-
-  /* TV summary at the reveal: who buzzed and what letter they chose. */
-  revealHtml(calls, players, answer, describe) {
-    const rows = players.filter(p => calls[p.pid]?.letter).map(p => {
-      const ok = this.rightLetter(calls, p.pid, answer);
-      return `<span class="blind-call ${ok ? 'ok' : 'bad'}">${tokenHtml(p)} ${esc(p.name)}: <b>${esc(calls[p.pid].letter)}</b> ${ok ? '✅' : '💥'} ${esc(describe(p, ok))}</span>`;
-    });
-    return rows.length ? `<div class="blind-calls">${rows.join('')}</div>` : '';
-  },
 };
+
+/* One question's buzzer. The game passes in callbacks:
+     onRight(pid, letter)   someone gave a right letter
+     onWrong(pid, letter)   wrong letter (letter is null if they ran out of time)
+     onAllOut()             nobody left to try: show the four answers
+     update()               redraw the TV and phones */
+class BuzzRound {
+  constructor(game, answer, { onRight, onWrong, onAllOut, update }) {
+    this.g = game;
+    this.answer = answer;
+    this.accept = Blind.letters(answer);
+    this.cb = { onRight, onWrong, onAllOut, update };
+    this.queue = [];          // pids waiting their turn, in buzz order
+    this.cur = null;          // pid answering now
+    this.curStart = 0;
+    this.turnId = 0;
+    this.failed = new Map();  // pid -> letter (or null if they ran out of time)
+    this.passed = new Set();
+    this.winner = null;
+    this.winLetter = null;
+    this.done = false;
+  }
+
+  destroy() { clearTimeout(this.timer); clearInterval(this.ticker); this.done = true; }
+
+  players() { return this.g.h.activePlayers(); }
+  name(pid) { return this.g.h.player(pid)?.name || 'Someone'; }
+  out(pid) { return this.failed.has(pid) || this.passed.has(pid) || pid === this.winner; }
+  remaining() { return this.cur ? Math.max(0, Blind.SECONDS * 1000 - (Date.now() - this.curStart)) : 0; }
+
+  buzz(pid) {
+    if (this.done || this.out(pid) || pid === this.cur || this.queue.includes(pid)) return;
+    this.queue.push(pid);
+    if (!this.cur) this.nextTurn();
+    else this.cb.update();
+  }
+
+  pass(pid) {
+    if (this.done || this.out(pid) || pid === this.cur || this.queue.includes(pid)) return;
+    this.passed.add(pid);
+    this.cb.update();
+    this.checkAllOut();
+  }
+
+  letter(pid, L) {
+    if (this.done || pid !== this.cur) return;
+    L = String(L || '').toUpperCase();
+    if (!Blind.ALPHABET.includes(L)) return;
+    clearTimeout(this.timer);
+    clearInterval(this.ticker);
+    if (this.accept.includes(L)) {
+      this.done = true;
+      this.winner = pid;
+      this.winLetter = L;
+      this.cur = null;
+      this.cb.onRight(pid, L);
+    } else this.fail(pid, L);
+  }
+
+  fail(pid, L) {
+    clearTimeout(this.timer);
+    clearInterval(this.ticker);
+    this.failed.set(pid, L);
+    this.cur = null;
+    this.cb.onWrong(pid, L);
+    this.nextTurn();
+  }
+
+  nextTurn() {
+    if (this.done) return;
+    clearTimeout(this.timer);
+    clearInterval(this.ticker);
+    const here = new Set(this.players().map(p => p.pid));
+    this.queue = this.queue.filter(pid => here.has(pid));
+    this.cur = this.queue.shift() || null;
+    if (!this.cur) { this.cb.update(); this.checkAllOut(); return; }
+    this.curStart = Date.now();
+    this.turnId++;
+    const turn = this.turnId;
+    Speech.say(`${this.name(this.cur)}!`);
+    this.timer = setTimeout(() => { if (this.turnId === turn && this.cur) this.fail(this.cur, null); }, Blind.SECONDS * 1000 + 300);
+    this.ticker = setInterval(() => this.cb.update(), 1000); // the TV's countdown
+    this.cb.update();
+  }
+
+  checkAllOut() {
+    if (this.done || this.cur || this.queue.length) return;
+    const ps = this.players();
+    if (ps.length && ps.every(p => this.out(p.pid))) { this.done = true; this.cb.onAllOut(); }
+  }
+
+  /* Someone dropped off: if it was their turn, skip them without a penalty. */
+  playersChanged() {
+    if (this.done) return;
+    if (this.cur && !this.g.h.player(this.cur)?.connected) { this.cur = null; this.nextTurn(); return; }
+    this.checkAllOut();
+  }
+
+  /* The TV moved on early. */
+  stop() { this.done = true; clearTimeout(this.timer); clearInterval(this.ticker); this.cur = null; }
+
+  /* ---------- Phone screens ---------- */
+  phoneView(p, { title, prompt, prize }) {
+    const pid = p.pid;
+    if (pid === this.cur) {
+      return {
+        kind: 'choice', title: `🔔 You buzzed first! ${prize}`, prompt: 'What does the answer start with?',
+        layout: 'letters', action: 'letter',
+        countdown: { id: `${this.turnId}`, ms: this.remaining() > 0 ? Blind.SECONDS * 1000 : 0 },
+        note: 'Ignore “The” or “A”. For a person, their first or last name both count.',
+        options: Blind.ALPHABET.map(L => ({ value: L, label: L })),
+      };
+    }
+    if (this.failed.has(pid)) {
+      const L = this.failed.get(pid);
+      return { kind: 'message', mood: 'bad', emoji: L ? '💥' : '⏰', head: L ? `${L} is wrong!` : 'Too slow!', text: 'You lose a point. Over to the next buzzer…' };
+    }
+    const place = this.queue.indexOf(pid);
+    if (place >= 0) {
+      return { kind: 'message', emoji: '⏳', head: place === 0 ? "You're next!" : `You're number ${place + 1} in line`, text: `${this.name(this.cur)} is answering…` };
+    }
+    if (this.passed.has(pid)) return { kind: 'message', emoji: '🤷', head: 'Playing it safe', text: 'The four answers will appear if nobody gets it.' };
+    return {
+      kind: 'buzzer', title, prompt, action: 'buzz',
+      sub: this.cur ? `${this.name(this.cur)} is answering. Buzz to go next if they get it wrong!` : 'Know it? Buzz!',
+      buttons: [{ label: '🤷 I don’t know: show me the answers', action: 'pass', style: 'blue' }],
+    };
+  }
+
+  /* ---------- TV ---------- */
+  tvHtml() {
+    const ps = this.players();
+    const bits = [];
+    if (this.cur) {
+      const secs = Math.ceil(this.remaining() / 1000);
+      bits.push(`<div class="buzz-now">🔔 <b>${esc(this.name(this.cur))}</b> buzzed! <span class="countdown ${secs <= 3 ? 'low' : ''}">${secs}</span></div>`);
+    } else bits.push('<div class="blind-hint">🔔 Know it? <b>Buzz</b> on your phone, then give the <b>first letter</b> of the answer within 10 seconds.<br><span class="muted">Wrong or too slow loses a point, and it goes to the next buzzer.</span></div>');
+    if (this.queue.length) bits.push(`<div class="stage-sub" style="margin:.4em 0 0">Next: ${esc(listNames(this.queue.map(pid => this.name(pid))))}</div>`);
+    const fails = [...this.failed].map(([pid, L]) => `<span class="blind-call bad">${tokenHtml(this.g.h.player(pid) || { token: 0, name: '' })} ${esc(this.name(pid))}: ${L ? `<b>${esc(L)}</b> 💥` : '⏰ too slow'} −1</span>`);
+    if (fails.length) bits.push(`<div class="blind-calls">${fails.join('')}</div>`);
+    const left = ps.filter(p => !this.out(p.pid) && p.pid !== this.cur && !this.queue.includes(p.pid)).map(p => p.name);
+    const passed = ps.filter(p => this.passed.has(p.pid)).map(p => p.name);
+    if (passed.length) bits.push(`<div class="stage-sub" style="margin:.6em 0 0">🤷 ${esc(listNames(passed))} passed${left.length ? '' : ''}</div>`);
+    return bits.join('');
+  }
+
+  chipStatus(p) {
+    if (p.pid === this.cur) return '🔔 answering';
+    if (this.queue.includes(p.pid)) return `⏳ ${this.queue.indexOf(p.pid) + 2}`;
+    if (this.failed.has(p.pid)) return '−1';
+    if (this.passed.has(p.pid)) return '🤷';
+    return '';
+  }
+
+  /* TV line at the reveal. */
+  revealHtml(prizeText) {
+    if (!this.winner) return '';
+    const p = this.g.h.player(this.winner);
+    return `<div class="blind-calls"><span class="blind-call ok">${p ? tokenHtml(p) : ''} ${esc(this.name(this.winner))}: <b>${esc(this.winLetter)}</b> ✅ ${esc(prizeText)}</span></div>`;
+  }
+}

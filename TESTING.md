@@ -27,7 +27,7 @@ browser and what was on screen.
 ## 1. Joining (10 min)
 
 - [ ] TV laptop: open the link, choose **📺 This is the TV screen**. The pill says **Online** within about 10 seconds.
-- [ ] Press **⛶**: the TV goes full screen and everything fits without scrolling.
+- [ ] Press **⛶**: the TV goes full screen and everything fits without scrolling. **In Firefox too:** in full screen, try **☰ Menu** during a game (an in-page "Stop the game?" box should appear), a few answer buttons, and **Next**. Note any button that does nothing.
 - [ ] iPhone: scan the QR code with the **Camera app**. The page opens and the join form already has the code filled in.
 - [ ] Android: scan the QR code (Camera or Google Lens). Same result.
 - [ ] **Before the Android phone joins:** change the filled-in code to `ZZZZ` and press Join. It says "Can't find that game".
@@ -56,6 +56,7 @@ browser and what was on screen.
 
 ## 4. Speech on the TV (5 min)
 
+- [ ] Press **◀ ▶** beside the voice list: each press switches voice and reads a sample question.
 - [ ] On the TV menu, open the **Voice** list. It lists the laptop's English voices. Pick one, and it says "Hello! This is my voice." **▶ Test**, **🐢 Slower** and **Faster** all work. Reload the TV page: the choice is remembered.
 - [ ] Try the same in **Edge** if the TV laptop has it: the "(Natural)" voices should sound much better.
 - [ ] **☁️ Azure:** press **☁️ Azure**, paste your key and region, and press **Save**. It says "Connected" and lists English voices; pick one and press **▶ Test**. Play a few quiz questions: the Azure voice reads them. Reload the TV page: still connected. Unplug the internet briefly and press **🔊 Read again** during a question: the laptop voice reads it and the menu says Azure stopped working.
@@ -77,7 +78,7 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 - [ ] Note how long the scan takes and how many hits it finds. Do the counts per decade look sensible?
 - [ ] Press **▶ Start**. **The very first song is audible.** *(Start now unlocks the sound on its click.)*
 - [ ] If the first song is silent, a red bar should say "The browser stopped the song from playing" with a **▶ Click to play** button. Click it: the song plays. Write down which browser this happened in.
-- [ ] **⏱ Quickest wins** (default): the first clip is **1 second** of actual music, not silence at the start of the track. Players who don't know it tap **🎧 Play a longer bit**; once everyone has answered or asked, it plays 2 seconds, then 4, 8 and 16. Answering after 1 second scores 5, the fastest right answer gets ⚡ +1, a wrong answer is −2, and changing an answer later costs 2. Check that songs which fade in still start on sound.
+- [ ] **⏱ Quickest wins** (default): the first clip is **half a second** of actual music (or 1 second if *First clip: 1 second* is chosen), not silence at the start of the track. Players who don't know it tap **🎧 Play a longer bit**; once everyone has answered or asked, it plays 2 seconds, then 4, 8 and 16. Answering after half a second scores 6 (after 1 second, 5), the fastest right answer gets ⚡ +1, a wrong answer is −2, and changing an answer later costs 2. Check that songs which fade in still start on sound.
 - [ ] Play 5 songs. Check **⏮ Play this bit again**, **⏩ Play a longer bit**, **Show the answer**, **Skip this song** and **Keep listening** on the answer screen.
 - [ ] Switch to **🎧 Classic** in setup and play 2 songs: the old 20-second clips with **⏮ Play again** and **⏸ Pause**.
 - [ ] Do the multiple-choice answers make sense? Are the wrong answers plausible, with no duplicates? Note any song that's wrongly named or in the wrong decade.
@@ -89,9 +90,10 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 Play a short round of each with at least 3 devices:
 
 - [ ] 🎓 Christmas Quiz (quick): the chooser rotates and the winner gets a 🏆. Each player's chip on the TV shows a **cheese pie** with category icons, coloured for the cheeses they've won. The category tiles show **"Won by"** tokens. Can you tell from across the room who needs what?
-- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**. On one phone tap **🔔 I know it!**, then a letter. On another tap **🤷 Show me the answers**, and the four answers appear once everyone has chosen. A wrong letter loses a cheese, and a right one wins the cheese. With no cheese, a wrong letter loses a point, and on the next question that phone shows **"No buzzing this time"**. A right answer from the four scores a point only. Answers that are names accept either first letter ("Arthur Lowe": A or L).
-- [ ] 🧠 Music Quiz — buzz in: a right letter +3, a wrong letter −1, a right answer from the four +1.
-- [ ] On a laptop player, after buzzing in, pressing a **letter key** picks that letter.
+- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**, and each phone is one big **BUZZ!** button. Two phones buzz. The first gets the A–Z keypad with a 10-second bar; the second sees "You're next". Tap a wrong letter: −1, and the keypad moves to the second phone. Let that one run out of time: "Too slow!", −1. Tap **I don't know** on the rest, and the four answers appear for everyone. Next question: buzz and tap the right letter. The answer shows straight away and you win the cheese.
+- [ ] Buzzing feels instant: the phone reacts as your finger touches the button, not when you let go. The letter under your finger is **not** tapped by accident.
+- [ ] 🧠 Music Quiz — buzz in: a right letter +3, wrong or too slow −1, a right answer from the four +1.
+- [ ] On a laptop player, **Space** buzzes, and then a **letter key** picks that letter.
 - [ ] 🤥 Bluff (5 words): typing a bluff, tapping a ready-made bluff, **Change my bluff**, and voting all work. You can't vote for your own bluff, and the scores add up.
 - [ ] 🎤 Music Quiz: 16 questions, cycling through the decades.
 - [ ] On a phone, tap **Next ▶** the instant the answer appears. Nothing happens for about 3 seconds, so everyone gets to see and hear the answer. After that, Next works. *(This delay is new.)* The TV's own Next button always works straight away.

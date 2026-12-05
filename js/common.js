@@ -2,8 +2,9 @@
 
 /* Shown small on the TV and phones, so you can tell when GitHub Pages has the new
    version (reload the page if it still shows the old one).
-   Change this whenever you publish a change. */
-const APP_VERSION = 'v4 · 5 Dec 2026';
+   Change this whenever you publish a change, and the ?v= number on every
+   file in index.html to match, so browsers fetch the new files. */
+const APP_VERSION = 'v5 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -215,6 +216,39 @@ const InstallHelp = {
   close() { document.getElementById('installHelp')?.remove(); },
 };
 document.addEventListener('click', e => { if (e.target.closest('[data-install]')) InstallHelp.open(); });
+
+/* In-page "Are you sure?" boxes. The browser's own confirm()/alert() boxes knock
+   Firefox (and some TVs) out of full screen, and can swallow the click. */
+const Dialog = {
+  open(message, buttons) {
+    return new Promise(resolve => {
+      document.getElementById('dialog')?.remove();
+      const el = document.createElement('div');
+      el.id = 'dialog';
+      el.className = 'dialog-overlay';
+      el.innerHTML = `<div class="dialog-box" role="alertdialog" aria-modal="true">
+          <div class="dialog-msg">${esc(message)}</div>
+          <div class="dialog-btns">${buttons.map((b, i) => `<button class="btn ${b.style || ''}" data-dlg="${i}">${esc(b.label)}</button>`).join('')}</div>
+        </div>`;
+      const done = v => { el.remove(); document.removeEventListener('keydown', key, true); resolve(v); };
+      const key = e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.cancel)?.value ?? false); }
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.primary)?.value ?? true); }
+      };
+      el.addEventListener('click', e => {
+        const b = e.target.closest('[data-dlg]');
+        if (b) done(buttons[+b.dataset.dlg].value);
+      });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(el);
+      el.querySelector('.btn.primary')?.focus();
+    });
+  },
+  confirm(message, yes = 'Yes', no = 'Cancel') {
+    return this.open(message, [{ label: no, value: false, cancel: true }, { label: yes, value: true, style: 'primary', primary: true }]);
+  },
+  alert(message) { return this.open(message, [{ label: 'OK', value: true, style: 'primary', primary: true, cancel: true }]); },
+};
 
 /* Keep the screen awake (stops phones locking mid-game). */
 const Awake = {

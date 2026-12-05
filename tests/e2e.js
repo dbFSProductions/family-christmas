@@ -98,7 +98,8 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   await gran.click('[data-opt="0"]');
   await ben.click('[data-opt="0"]');
   await waitFor(() => tv.evaluate(() => Object.keys(Host.game.answers).length === 2), 3000, 50);
-  await tv.click('[data-act=menu]'); // within the 1.2s countdown; confirm() is accepted
+  await tv.click('[data-act=menu]'); // within the 1.2s countdown
+  await tv.click('#dialog .btn.primary'); // "Stop the game?" 
   await tv.evaluate(() => { window.__said = []; });
   await sleep(2000);
   check(await tv.evaluate(() => !Host.game && window.__said.length === 0), 'leaving a quiz during the reveal countdown says nothing: ' + JSON.stringify(await tv.evaluate(() => window.__said)));

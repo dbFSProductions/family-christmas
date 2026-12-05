@@ -77,6 +77,7 @@ function wav() {
   check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('using the laptop’s voice'))), 'the TV menu says Azure stopped working');
   // Forget.
   await tv.click('[data-act=azureForget]');
+  await tv.click('#dialog .btn.primary');
   check(await tv.evaluate(() => !localStorage.getItem('bdg-azure') && !!document.querySelector('#azureForm')), '"Forget key" removes it from this laptop');
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();

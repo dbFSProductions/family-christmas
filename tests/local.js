@@ -74,54 +74,53 @@ const speechStub = () => {
   await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000);
 
   /* ---------- Christmas Quiz, buzz in ---------- */
-  await tv.click('[data-act=startGame][data-val=trivia-hard]');
-  await tv.evaluate(() => { Host.game.W(Host.players.find(p => p.name === 'Gran').pid).push('geo', 'tv'); Host.update(); });
-  await tv.click('[data-act=pickCat][data-val=hist]');
-  check(await tv.evaluate(() => Host.game.phase === 'blind'), 'buzz-in quiz starts with hidden answers');
-  check(await tv.evaluate(() => !document.querySelector('.answers')), 'TV shows no answers yet');
-  await shot(tv, 'tv-blind');
-  const answer = await tv.evaluate(() => Host.game.answerText());
-  const letters = await tv.evaluate(a => Blind.letters(a), answer);
-  const wrong = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !letters.includes(L));
-  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-opt]')));
-  await gran.click('[data-opt="0"]'); // I know it
-  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
-  check(await gran.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26), 'buzzing shows the A–Z keypad');
-  await shot(gran, 'phone-letters');
-  await gran.keyboard.press(wrong.toLowerCase()); // laptop letter key
-  await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-opt]')));
-  await ben.click('[data-opt="0"]');
-  await waitFor(() => ben.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
-  await ben.click(`[data-opt="${letters[0].charCodeAt(0) - 65}"]`);
   const [bob, mia] = phones.slice(6);
-  await waitFor(() => bob.evaluate(() => !!document.querySelector('[data-opt="1"]')));
-  await bob.click('[data-opt="1"]'); // pass
-  await waitFor(() => mia.evaluate(() => !!document.querySelector('[data-opt="0"]')));
-  await mia.click('[data-opt="0"]'); // buzz, with no cheese to lose
-  await waitFor(() => mia.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
-  await mia.click(`[data-opt="${wrong.charCodeAt(0) - 65}"]`);
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'after the buzzers, the answers appear');
-  check(await waitFor(() => bob.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4)), 'players who passed get the four answers');
-  await shot(tv, 'tv-options');
+  const pts = () => tv.evaluate(() => Object.fromEntries(Host.players.map(p => [p.name, Host.game.points[p.pid] || 0])));
+  const press = async (p, L) => { await sleep(450); await p.click(`[data-opt="${L.charCodeAt(0) - 65}"]`); };
+  await tv.click('[data-act=startGame][data-val=trivia-hard]');
+  await tv.click('[data-act=pickCat][data-val=hist]');
+  check(await tv.evaluate(() => Host.game.phase === 'blind' && !document.querySelector('.answers')), 'buzz-in quiz: TV shows the question with no answers');
+  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]')));
+  check(await gran.evaluate(() => { const b = document.querySelector('.buzzer').getBoundingClientRect(); return b.height > 300; }), 'the phone screen is one big buzzer');
+  await shot(gran, 'phone-buzzer');
+  const letters = await tv.evaluate(() => Blind.letters(Host.game.answerText()));
+  const wrong = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !letters.includes(L));
+  await gran.click('[data-buzz]');
+  await sleep(150);
+  await ben.click('[data-buzz]');
+  check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26 && !!document.querySelector('.countdown-bar'))), 'first to buzz gets the A–Z keypad and a countdown');
+  check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes("You're next"))), 'second to buzz waits in line');
+  await shot(gran, 'phone-letters');
+  await shot(tv, 'tv-buzzed');
+  await press(gran, wrong);
+  check(await waitFor(() => ben.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26)), 'a wrong letter passes it to the next buzzer');
+  check((await pts()).Gran === -1, 'wrong letter: −1');
+  const t0 = Date.now();
+  check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('Too slow')), 13000), 'no letter within 10 seconds: too slow');
+  check(Date.now() - t0 > 9000, `…after about 10 seconds (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+  check((await pts()).Ben === -1, 'too slow: −1');
+  await bob.click('[data-btn="0"]'); // I don't know
+  await mia.click('[data-btn="0"]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'when nobody is left to try, the four answers appear');
   const correct = await tv.evaluate(() => Host.game.q.correct);
+  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
   await bob.click(`[data-opt="${correct}"]`);
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals once the passers have answered');
-  const res = await tv.evaluate(() => {
-    const id = n => Host.players.find(p => p.name === n).pid;
-    const g = Host.game;
-    return { gran: g.W(id('Gran')), ben: g.W(id('Ben')), bob: g.W(id('Uncle Bob')), bobPts: g.points[id('Uncle Bob')], granRes: g.results[id('Gran')], miaPts: g.points[id('Mia')] };
-  });
-  check(res.gran.length === 1 && res.granRes.lost === 'tv', `wrong letter costs Gran her latest cheese: ${JSON.stringify(res.gran)}`);
-  check(res.ben.includes('hist'), 'right letter wins Ben the cheese');
-  check(res.bob.length === 0 && res.bobPts === 1, 'a right answer from the options scores a point, no cheese');
-  check(res.miaPts === -1, 'a wrong letter with no cheese costs a point');
-  await shot(tv, 'tv-reveal');
-  await shot(gran, 'phone-forfeit');
+  for (const p of [gran, ben, mia]) await p.click(`[data-opt="${(correct + 1) % 4}"]`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals when everyone has answered');
+  check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.points[id('Uncle Bob')] === 1 && !g.W(id('Uncle Bob')).length; }),
+    'a right answer from the four: +1, no cheese');
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
-  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'sci'));
-  check(await waitFor(() => mia.evaluate(() => document.body.innerText.includes('No buzzing this time'))), '…and Mia sits out buzzing on the next question');
-  await tv.evaluate(() => { Host.game.phase = 'reveal'; Host.game.results = {}; Host.game.winners = []; Host.game.next(); });
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
+  await waitFor(() => mia.evaluate(() => !!document.querySelector('[data-buzz]')));
+  const L2 = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
+  await mia.keyboard.press(' '); // laptop players buzz with the space bar
+  await waitFor(() => mia.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
+  await press(mia, L2);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'a right letter reveals the answer straight away');
+  check(await tv.evaluate(() => Host.game.W(Host.players.find(p => p.name === 'Mia').pid).includes('geo')), '…and wins the cheese');
+  await shot(tv, 'tv-reveal');
+  await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); }); Host.update(); });
   await sleep(200);
@@ -144,18 +143,16 @@ const speechStub = () => {
     'ordinary quiz: a right answer from the four wins the cheese');
   await tv.evaluate(() => Host.endGame());
 
-  /* ---------- Music Quiz, buzz in: everyone buzzes, so it reveals straight away ---------- */
+  /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'), 8000), 'buzz-in Music Quiz starts blind');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'), 8000), 'buzz-in Music Quiz starts with the buzzer');
   const mqLetter = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
-  for (const p of [gran, ben, phones[6], phones[7]]) {
-    await waitFor(() => p.evaluate(() => !!document.querySelector('[data-opt="0"]')));
-    await p.click('[data-opt="0"]');
-    await waitFor(() => p.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
-    await p.click(`[data-opt="${mqLetter.charCodeAt(0) - 65}"]`);
-  }
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'Music Quiz reveals when everyone buzzed');
-  check(await tv.evaluate(() => Object.values(Host.game.scores).every(s => s === 3)), 'right buzz = +3 each');
+  await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-buzz]')));
+  await ben.click('[data-buzz]');
+  await waitFor(() => ben.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
+  await press(ben, mqLetter);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'Music Quiz: right letter reveals');
+  check(await tv.evaluate(() => Host.game.scores[Host.players.find(p => p.name === 'Ben').pid] === 3), 'right letter = +3');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- Name That Tune: quickest wins ---------- */
@@ -177,6 +174,7 @@ const speechStub = () => {
     MusicLibrary.phase = 'done';
     store.set('bdg-music-mode', 'any');
     store.set('bdg-music-style', 'ladder');
+    store.set('bdg-music-first', 'one');
     store.set('bdg-music-start', 'intro');
   });
   await tv.evaluate(() => Host.startGame('music'));
@@ -215,6 +213,16 @@ const speechStub = () => {
   check(await tv.evaluate(() => Host.game.scores[Host.players.find(p => p.name === 'Mia').pid] === -2), 'a wrong tune guess costs 2');
   await shot(tv, 'tv-ladder-reveal');
   await tv.evaluate(() => Host.endGame());
+  // The half-second start.
+  await tv.evaluate(() => { store.set('bdg-music-first', 'half'); Host.startGame('music'); });
+  await tv.click('[data-act=begin]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'play'), 15000), 'half-second game starts');
+  await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20);
+  const half = await tv.evaluate(() => document.getElementById('audio').currentTime - Host.game.clipStart);
+  check(half > 0.4 && half < 0.7, `the first clip is half a second (${half.toFixed(2)}s)`);
+  check(await tv.evaluate(() => document.querySelector('.rung.now')?.textContent.startsWith('½s')), 'the TV shows ½s, worth 6');
+  await shot(tv, 'tv-half');
+  await tv.evaluate(() => Host.endGame());
 
   /* ---------- From tests/e2e.js (the parts that don't need PeerJS) ---------- */
   for (const p of [bob, mia]) await p.close();
@@ -241,6 +249,7 @@ const speechStub = () => {
   await ben.click('[data-opt="0"]');
   await waitFor(() => tv.evaluate(() => Object.keys(Host.game.answers).length === 2), 3000, 50);
   await tv.click('[data-act=menu]');
+  await tv.click('#dialog .btn.primary'); // in-page "Stop the game?" box
   await tv.evaluate(() => { window.__said = []; });
   await sleep(2000);
   check(await tv.evaluate(() => !Host.game && window.__said.length === 0), 'leaving a quiz during the reveal countdown says nothing');

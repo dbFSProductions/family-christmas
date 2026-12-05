@@ -136,7 +136,9 @@ const Player = {
   render() {
     const v = this.view;
     if (!v) return;
+    clearInterval(this.countTimer);
     if (v.kind === 'choice') this.renderChoice(v);
+    else if (v.kind === 'buzzer') this.renderBuzzer(v);
     else if (v.kind === 'text') this.renderText(v);
     else this.renderMessage(v);
     this.renderBanner();
@@ -180,11 +182,41 @@ const Player = {
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
+      ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span id="countNum"></span></div>' : ''}
       ${v.note && v.layout === 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
       ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`);
+    this.currentButtons = v.buttons || [];
+    if (v.countdown) this.startCountdown(v.countdown);
+  },
+
+  /* A 10-second countdown, timed on this phone from when the turn arrived.
+     (The TV keeps the official time; this is just so you can see it.) */
+  startCountdown(c) {
+    if (this.countId !== c.id) { this.countId = c.id; this.countEnd = Date.now() + c.ms; }
+    const tick = () => {
+      const left = Math.max(0, this.countEnd - Date.now());
+      const fill = $('#countFill'), num = $('#countNum');
+      if (!fill) return clearInterval(this.countTimer);
+      fill.style.width = `${(100 * left) / c.ms || 0}%`;
+      fill.classList.toggle('low', left < 3500);
+      num.textContent = `${Math.ceil(left / 1000)}`;
+    };
+    tick();
+    clearInterval(this.countTimer);
+    this.countTimer = setInterval(tick, 100);
+  },
+
+  /* The whole screen is one big buzzer. */
+  renderBuzzer(v) {
+    $('#app').innerHTML = this.shell(`
+      ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
+      ${v.prompt ? `<div class="prompt small">${esc(v.prompt)}</div>` : ''}
+      <button class="buzzer" data-buzz>🔔<span>BUZZ!</span></button>
+      ${v.sub ? `<div class="note">${esc(v.sub)}</div>` : ''}
+      ${this.buttonsHtml(v.buttons)}`);
     this.currentButtons = v.buttons || [];
   },
 
@@ -220,10 +252,22 @@ const Player = {
   },
 
   bindUi() {
+    // Buzz on touch-down rather than on release: every millisecond counts.
+    $('#app').addEventListener('pointerdown', e => {
+      const b = e.target.closest('[data-buzz]');
+      if (!b || this.view?.kind !== 'buzzer') return;
+      e.preventDefault();
+      b.classList.add('pressed');
+      if (navigator.vibrate) navigator.vibrate(60);
+      this.buzzedAt = Date.now();
+      this.send(this.view.action, 'buzz');
+    });
     $('#app').addEventListener('click', e => {
       const v = this.view;
       const opt = e.target.closest('[data-opt]');
       if (opt && v?.kind === 'choice') {
+        // The finger that pressed the buzzer mustn't also tap a letter that appears under it.
+        if (v.layout === 'letters' && Date.now() - (this.buzzedAt || 0) < 400) return;
         const o = v.options[+opt.dataset.opt];
         if (!o || o.disabled) return;
         // Show the selection immediately, before the TV confirms.
@@ -260,6 +304,12 @@ const Player = {
       if (e.target.matches('input, textarea')) return;
       const v = this.view;
       if (!v) return;
+      if (v.kind === 'buzzer' && (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'b')) {
+        e.preventDefault();
+        $('[data-buzz]')?.classList.add('pressed');
+        this.send(v.action, 'buzz');
+        return;
+      }
       if (v.kind === 'choice') {
         let idx = -1;
         if (v.layout === 'letters') {

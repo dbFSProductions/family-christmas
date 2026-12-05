@@ -217,7 +217,7 @@ const Host = {
   /* ------------------------- Rendering ------------------------- */
   bindUi() {
     const app = $('#app');
-    app.addEventListener('click', e => {
+    app.addEventListener('click', async e => {
       const el = e.target.closest('[data-act]');
       if (!el) return;
       const act = el.dataset.act;
@@ -225,19 +225,20 @@ const Host = {
       switch (act) {
         case 'speech': Speech.mode = val; store.set('bdg-speech', val); if (val !== 'off') Speech.say('Speech is on.', { force: true }); this.update(); return;
         case 'remove': this.removePlayer(val); return;
-        case 'newcode': if (confirm('Make a new join code? Everyone will need to join again.')) this.newCode(); return;
-        case 'fullscreen': document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); return;
+        case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
+        case 'fullscreen': this.toggleFullscreen(); return;
         case 'menu':
-          if (this.game && !this.game.over && !confirm('Stop this game and go back to the menu?')) return;
+          if (this.game && !this.game.over && !(await Dialog.confirm('Stop this game and go back to the menu?', 'Stop the game'))) return;
           this.endGame(); return;
         case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
+        case 'voiceStep': this.stepVoice(+val); return;
         case 'engine': Speech.setEngine(val); this.azureEditing = val === 'azure' && !AzureVoice.configured(); this.update(); return;
         case 'azureEdit': this.azureEditing = true; this.update(); return;
         case 'azureForget':
-          if (!confirm('Forget the Azure key on this laptop?')) return;
+          if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
-        case 'resetTrophies': if (confirm('Reset the trophy count?')) { this.trophies = {}; this.save(); this.update(); } return;
+        case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = {}; this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
     });
@@ -272,12 +273,35 @@ const Host = {
     // the box is left. (Slightly later, so a click on a button still lands.)
     app.addEventListener('focusout', () => { if (this._deferRender) setTimeout(() => this.update(), 300); });
     document.addEventListener('keydown', e => {
-      if (e.target.matches('input, textarea, select')) return;
+      if (e.target.matches('input, textarea, select') || document.getElementById('dialog')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const btn = $('#app [data-primary]');
         if (btn) { e.preventDefault(); btn.click(); }
       }
     });
+  },
+
+  /* ◀ ▶ next to the voice list: move to the next voice and hear it straight away. */
+  stepVoice(dir) {
+    const sample = 'Hello! Which famous river flows through London? Merry Christmas!';
+    if (Speech.engine === 'azure' && AzureVoice.voices.length) {
+      const list = AzureVoice.voices, i = list.findIndex(v => v.name === AzureVoice.settings.voice);
+      AzureVoice.setVoice(list[(i + dir + list.length) % list.length].name);
+    } else if (Speech.voices.length) {
+      const list = Speech.voices, i = list.findIndex(v => v.name === (Speech.voiceName || Speech.voice?.name));
+      Speech.setVoice(list[(i + dir + list.length) % list.length].name);
+    } else return;
+    Speech.say(sample, { force: true });
+    this.update();
+  },
+
+  toggleFullscreen() {
+    const d = document, el = d.documentElement;
+    const isFull = d.fullscreenElement || d.webkitFullscreenElement;
+    try {
+      if (isFull) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      else (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    } catch (e) { console.warn('full screen failed', e); }
   },
 
   render() {
@@ -381,7 +405,6 @@ const Host = {
   },
 
   voiceHtml() {
-    if (Speech.mode === 'off') return '';
     const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
     if (Speech.engine === 'azure') return this.azureHtml(rateBtn);
     if (!('speechSynthesis' in window)) return '';
@@ -390,7 +413,6 @@ const Host = {
 
   /* Where the voices come from: this laptop, or Azure (js/azure.js). */
   engineHtml() {
-    if (Speech.mode === 'off') return '';
     const b = (v, label, title) => `<button class="btn small ${Speech.engine === v ? 'gold' : ''}" data-act="engine" data-val="${v}" title="${title}">${label}</button>`;
     return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', 'Natural voices from your Azure account');
   },
@@ -413,8 +435,10 @@ const Host = {
     return `
       <div class="row voice-row">
         <label for="azureVoicePick">Voice</label>
+        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice">◀</button>
         <select id="azureVoicePick">${opts || `<option>${esc(A.settings.voice || '')}</option>`}</select>
-        <button class="btn small" data-act="testVoice">▶ Test</button>
+        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
+        <button class="btn small" data-act="testVoice">🔊 Test</button>
         ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
       </div>
       <div class="muted voice-tip ${A.ok ? '' : 'warn'}">${esc(A.status)}
@@ -429,11 +453,13 @@ const Host = {
     return `
       <div class="row voice-row">
         <label for="voicePick">Voice</label>
+        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice">◀</button>
         <select id="voicePick">
           <option value="" ${cur ? '' : 'selected'}>Automatic${Speech.voice && !cur ? ` (${esc(short(Speech.voice.name))})` : ''}</option>
           ${opts}
         </select>
-        <button class="btn small" data-act="testVoice">▶ Test</button>
+        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
+        <button class="btn small" data-act="testVoice">🔊 Test</button>
         ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
       </div>
       <div class="muted voice-tip">Edge has the most natural laptop voices. Mac: add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;

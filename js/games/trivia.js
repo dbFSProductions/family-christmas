@@ -3,10 +3,10 @@
  * Players take turns choosing a category; EVERYONE answers every question.
  *
  * Normal game: get it right to win that category's wedge ("cheese").
- * Buzz-in game (hard): the question first appears with no answers. Buzz in and
- * tap the answer's first letter to win the cheese; get it wrong and you lose one.
- * Everyone else then picks from four answers, for a point but no cheese.
- * No timers.
+ * Buzz-in game (hard): the question appears with no answers and every phone is a
+ * buzzer. The first to buzz has 10 seconds to give the answer's first letter:
+ * right wins the cheese; wrong or too slow loses a point and it passes to the next
+ * buzzer. If nobody gets it, the four answers appear for a point (no cheese).
  */
 class TriviaGame {
   constructor(host, target, hard = false) {
@@ -19,23 +19,23 @@ class TriviaGame {
     this.turn = 0;
     this.phase = 'pick';
     this.q = null;
+    this.buzz = null;   // BuzzRound while the question is "blind"
     this.answers = {};
-    this.calls = {};
-    this.benchNext = new Set(); // wrong buzz with no cheese to lose: can't buzz on the next question
     this.results = {};
     this.winners = [];
     this.over = false;
     this.chooser = this.findChooser();
     Speech.say(hard
-      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz in and give the first letter to win a cheese, but get it wrong and you lose one. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
+      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz first and give the first letter to win a cheese. Wrong or too slow loses a point. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
       : `Christmas Quiz! First to win ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
   }
 
-  destroy() { clearTimeout(this.revealTimer); }
+  destroy() { clearTimeout(this.revealTimer); this.buzz?.destroy(); }
 
   cat(id) { return TRIVIA_CATEGORIES.find(c => c.id === id); }
   W(pid) { return this.wedges[pid] || (this.wedges[pid] = []); }
   scoreFor(pid) { return this.points[pid] || 0; }
+  addPoints(pid, n) { this.points[pid] = (this.points[pid] || 0) + n; }
   chooserName() { return this.h.player(this.chooser)?.name || 'Someone'; }
   answerText() { return this.q.opts[this.q.correct]; }
 
@@ -66,33 +66,48 @@ class TriviaGame {
     if (catId === 'random' || !this.cat(catId)) catId = pickRandom(TRIVIA_CATEGORIES).id;
     this.q = this.draw(catId);
     this.answers = {};
-    this.calls = Blind.fresh();
-    for (const pid of this.benchNext) this.calls[pid] = { pass: true, benched: true };
-    this.benchNext = new Set();
-    this.phase = this.hard ? 'blind' : 'question';
+    this.results = {};
+    this.buzz?.destroy();
+    this.buzz = null;
+    if (this.hard) {
+      this.phase = 'blind';
+      this.buzz = new BuzzRound(this, this.answerText(), {
+        onRight: pid => { this.results[pid] = { correct: true, blind: true }; this.reveal(); },
+        onWrong: (pid, L) => { this.addPoints(pid, -1); this.results[pid] = { correct: false, blind: true, letter: L }; Speech.say(L ? 'No!' : 'Too slow!'); },
+        onAllOut: () => this.showOptions(),
+        update: () => this.h.update(),
+      });
+    } else this.phase = 'question';
     this.readQuestion();
     this.h.update();
   }
 
   readQuestion() {
     const text = `${this.cat(this.q.cat).name}. ${this.q.q}`;
-    if (this.phase === 'blind') Speech.question(text + ' ... Buzz in if you know it.', null);
+    if (this.phase === 'blind') Speech.question(text + ' ... Buzz if you know it!', null);
     else Speech.question(text, this.q.opts);
   }
 
-  /* Players who answer from the four options (everyone, unless it's a buzz-in game). */
-  optionPlayers() { return this.h.activePlayers().filter(p => Blind.passed(this.calls, p.pid)); }
+  /* Nobody got it from the buzzers: everyone picks from the four answers. */
+  showOptions() {
+    if (this.phase !== 'blind') return;
+    this.buzz.stop();
+    this.phase = 'question';
+    if (Speech.mode === 'all') Speech.question('Nobody got it. Here are the answers.', this.q.opts);
+    else Speech.say('Nobody got it. Here are the answers.');
+    this.h.update();
+  }
 
   onAction(p, action, value) {
     if (action === 'pickCat' && this.phase === 'pick' && (p.host || p.pid === this.chooser)) this.pick(value);
-    else if ((action === 'buzz' || action === 'letter') && this.phase === 'blind' && !p.host) {
-      if (Blind.act(this.calls, p.pid, action, value)) { this.h.update(); this.maybeEndBlind(); }
-    }
-    else if (action === 'answer' && this.phase === 'question' && !p.host && Blind.passed(this.calls, p.pid)) {
+    else if (this.phase === 'blind' && !p.host && action === 'buzz') this.buzz.buzz(p.pid);
+    else if (this.phase === 'blind' && !p.host && action === 'pass') this.buzz.pass(p.pid);
+    else if (this.phase === 'blind' && !p.host && action === 'letter') this.buzz.letter(p.pid, value);
+    else if (action === 'answer' && this.phase === 'question' && !p.host) {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     }
-    else if (action === 'showOptions' && this.phase === 'blind') this.endBlind();
+    else if (action === 'showOptions' && this.phase === 'blind') this.showOptions();
     else if (action === 'reveal' && (this.phase === 'question' || this.phase === 'blind')) this.reveal();
     else if (action === 'reread' && this.q) this.readQuestion();
     else if (action === 'next' && this.phase === 'reveal') this.next();
@@ -100,82 +115,40 @@ class TriviaGame {
 
   onPlayersChanged() {
     if (this.phase === 'pick' && !this.h.player(this.chooser)?.connected) this.chooser = this.findChooser();
-    if (this.phase === 'blind') this.maybeEndBlind();
+    if (this.phase === 'blind') this.buzz.playersChanged();
     if (this.phase === 'question') this.maybeReveal();
   }
 
-  maybeEndBlind() {
-    if (!Blind.allIn(this.calls, this.h.activePlayers())) return;
-    clearTimeout(this.revealTimer);
-    this.revealTimer = setTimeout(() => this.endBlind(), 1000);
-  }
-
-  /* The buzzers are done: show the four answers to everyone who passed. */
-  endBlind() {
-    if (this.phase !== 'blind') return;
-    clearTimeout(this.revealTimer);
-    Blind.closeOut(this.calls);
-    if (!this.optionPlayers().length) { this.phase = 'question'; this.reveal(); return; }
-    this.phase = 'question';
-    if (Speech.mode === 'all') Speech.question('Here are the answers.', this.q.opts);
-    else Speech.say('Here are the answers.');
-    this.h.update();
-  }
-
   maybeReveal() {
-    const ps = this.optionPlayers();
+    const ps = this.h.activePlayers();
     if (ps.length && ps.every(p => p.pid in this.answers)) {
       clearTimeout(this.revealTimer);
       this.revealTimer = setTimeout(() => this.reveal(), 1200);
-    } else if (!ps.length && this.hard) {
-      clearTimeout(this.revealTimer);
-      this.revealTimer = setTimeout(() => this.reveal(), 1200);
     }
-  }
-
-  /* Forfeit for a wrong buzz: lose this category's cheese if you have it, else your latest one.
-     With no cheese to lose: a point, and no buzzing on the next question. */
-  forfeit(pid) {
-    const w = this.W(pid);
-    if (!w.length) {
-      this.points[pid] = (this.points[pid] || 0) - 1;
-      this.benchNext.add(pid);
-      return { lost: null };
-    }
-    const i = w.includes(this.q.cat) ? w.indexOf(this.q.cat) : w.length - 1;
-    const [lost] = w.splice(i, 1);
-    return { lost };
   }
 
   reveal() {
     if (this.phase !== 'question' && this.phase !== 'blind') return;
     clearTimeout(this.revealTimer);
-    Blind.closeOut(this.calls);
+    this.buzz?.stop();
     this.phase = 'reveal';
     this.revealedAt = Date.now();
-    this.results = {};
     const answer = this.answerText();
-    // Buzzers first.
-    for (const [pid, c] of Object.entries(this.calls)) {
-      if (!c.letter) continue;
-      if (Blind.rightLetter(this.calls, pid, answer)) {
-        let newWedge = false;
-        if (!this.W(pid).includes(this.q.cat)) { this.W(pid).push(this.q.cat); newWedge = true; }
-        this.points[pid] = (this.points[pid] || 0) + (newWedge ? 2 : 3); // already had it: an extra point instead
-        this.results[pid] = { correct: true, blind: true, newWedge };
-      } else {
-        this.results[pid] = { correct: false, blind: true, ...this.forfeit(pid) };
-      }
+    const winner = this.buzz?.winner;
+    if (winner) {
+      let newWedge = false;
+      if (!this.W(winner).includes(this.q.cat)) { this.W(winner).push(this.q.cat); newWedge = true; }
+      this.addPoints(winner, newWedge ? 2 : 3); // already had it: an extra point instead
+      this.results[winner] = { correct: true, blind: true, newWedge };
     }
-    // Then everyone who answered from the options.
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
       let newWedge = false;
       if (correct) {
-        this.points[pid] = (this.points[pid] || 0) + 1;
+        this.addPoints(pid, 1);
         if (!this.hard && !this.W(pid).includes(this.q.cat)) { this.W(pid).push(this.q.cat); newWedge = true; }
       }
-      this.results[pid] = { correct, newWedge };
+      this.results[pid] = { ...(this.results[pid] || {}), correct, newWedge, picked: true };
     }
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
@@ -183,14 +156,11 @@ class TriviaGame {
     this.winners = done.length ? topScorers(this.points, done) : [];
     if (done.length && !this.winners.length) this.winners = done;
     const name = pid => this.h.player(pid)?.name;
-    const blindRight = Object.entries(this.results).filter(([, r]) => r.blind && r.correct).map(([pid]) => name(pid));
-    const blindWrong = Object.entries(this.results).filter(([, r]) => r.blind && !r.correct).map(([pid]) => name(pid));
-    const right = Object.entries(this.results).filter(([, r]) => r.correct && !r.blind).map(([pid]) => name(pid));
+    const right = Object.entries(this.results).filter(([, r]) => r.correct && r.picked).map(([pid]) => name(pid));
     let s = `The answer is ${answer}.`;
-    if (blindRight.length) s += ` ${listNames(blindRight)} knew it! Cheese!`;
-    if (blindWrong.length) s += ` Oh dear, ${listNames(blindWrong)}.`;
+    if (winner) s += ` ${name(winner)} knew it! Cheese!`;
     if (right.length) s += ` Well done ${listNames(right)}.`;
-    if (!blindRight.length && !right.length) s += ' Nobody got that one!';
+    if (!winner && !right.length) s += ' Nobody got that one!';
     Speech.say(s);
     this.h.update();
   }
@@ -235,23 +205,13 @@ class TriviaGame {
   chipExtra(p) {
     return `${this.cheeseSvg(p.pid)}<span class="cheese-count">${this.W(p.pid).length}/${this.target}</span>`;
   }
-  chipWaiting(p) {
-    if (!p.connected) return false;
-    if (this.phase === 'blind') return !(this.calls[p.pid]?.pass || this.calls[p.pid]?.letter);
-    return this.phase === 'question' && Blind.passed(this.calls, p.pid) && !(p.pid in this.answers);
-  }
+  chipWaiting(p) { return this.phase === 'question' && p.connected && !(p.pid in this.answers); }
   chipStatus(p) {
-    if (this.phase === 'blind') return Blind.chipStatus(this.calls, p);
-    if (this.phase === 'question') {
-      if (this.calls[p.pid]?.letter) return '🔔✓';
-      if (p.pid in this.answers) return '✓';
-    }
+    if (this.phase === 'blind') return this.buzz.chipStatus(p);
+    if (this.phase === 'question' && p.pid in this.answers) return '✓';
     if (this.phase === 'pick' && p.pid === this.chooser) return '🎲 choosing';
     const r = this.results[p.pid];
-    if (this.phase === 'reveal' && r) {
-      if (r.blind && !r.correct) return r.lost ? `− ${this.cat(r.lost).icon}` : '−1';
-      if (r.newWedge) return '+ cheese!';
-    }
+    if (this.phase === 'reveal' && r?.newWedge) return '+ cheese!';
     return '';
   }
 
@@ -268,7 +228,7 @@ class TriviaGame {
   renderHost() {
     const goal = this.hard
       ? `First to ${this.target} cheeses. Cheeses are only won by buzzing in.`
-      : this.target === 6 ? 'Win a cheese in all 6 categories' : `First to ${this.target} cheeses`;
+      : this.target === 6 ? 'Win a cheese in all 6 categories.' : `First to ${this.target} cheeses.`;
     if (this.phase === 'pick') {
       return `
         <div class="stage-title">🎲 ${esc(this.chooserName())}, choose a category</div>
@@ -291,46 +251,39 @@ class TriviaGame {
       return `
         ${banner}
         <div class="question-text">${esc(this.q.q)}</div>
-        <div class="blind-hint">🔔 Know it? Buzz in on your phone and give the <b>first letter</b> of the answer.<br>
-          <span class="muted">Right wins the cheese. Wrong loses one. Or play safe and see the four answers.</span></div>
-        <div class="stage-sub" style="margin-top:1em">${Blind.waitingText(this.calls, this.h.activePlayers())}</div>
+        ${this.buzz.tvHtml()}
         <div class="actions">
           <button class="btn" data-act="reread">🔊 Read again</button>
           <button class="btn" data-act="showOptions">Show the answers</button>
         </div>`;
     }
+    const revealing = this.phase === 'reveal';
+    let footer;
+    if (!revealing) {
+      const waiting = this.h.activePlayers().filter(p => !(p.pid in this.answers)).map(p => p.name);
+      footer = `
+        <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}</div>
+        <div class="actions">
+          <button class="btn" data-act="reread">🔊 Read again</button>
+          <button class="btn" data-act="reveal">Show the answer</button>
+        </div>`;
+    } else {
+      const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked);
+      const winner = this.buzz?.winner;
+      const msg = right.length
+        ? `✅ ${esc(listNames(right.map(p => p.name)))} got it${this.hard ? ' (+1 point)' : ''}!`
+        : winner ? '' : '😮 Nobody got that one!';
+      const r = winner && this.results[winner];
+      const blind = this.buzz ? this.buzz.revealHtml(r?.newWedge ? `wins the ${c.icon} cheese!` : '+3 points (already had that cheese)') : '';
+      const winnerNote = this.winners.length
+        ? `<div class="winner" style="font-size:2em">🏆 ${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'have' : 'has'} won!</div>` : '';
+      footer = `
+        ${blind}
+        ${msg ? `<div class="stage-sub" style="margin-top:.6em;color:var(--text)">${msg}</div>` : ''}
+        ${winnerNote}
+        <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.winners.length ? 'See the results ▶' : 'Next ▶'}</button></div>`;
+    }
     if (this.phase === 'question' || this.phase === 'reveal') {
-      const revealing = this.phase === 'reveal';
-      let footer;
-      if (!revealing) {
-        const waiting = this.optionPlayers().filter(p => !(p.pid in this.answers)).map(p => p.name);
-        const buzzed = this.h.players.filter(p => this.calls[p.pid]?.letter).map(p => p.name);
-        footer = `
-          ${buzzed.length ? `<div class="stage-sub" style="margin:.6em 0 0">🔔 ${esc(listNames(buzzed))} locked in a letter</div>` : ''}
-          <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}</div>
-          <div class="actions">
-            <button class="btn" data-act="reread">🔊 Read again</button>
-            <button class="btn" data-act="reveal">Show the answer</button>
-          </div>`;
-      } else {
-        const right = this.h.players.filter(p => this.results[p.pid]?.correct && !this.results[p.pid]?.blind);
-        const anyBlindRight = this.h.players.some(p => this.results[p.pid]?.blind && this.results[p.pid]?.correct);
-        const msg = right.length
-          ? `✅ ${esc(listNames(right.map(p => p.name)))} got it${this.hard ? ' (+1 point)' : ''}!`
-          : anyBlindRight ? '' : '😮 Nobody got that one!';
-        const blind = Blind.revealHtml(this.calls, this.h.players, this.answerText(), (p, ok) => {
-          const r = this.results[p.pid];
-          if (ok) return r?.newWedge ? `wins the ${c.icon} cheese` : '+3 points (already had it)';
-          return r?.lost ? `loses the ${this.cat(r.lost).icon} cheese` : 'loses a point and sits out the next buzz';
-        });
-        const winnerNote = this.winners.length
-          ? `<div class="winner" style="font-size:2em">🏆 ${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'have' : 'has'} won!</div>` : '';
-        footer = `
-          ${blind}
-          ${msg ? `<div class="stage-sub" style="margin-top:.6em;color:var(--text)">${msg}</div>` : ''}
-          ${winnerNote}
-          <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.winners.length ? 'See the results ▶' : 'Next ▶'}</button></div>`;
-      }
       return `
         ${banner}
         <div class="question-text">${esc(this.q.q)}</div>
@@ -376,18 +329,13 @@ class TriviaGame {
     }
     const c = this.q && this.cat(this.q.cat);
     if (this.phase === 'blind') {
-      const has = this.W(p.pid).length;
-      return Blind.phoneView(this.calls, p, {
+      return this.buzz.phoneView(p, {
         title: `${c.icon} ${c.name}`,
         prompt: this.q.q,
-        prize: this.W(p.pid).includes(c.id) ? '+3 points' : `the ${c.name} cheese`,
-        forfeit: has ? 'lose a cheese' : "lose a point and sit out the next buzz",
+        prize: this.W(p.pid).includes(c.id) ? '+3 if right' : 'Right wins the cheese',
       });
     }
     if (this.phase === 'question') {
-      if (!Blind.passed(this.calls, p.pid)) {
-        return { kind: 'message', emoji: '🔒', head: `Locked in: ${this.calls[p.pid].letter}`, text: 'Everyone else is choosing from the answers…' };
-      }
       return {
         kind: 'choice',
         title: `${c.icon} ${c.name}`,
@@ -402,12 +350,13 @@ class TriviaGame {
     if (this.phase === 'reveal') {
       const r = this.results[p.pid];
       const ans = `${ANSWER_STYLES[this.q.correct].sym} ${this.answerText()}`;
+      const winner = this.buzz?.winner;
       let view;
-      if (!r) view = { kind: 'message', emoji: '⏭️', head: 'You missed that one', text: `The answer was ${ans}` };
-      else if (r.blind && r.correct) view = { kind: 'message', mood: 'good', emoji: '🧠', head: 'You knew it!', text: r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had that cheese, so +3 points. It was ${this.answerText()}.` };
-      else if (r.blind) view = { kind: 'message', mood: 'bad', emoji: '💥', head: 'Wrong letter!', text: `It was ${this.answerText()}. ` + (r.lost ? `You lose your ${this.cat(r.lost).icon} ${this.cat(r.lost).name} cheese.` : "You lose a point, and you can't buzz in on the next question.") };
-      else if (r.correct) view = { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: this.hard ? '+1 point. Buzz in next time to win a cheese!' : r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had the ${c.name} cheese.` };
-      else view = { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
+      if (winner === p.pid) view = { kind: 'message', mood: 'good', emoji: '🧠', head: 'You knew it!', text: r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had that cheese, so +3 points. It was ${this.answerText()}.` };
+      else if (r?.picked && r.correct) view = { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: this.hard ? '+1 point. Buzz in next time to win a cheese!' : r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had the ${c.name} cheese.` };
+      else if (r) view = { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
+      else if (winner) view = { kind: 'message', emoji: '🔔', head: `${this.h.player(winner)?.name || 'Someone'} got it`, text: `The answer was ${ans}` };
+      else view = { kind: 'message', emoji: '⏭️', head: 'You missed that one', text: `The answer was ${ans}` };
       view.buttons = [{ label: 'Next ▶', action: 'next' }];
       return view;
     }

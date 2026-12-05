@@ -40,7 +40,7 @@ const MusicLibrary = {
         const files = all.filter(Tags.isAudio);
         input.value = '';
         Host.update();
-        if (!files.length) { alert(`No music files found there (${all.length.toLocaleString()} other files). Try a different folder.`); return; }
+        if (!files.length) { Dialog.alert(`No music files found there (${all.length.toLocaleString()} other files). Try a different folder.`); return; }
         this.files = files;
         this.readSet = new Set();
         this.tracks = [];
@@ -156,7 +156,8 @@ class MusicGame {
     this.mode = store.get('bdg-music-mode', 'hits');
     this.decades = store.get('bdg-music-decades', [1960, 1970, 1980, 1990]);
     this.startAt = store.get('bdg-music-start', 'intro');
-    this.style = store.get('bdg-music-style', 'ladder'); // 'ladder' (1s, 2s, 4s…) | 'classic' (20s clip)
+    this.style = store.get('bdg-music-style', 'ladder'); // 'ladder' (½s, 1s, 2s…) | 'classic' (20s clip)
+    this.firstClip = store.get('bdg-music-first', 'half'); // 'half' (½ second) | 'one' (1 second)
     this.usedTracks = new Set();
     this.usedArtists = [];
     this.audio = document.getElementById('audio');
@@ -168,6 +169,8 @@ class MusicGame {
   }
 
   get ladder() { return this.style === 'ladder'; }
+  get steps() { return (MusicGame.LADDERS[this.firstClip] || MusicGame.LADDERS.half).steps; }
+  get pts() { return (MusicGame.LADDERS[this.firstClip] || MusicGame.LADDERS.half).pts; }
 
   destroy() {
     this.dead = true;
@@ -433,7 +436,7 @@ class MusicGame {
       this.h.update();
       return;
     }
-    alert("Sorry — couldn't play songs from that folder. Try a different folder.");
+    Dialog.alert("Sorry — couldn't play songs from that folder. Try a different folder.");
     this.phase = 'setup';
     this.h.update();
   }
@@ -453,7 +456,7 @@ class MusicGame {
     clearTimeout(this.stageTimer);
     this.more = new Set();
     this.stagePlaying = true;
-    this.playExactly(MusicGame.LADDER[this.stage], () => {
+    this.playExactly(this.steps[this.stage], () => {
       this.stagePlaying = false;
       this.h.update();
       this.checkStage();
@@ -474,15 +477,16 @@ class MusicGame {
   }
 
   nextStage() {
-    this.stage = Math.min(this.stage + 1, MusicGame.LADDER.length - 1);
+    this.stage = Math.min(this.stage + 1, this.steps.length - 1);
     this.playStage();
   }
 
   stagePoints(pid) {
-    return Math.max(0, MusicGame.POINTS[this.answerStage[pid]] - 2 * (this.changes[pid] || 0));
+    return Math.max(0, this.pts[this.answerStage[pid]] - 2 * (this.changes[pid] || 0));
   }
 
-  secs(stage) { const s = MusicGame.LADDER[stage]; return `${s} second${s === 1 ? '' : 's'}`; }
+  secs(stage) { const s = this.steps[stage]; return s === 0.5 ? 'half a second' : `${s} second${s === 1 ? '' : 's'}`; }
+  short(stage) { const s = this.steps[stage]; return s === 0.5 ? '½s' : `${s}s`; }
 
   /* ------------------------- Actions ------------------------- */
   onAction(p, action, value) {
@@ -491,6 +495,7 @@ class MusicGame {
       else if (action === 'pickFiles') MusicLibrary.choose('musicFiles');
       else if (action === 'cancelListing') { MusicLibrary.listing = false; this.h.update(); }
       else if (action === 'style') { this.style = value; store.set('bdg-music-style', value); this.h.update(); }
+      else if (action === 'firstClip') { this.firstClip = value; store.set('bdg-music-first', value); this.h.update(); }
       else if (action === 'scanMore') MusicLibrary.sample(400);
       else if (action === 'rounds') { this.rounds = +value; store.set('bdg-music-rounds', this.rounds); this.h.update(); }
       else if (action === 'mode') {
@@ -530,7 +535,7 @@ class MusicGame {
         this.checkStage();
       } else if (action === 'more' && !p.host) { this.more.add(p.pid); this.h.update(); this.checkStage(); }
       else if (action === 'nextStage') { if (!this.stagePlaying) this.nextStage(); }
-      else if (action === 'replay') { this.stagePlaying = true; this.playExactly(MusicGame.LADDER[this.stage], () => { this.stagePlaying = false; this.h.update(); this.checkStage(); }); }
+      else if (action === 'replay') { this.stagePlaying = true; this.playExactly(this.steps[this.stage], () => { this.stagePlaying = false; this.h.update(); this.checkStage(); }); }
       else if (action === 'reveal') this.reveal();
       else if (action === 'skip' && p.host) { this.stopAudio(); this.newQuestion(); }
       else if (action === 'unblock' && p.host) this.playStage();
@@ -616,7 +621,7 @@ class MusicGame {
   /* ------------------------- TV ------------------------- */
   chipWaiting(p) { return this.phase === 'play' && p.connected && !(p.pid in this.answers) && !this.more?.has(p.pid); }
   chipStatus(p) {
-    if (this.phase === 'play' && p.pid in this.answers) return this.ladder ? `✓ ${MusicGame.LADDER[this.answerStage[p.pid]]}s` : '✓';
+    if (this.phase === 'play' && p.pid in this.answers) return this.ladder ? `✓ ${this.short(this.answerStage[p.pid])}` : '✓';
     if (this.phase === 'play' && this.more?.has(p.pid)) return '🎧 more';
     if (this.phase === 'reveal' && this.results[p.pid]?.correct) return `+${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡' : ''}`;
     if (this.phase === 'reveal' && this.ladder && this.results[p.pid]) return `−${MusicGame.WRONG}`;
@@ -624,8 +629,8 @@ class MusicGame {
   }
 
   ladderHtml() {
-    return `<div class="ladder">${MusicGame.LADDER.map((s, i) => `
-      <span class="rung ${i < this.stage ? 'past' : i === this.stage ? 'now' : ''}">${s}s<small>${MusicGame.POINTS[i]} pts</small></span>`).join('')}
+    return `<div class="ladder">${this.steps.map((s, i) => `
+      <span class="rung ${i < this.stage ? 'past' : i === this.stage ? 'now' : ''}">${this.short(i)}<small>${this.pts[i]} pts</small></span>`).join('')}
       <span class="rung wrong">✗<small>wrong −${MusicGame.WRONG}</small></span></div>`;
   }
 
@@ -688,7 +693,9 @@ class MusicGame {
           <div><b>Which songs?</b></div>
           <div class="opt-group">${opt('mode', 'hits', '⭐ Big hits only', this.mode)}${opt('mode', 'any', '🎲 Anything in the folder', this.mode)}</div>
           <div style="margin-top:.8em"><b>How to play</b></div>
-          <div class="opt-group">${opt('style', 'ladder', '⏱ Quickest wins: 1 second, then 2, 4, 8…', this.style)}${opt('style', 'classic', '🎧 Classic: a 20-second clip', this.style)}</div>
+          <div class="opt-group">${opt('style', 'ladder', '⏱ Quickest wins: a tiny clip, then longer', this.style)}${opt('style', 'classic', '🎧 Classic: a 20-second clip', this.style)}</div>
+          ${this.ladder ? `<div style="margin-top:.8em"><b>First clip</b></div>
+          <div class="opt-group">${opt('firstClip', 'half', '½ second (hard)', this.firstClip)}${opt('firstClip', 'one', '1 second', this.firstClip)}</div>` : ''}
           ${this.mode === 'hits'
             ? `<div style="margin-top:.8em"><b>Which decades?</b></div><div class="opt-group">${decadeBtns}</div>`
             : `<p class="muted" style="margin:.4em 0 0">Random songs from a sample of ${L.readSet.size} files — expect some surprises!
@@ -768,7 +775,7 @@ class MusicGame {
         </div>
         <div class="answers" style="margin-top:1em;font-size:.8em">${tiles}</div>
         ${this.ladder && right.length
-          ? `<div class="blind-calls">${right.sort((x, y) => this.answerAt[x.pid] - this.answerAt[y.pid]).map(p => `<span class="blind-call ok">${tokenHtml(p)} ${esc(p.name)}: ${MusicGame.LADDER[this.answerStage[p.pid]]}s · +${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡ fastest' : ''}</span>`).join('')}</div>`
+          ? `<div class="blind-calls">${right.sort((x, y) => this.answerAt[x.pid] - this.answerAt[y.pid]).map(p => `<span class="blind-call ok">${tokenHtml(p)} ${esc(p.name)}: ${this.short(this.answerStage[p.pid])} · +${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡ fastest' : ''}</span>`).join('')}</div>`
           : `<div class="stage-sub" style="margin-top:.8em;color:var(--text)">${right.length ? `✅ ${esc(listNames(right.map(p => p.name)))} got it!` : '😮 Nobody got that one!'}</div>`}
         <div class="actions">
           <button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.rounds ? 'Final scores ▶' : 'Next song ▶'}</button>
@@ -793,19 +800,19 @@ class MusicGame {
       if (has) {
         const pts = this.stagePoints(p.pid);
         note = `Locked in after ${this.secs(this.answerStage[p.pid])}: ${pts} point${pts === 1 ? '' : 's'} if right, −${MusicGame.WRONG} if wrong. Changing it later costs 2.`;
-      } else if (this.stagePlaying) note = `Listen… (${this.secs(this.stage)}). Answer now for ${MusicGame.POINTS[this.stage]} points!`;
+      } else if (this.stagePlaying) note = `Listen… (${this.secs(this.stage)}). Answer now for ${this.pts[this.stage]} points!`;
       else if (wants) note = 'A longer bit is coming…';
-      else note = `Know it? Answer now for ${MusicGame.POINTS[this.stage]} points (−${MusicGame.WRONG} if wrong), or ask for a longer bit.`;
+      else note = `Know it? Answer now for ${this.pts[this.stage]} points (−${MusicGame.WRONG} if wrong), or ask for a longer bit.`;
       return {
         kind: 'choice',
-        title: `🎵 Song ${this.round + 1} of ${this.rounds} · ⏱ ${MusicGame.LADDER[this.stage]}s`,
+        title: `🎵 Song ${this.round + 1} of ${this.rounds} · ⏱ ${this.short(this.stage)}`,
         prompt: this.q.prompt,
         layout: 'grid',
         action: 'answer',
         selected: this.answers[p.pid] ?? null,
         note,
         options: this.q.opts.map((o, i) => ({ value: i, label: o, style: i })),
-        buttons: has || wants || this.stage >= MusicGame.LADDER.length - 1 ? [] : [{ label: '🎧 Play a longer bit', action: 'more', style: 'blue' }],
+        buttons: has || wants || this.stage >= this.steps.length - 1 ? [] : [{ label: '🎧 Play a longer bit', action: 'more', style: 'blue' }],
       };
     }
     if (this.phase === 'play') {
@@ -838,6 +845,10 @@ class MusicGame {
   }
 }
 
-MusicGame.LADDER = [1, 2, 4, 8, 16];  // seconds of song played at each stage of "quickest wins"
-MusicGame.POINTS = [5, 4, 3, 2, 1];   // points for a right answer locked in at that stage
+// "Quickest wins": seconds of song played at each stage, and the points for a right
+// answer locked in at that stage. The half-second start is harder and worth more.
+MusicGame.LADDERS = {
+  half: { steps: [0.5, 1, 2, 4, 8, 16], pts: [6, 5, 4, 3, 2, 1] },
+  one:  { steps: [1, 2, 4, 8, 16],      pts: [5, 4, 3, 2, 1] },
+};
 MusicGame.WRONG = 2;                  // points lost for a wrong answer
