@@ -333,6 +333,7 @@ const Player = {
         roll.classList.add('rolling');
         roll.disabled = true;
         if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+        Sfx.play('dice', 1100);
         this.send(v.action, 'roll');
         return;
       }
