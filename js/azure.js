@@ -112,7 +112,11 @@ const AzureVoice = {
   fetchAudio(text) {
     const key = `${this.settings.voice}|${this.settings.style || ''}|${Speech.rate}|${text}`;
     if (!this.cache.has(key)) {
+      // Give up after 8 seconds, so a request that never answers can't leave the game silent.
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctl && setTimeout(() => ctl.abort(), 8000);
       const p = fetch(`${this.base()}/v1`, {
+        signal: ctl?.signal,
         method: 'POST',
         headers: {
           'Ocp-Apim-Subscription-Key': this.settings.key,
@@ -123,7 +127,8 @@ const AzureVoice = {
       }).then(r => {
         if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');
         return r.blob();
-      }).then(b => URL.createObjectURL(b));
+      }).then(b => { clearTimeout(timer); return URL.createObjectURL(b); },
+        e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error('Azure took too long to answer.') : e; });
       p.catch(() => this.cache.delete(key));
       this.cache.set(key, p);
       if (this.cache.size > 300) this.cache.delete(this.cache.keys().next().value);
