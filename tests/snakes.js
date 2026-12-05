@@ -41,6 +41,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await shot(tv, 'snakes-tv-lobby');
   const fits = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
   check(fits, 'TV menu still fits with the new game tile');
+  await tv.evaluate(() => { window.__said = []; Speech.say = t => window.__said.push(t); });
   await tv.click('[data-act=startGame][data-val=snakes]');
   const id = n => tv.evaluate(n => Host.players.find(p => p.name === n).pid, n);
   const G = (fn, arg) => tv.evaluate(fn, arg);
@@ -94,6 +95,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   const ans = await G(() => Host.game.q.answer);
   check(await waitFor(() => gran.evaluate(a => document.body.innerText.includes(a) && document.querySelectorAll('[data-btn]').length === 2, ans)), "Gran's phone shows the question, its answer, and Correct / Wrong");
   const qtext = await G(() => Host.game.q.q);
+  check(await tv.evaluate(q => window.__said.some(t => t.includes(q)), qtext), 'the TV reads the question out');
   check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
     "Lily's phone says it's a Geography question, but shows neither the question nor the answer");
   check(await tv.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q), [ans, qtext]), "the TV shows neither the question nor the answer");
@@ -112,6 +114,48 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await gran.evaluate(() => document.body.innerText.includes('Sends Ben back to the start')), 'the button warns that it sends Ben back');
   await gran.click('[data-opt="0"]');
   check(await waitFor(() => G(bid => Host.game.P(bid)[1] === 1, bid), 6000), "Gran lands on Ben's square and Ben's piece goes back to the start");
+
+  // Two players' pieces on square 6: Gran chooses who goes back (Lily), and only one goes.
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
+  await G(([gid, bid, lid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[0] = 6; g.P(lid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid, lid]);
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
+  await gran.click('[data-roll]');
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
+  check(await gran.evaluate(() => document.body.innerText.includes('Ben or Lily (you choose)')), 'the button says it sends Ben or Lily back, and you choose');
+  await gran.click('[data-opt="0"]');
+  check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('Who goes back to the start'))), "Gran's phone asks who goes back");
+  check(await lily.evaluate(() => document.body.innerText.includes('Gran is choosing')), "the others see that Gran is choosing");
+  await shot(gran, 'snakes-phone-bump');
+  const lilyBtn = await gran.evaluate(() => [...document.querySelectorAll('[data-opt]')].findIndex(b => b.innerText.includes('Lily')));
+  await gran.click(`[data-opt="${lilyBtn}"]`);
+  check(await waitFor(() => G(([bid, lid]) => Host.game.P(lid)[1] === 1 && Host.game.P(bid)[0] === 6, [bid, lid]), 6000), 'Lily goes back to the start and Ben stays: 2 pieces on the square');
+
+  // Two of Ben's pieces on square 6: just one goes back.
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
+  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[0] = 6; g.P(bid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.onAction(HOST_ACTOR, 'roll'); }, [gid, bid]);
+  await waitFor(() => G(() => Host.game.phase === 'choose'));
+  await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
+  check(await waitFor(() => G(bid => Host.game.phase !== 'moving' && Host.game.P(bid).filter(x => x === 6).length === 1 && Host.game.P(bid).includes(1), bid), 6000), "both of Ben's pieces there: only one goes back");
+
+  // Safe square 22 with 2 pieces on it is full.
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
+  await G(([gid, bid, lid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 20; g.P(gid)[1] = 1; g.P(bid)[0] = 22; g.P(lid)[0] = 22; g.nextDice = [2]; g.phase = 'roll'; Host.onAction(HOST_ACTOR, 'roll'); }, [gid, bid, lid]);
+  await waitFor(() => G(() => Host.game.phase === 'choose'));
+  check(await G(() => !Host.game.moves[0].ok && /full/.test(Host.game.moves[0].note) && Host.game.moves[1].ok), "a full safe square can't be moved onto");
+  await G(() => Host.onAction(HOST_ACTOR, 'skip'));
+
+  // Ladder: 4 climbs to 18, a question. Wrong slides back down and returns to 1; right stays on 18.
+  for (const right of [false, true]) {
+    await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+    await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(gid)[1] = 1; g.nextDice = [3]; g.phase = 'roll'; Host.onAction(HOST_ACTOR, 'roll'); }, [gid]);
+    await waitFor(() => G(() => Host.game.phase === 'choose'));
+    if (!right) check(await G(() => /Ladder up to 18, if you answer/.test(Host.game.moves[0].note)), 'the button says the ladder needs a right answer');
+    await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
+    check(await waitFor(() => G(gid => Host.game.phase === 'question' && Host.game.P(gid)[0] === 18, gid), 8000), 'a ladder climbs to 18 and asks a question');
+    await G(r => Host.onAction(HOST_ACTOR, 'judge', r ? 'right' : 'wrong'), right);
+    check(await waitFor(() => G(([gid, want]) => Host.game.phase === 'roll' && Host.game.P(gid)[0] === want, [gid, right ? 18 : 1]), 10000),
+      right ? '…right: the piece stays at the top' : '…wrong: the piece goes back to square 1');
+  }
 
   // Snake: square 16 slides to 6.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
@@ -187,6 +231,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
       check(await fit(), `8 players, ${ph}, ${w}×${h}: everything fits, and 16 pieces stay inside square 1`);
     }
   }
+
+  const heard = await tv.evaluate(() => [...new Set(Sfx.log)].sort().join(','));
+  check(heard === 'bump,dice,ladder,right,snake,step,wrong', `the TV played every sound effect (${heard})`);
+  check(await gran.evaluate(() => Sfx.log.includes('dice')), 'the phone rattles the dice when you tap Roll');
 
   // Quick game: the first piece to the finish wins.
   await tv.evaluate(() => Host.startGame('snakes-quick'));

@@ -8,10 +8,14 @@
  *  - question (the six Triv Purs categories): the OTHER players' phones show the
  *    question and its answer. They read it out, and the first to press Correct or
  *    Wrong decides. Right: the piece stays. Wrong: it goes back to where it was.
- *  - snake: slide down. Ladder: climb up. (Both end on plain or safe squares.)
+ *  - snake: slide down to a plain or safe square.
+ *  - ladder: climb up to a question square, which you have to answer to stay there.
  *  - roll again.
  *  - safe: nobody can be knocked off it (nor off start or the finish).
+ * A square holds at most 2 pieces (except the start and the finish).
  * Land where an opponent's piece is (unless it's safe) and it goes back to the start.
+ * If two players' pieces are there, the player who landed chooses which one goes.
+ * A safe square with 2 pieces on it is full: you can't move there.
  * On a question square that only happens if you answer correctly.
  * Full game: the first player with both pieces at the finish wins.
  * Quick game: the first to get either piece to the finish wins.
@@ -27,10 +31,10 @@ const SNAKES_BOARD = (() => {
   const ladder = to => ({ t: 'ladder', to });
   return [null,
     /*  1–10 */ S.start, q('geo'), q('tv'), ladder(18), q('hist'), S.plain, ladder(15), q('music'), S.again, q('sci'),
-    /* 11–20 */ q('sport'), q('geo'), ladder(29), S.safe, S.plain, snake(6), q('tv'), S.plain, q('hist'), S.plain,
-    /* 21–30 */ q('music'), S.safe, q('sci'), ladder(45), q('sport'), snake(14), q('geo'), q('tv'), S.plain, q('hist'),
+    /* 11–20 */ q('sport'), q('geo'), ladder(29), S.safe, q('sci'), snake(6), q('tv'), q('music'), q('hist'), S.plain,
+    /* 21–30 */ q('music'), S.safe, q('sci'), ladder(45), q('sport'), snake(14), q('geo'), q('tv'), q('sport'), q('hist'),
     /* 31–40 */ S.again, q('music'), q('sci'), S.safe, q('sport'), q('geo'), snake(22), q('tv'), snake(20), q('hist'),
-    /* 41–50 */ q('music'), q('sci'), S.again, q('sport'), S.plain, S.safe, q('geo'), snake(34), q('tv'), S.end,
+    /* 41–50 */ q('music'), q('sci'), S.again, q('sport'), q('hist'), S.safe, q('geo'), snake(34), q('tv'), S.end,
   ];
 })();
 
@@ -108,6 +112,7 @@ class SnakesGame {
     // Tests can line up rolls in this.nextDice.
     this.dice = this.nextDice?.shift() || 1 + Math.floor(Math.random() * 6);
     this.phase = 'rolling';
+    Sfx.play('dice', 1100);
     this.h.update();
     this.later(1100, () => this.afterRoll());
   }
@@ -146,18 +151,21 @@ class SnakesGame {
     const s = this.sq(to);
     const rest = s.t === 'snake' || s.t === 'ladder' ? s.to : to;
     const bump = this.isSafe(rest) ? [] : this.othersOn(rest, pid);
+    const there = this.othersOn(rest, pid).length + this.P(pid).filter((p, j) => j !== i && p === rest).length;
+    if (this.sq(rest).t === 'safe' && there >= 2) return { ...m, note: `🛡️ Square ${rest} is safe and full` };
     const bounced = from + d > SNAKES_END;
     const bits = [];
     if (bounced) bits.push(`bounces back to ${to}`);
     if (s.t === 'q') bits.push(`${this.cat(s.cat).icon} ${this.cat(s.cat).name} question`);
     else if (s.t === 'snake') bits.push(`🐍 Snake! Down to ${s.to}`);
-    else if (s.t === 'ladder') bits.push(`🪜 Ladder! Up to ${s.to}`);
+    else if (s.t === 'ladder') { const c = this.cat(this.sq(s.to).cat); bits.push(`🪜 Ladder up to ${s.to}, if you answer ${c ? `a ${c.icon} ${c.name} question` : 'a question'}`); }
     else if (s.t === 'again') bits.push('🎲 Roll again');
     else if (s.t === 'safe') bits.push('🛡️ Safe square');
     else if (s.t === 'end') bits.push('🏁 Reaches the finish!');
     if (bump.length) {
-      const names = listNames([...new Set(bump.map(b => this.name(b.pid)))]);
-      bits.push(`💥 Sends ${names} back to the start${s.t === 'q' ? ' if you get it right' : ''}!`);
+      const names = [...new Set(bump.map(b => this.name(b.pid)))];
+      const who = names.length > 1 ? `${names.join(' or ')} (you choose)` : names[0];
+      bits.push(`💥 Sends ${who} back to the start${this.sq(rest).t === 'q' ? ' if you get it right' : ''}!`);
     }
     return { ...m, ok: true, to, rest, path, bump, note: bits.join(' · ') || `Square ${to}` };
   }
@@ -175,9 +183,11 @@ class SnakesGame {
   /* Move a piece one square at a time along path, then call done. */
   hop(pid, i, path, done) {
     const steps = path.slice();
+    let n = 0;
     const tick = () => {
       if (!steps.length) return done();
       this.P(pid)[i] = steps.shift();
+      Sfx.play('step', n++);
       this.h.update();
       this.later(300, tick);
     };
@@ -190,8 +200,14 @@ class SnakesGame {
     if (s.t === 'snake' || s.t === 'ladder') {
       this.msg = s.t === 'snake' ? `🐍 ${who} slid down a snake to ${s.to}.` : `🪜 ${who} climbed a ladder to ${s.to}!`;
       this.phase = 'slide';
+      Sfx.play(s.t);
       this.h.update();
-      this.later(900, () => { this.P(pid)[m.i] = s.to; this.settle(s.t === 'snake' ? 'Oh no, a snake!' : 'A ladder!'); });
+      this.later(900, () => {
+        this.P(pid)[m.i] = s.to;
+        const top = this.sq(s.to);
+        if (top.t === 'q') { Speech.say('A ladder! Answer this to stay at the top.', { finish: true }); return this.ask(top.cat); }
+        this.settle(s.t === 'snake' ? 'Oh no, a snake!' : 'A ladder!');
+      });
       return;
     }
     this.msg = '';
@@ -200,14 +216,39 @@ class SnakesGame {
 
   /* The piece has come to rest: knock off anyone there, then the next turn. */
   settle(said = '', again = false) {
+    const pid = this.turnPid, at = this.P(pid)[this.move.i];
+    const victims = this.isSafe(at) ? [] : this.othersOn(at, pid);
+    // Two different players there: the one who landed picks who goes back.
+    if (new Set(victims.map(v => v.pid)).size > 1) {
+      this.pending = { said, again, victims };
+      this.phase = 'bump';
+      if (said) Speech.say(said, { finish: true });
+      Speech.say(`${this.name(pid)}, who goes back to the start? ${listNames(victims.map(v => this.name(v.pid))).replace(' and ', ' or ')}?`);
+      this.h.update();
+      return;
+    }
+    this.afterBump(said, again, victims[0]);
+  }
+
+  pickBump(k) {
+    if (this.phase !== 'bump') return;
+    const v = this.pending.victims[+k];
+    if (!v) return;
+    const { said, again } = this.pending;
+    this.pending = null;
+    this.afterBump(said, again, v);
+  }
+
+  /* Send one piece (if any) back to the start, then the finish, roll again or the next turn. */
+  afterBump(said, again, bumped) {
     const pid = this.turnPid, who = this.name(pid), at = this.P(pid)[this.move.i];
-    const lines = said ? [said] : [];
-    const bumped = this.isSafe(at) ? [] : this.othersOn(at, pid);
-    for (const b of bumped) this.P(b.pid)[b.i] = 1;
-    if (bumped.length) {
-      const names = listNames([...new Set(bumped.map(b => this.name(b.pid)))]);
-      this.msg = `${this.msg ? this.msg + ' ' : ''}💥 ${who} sent ${names} back to the start!`;
-      lines.push(`${who} sends ${names} back to the start!`);
+    const lines = said && this.phase !== 'bump' ? [said] : [];
+    if (bumped) {
+      this.P(bumped.pid)[bumped.i] = 1;
+      Sfx.play('bump');
+      const name = this.name(bumped.pid);
+      this.msg = `${this.msg ? this.msg + ' ' : ''}💥 ${who} sent ${name} back to the start!`;
+      lines.push(`${who} sends ${name} back to the start!`);
     }
     if (at === SNAKES_END) {
       const done = this.P(pid).filter(p => p === SNAKES_END).length >= this.need;
@@ -258,9 +299,8 @@ class SnakesGame {
     this.phase = 'question';
     const c = this.cat(catId), who = this.name(this.turnPid);
     this.msg = '';
-    Speech.say(this.judges().length
-      ? `${c.name} question for ${who}! Someone read it out from your phone.`
-      : `${c.name} question for ${who}! ${this.q.q}`);
+    // The TV reads the question; the others have it (and the answer) on their phones.
+    Speech.say(`${c.name} question for ${who}! ${this.q.q}`);
     this.h.update();
   }
 
@@ -272,9 +312,10 @@ class SnakesGame {
     const pid = this.turnPid, who = this.name(pid), m = this.move;
     this.q.result = right;
     this.q.by = by;
+    Sfx.play(right ? 'right' : 'wrong');
     if (right) {
       this.msg = `✅ ${who} got it right${by ? ` (said ${this.name(by)})` : ''}: “${this.q.answer}”.`;
-      this.settle(`Correct! ${who} stays on square ${m.to}.`);
+      this.settle(`Correct! ${who} stays on square ${this.P(pid)[m.i]}.`);
       return;
     }
     this.msg = `❌ Not quite${by ? ` (said ${this.name(by)})` : ''}: it was “${this.q.answer}”. ${who} goes back.`;
@@ -284,6 +325,8 @@ class SnakesGame {
     for (let k = m.path.length - 2; k >= 0; k--) back.push(m.path[k]);
     back.push(m.from);
     this.h.update();
+    // Off a ladder top, slide back down to its foot first.
+    if (this.P(pid)[m.i] !== m.to) back.unshift(m.to);
     this.later(1200, () => this.hop(pid, m.i, back, () => { this.phase = 'pause'; this.h.update(); this.later(900, () => this.nextTurn()); }));
   }
 
@@ -292,6 +335,7 @@ class SnakesGame {
     const mine = p.host || p.pid === this.turnPid;
     if (action === 'roll' && mine) this.roll();
     else if (action === 'piece' && mine) this.choose(value);
+    else if (action === 'bump' && mine) this.pickBump(value);
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
     else if (action === 'skip' && p.host && (this.phase === 'roll' || this.phase === 'choose')) this.nextTurn();
     else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(`${this.q.q}`, { force: true });
@@ -398,10 +442,13 @@ class SnakesGame {
       text = 'choose a piece';
       btns = this.moves.filter(m => m.ok).map(m => `<button class="btn small" data-act="piece" data-val="${m.i}">Move ${m.i + 1}</button>`).join('')
         + '<button class="btn small" data-act="skip">Skip</button>';
+    } else if (this.phase === 'bump') {
+      text = 'who goes back to the start?';
+      btns = this.pending.victims.map((v, k) => `<button class="btn small" data-act="bump" data-val="${k}">${esc(this.name(v.pid))}</button>`).join('');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       text = `${c.icon} ${esc(c.name)} question: answer out loud!`;
-      btns = '<button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
+      btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${who}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
   }
@@ -475,6 +522,19 @@ class SnakesGame {
           label: m.ok ? `Piece ${m.i + 1}: ${m.from} → ${m.to}` : `Piece ${m.i + 1}`, note: m.note,
         })),
       };
+    }
+    if (this.phase === 'bump') {
+      if (me) {
+        return {
+          kind: 'choice', title: '💥 Who goes back to the start?', prompt: `You landed on square ${this.P(p.pid)[this.move.i]}. Choose one:`, layout: 'list', action: 'bump',
+          options: this.pending.victims.map((v, k) => {
+            const vp = this.h.player(v.pid), t = TOKENS[(vp?.token || 0) % TOKENS.length];
+            return { value: k, label: `${this.name(v.pid)}`, sym: t.emoji, color: t.color, note: `their piece ${v.i + 1}` };
+          }),
+        };
+      }
+      const mine = this.pending.victims.some(v => v.pid === p.pid);
+      return { kind: 'message', emoji: '💥', head: `${who} is choosing…`, text: mine ? 'One of your pieces might be going back to the start!' : 'Who goes back to the start?' };
     }
     const head = me ? '' : this.turnPid ? `${who}'s turn` : 'Waiting…';
     let text = this.msg || '';
