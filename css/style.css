@@ -462,3 +462,5 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .buzz-split > * { box-sizing: border-box; }
 .buzz-split > .buzzer, .buzz-split > .safe-btn { padding: 12px 20px; }
 .buzzer small { font-size: .24em; font-weight: 700; opacity: .95; max-width: 16em; margin-top: .3em; line-height: 1.2; }
+.standing { margin-top: .4em; font-size: 1.3em; font-weight: 800; }
+.standing .place { color: var(--gold); font-size: 1.4em; font-weight: 900; margin-top: .1em; }

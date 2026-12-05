@@ -245,7 +245,8 @@ const speechStub = () => {
   await sleep(400);
   const mqSaid = await tv.evaluate(() => window.__said.join(' '));
   check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');
-  check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('You have 3 points, 1st'))), "the phone says how you're doing");
+  check(await waitFor(() => ben.evaluate(() => document.querySelector('.standing')?.innerText.replace(/\s+/g, ' ').trim() === 'You have 3 points 1st place')), "the phone says how you're doing");
+  await shot(ben, 'phone-standing');
   await shot(tv, 'tv-music-board');
   // Pressing Next while the scores are still being read out: the next question waits for them.
   await tv.evaluate(() => { window.__hold = true; window.__held = []; Speech.say(Host.game.scoreSpeech(), { finish: true }); });

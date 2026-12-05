@@ -191,6 +191,7 @@ const Player = {
         ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
         ${v.text ? `<div class="text">${v.html ? v.text : esc(v.text)}</div>` : ''}
         ${v.progress ? this.progressHtml(v.progress) : ''}
+        ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
       ${this.buttonsHtml(v.buttons)}`;
     $('#app').innerHTML = standalone ? `<div class="player"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);

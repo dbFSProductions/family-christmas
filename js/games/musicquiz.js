@@ -276,13 +276,16 @@ class MusicQuizGame {
     }).join('')}</div>`;
   }
 
-  /* "You have 7 points, 2nd of 4" for the phone. */
-  standingText(pid) {
+  /* For the phone: "You have 7 points" and, underneath, "2nd place". */
+  standing(pid) {
     const s = this.scores[pid] || 0;
     const better = this.h.players.filter(p => (this.scores[p.pid] || 0) > s).length;
-    const n = this.h.players.length;
+    const tied = this.h.players.filter(p => p.pid !== pid && (this.scores[p.pid] || 0) === s).length > 0;
     const place = ['1st', '2nd', '3rd'][better] || `${better + 1}th`;
-    return `You have ${s} point${s === 1 ? '' : 's'}${n > 1 ? `, ${place} of ${n}` : ''}`;
+    return {
+      points: `You have ${s} point${s === 1 ? '' : 's'}`,
+      place: this.h.players.length > 1 ? `${tied ? 'Joint ' : ''}${place} place` : '',
+    };
   }
 
   hideFooter() { return this.phase === 'reveal'; }
@@ -321,7 +324,7 @@ class MusicQuizGame {
         : r.correct
           ? { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: `+1 point` }
           : { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
-      view.text += ` · ${this.standingText(p.pid)}`;
+      view.standing = this.standing(p.pid);
       view.buttons = [{ label: 'Next ▶', action: 'next' }];
       return view;
     }
