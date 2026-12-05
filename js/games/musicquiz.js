@@ -132,7 +132,7 @@ class MusicQuizGame {
       if (correct) this.add(pid, 1);
       this.results[pid] = { correct, picked: true };
     }
-    Speech.say(this.scoreSpeech());
+    Speech.say(this.scoreSpeech(), { finish: true });
     this.h.update();
   }
 

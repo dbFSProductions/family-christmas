@@ -64,6 +64,14 @@ const speechStub = () => {
   await shot(tv, 'tv-lobby');
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }),
     'TV menu fits with 8 players, 10 voices and trophies');
+  for (const [w, h] of [[1366, 768], [1280, 720], [1920, 1080]]) {
+    await tv.setViewportSize({ width: w, height: h });
+    await sleep(200);
+    const cut = await tv.evaluate(() => [...document.querySelectorAll('.gamecard .t, .gamecard .d')].filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.innerText.slice(0, 30)));
+    const fit = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
+    check(!cut.length && fit, `${w}×${h}: every game tile's text fits${cut.length ? ' (cut: ' + cut.join(' | ') + ')' : ''}${fit ? '' : ', but the menu scrolls'}`);
+  }
+  await tv.setViewportSize({ width: 1366, height: 768 });
   check(await tv.evaluate(() => document.querySelectorAll('#voicePick option').length === 11), 'voice list shows the laptop\'s English voices');
   await tv.selectOption('#voicePick', 'Google UK English Male');
   check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');
@@ -227,6 +235,12 @@ const speechStub = () => {
   check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');
   check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('You have 3 points, 1st'))), "the phone says how you're doing");
   await shot(tv, 'tv-music-board');
+  // Pressing Next while the scores are still being read out: the next question waits for them.
+  await tv.evaluate(() => { window.__said = []; window.speechSynthesis.speaking = true; Host.onAction(HOST_ACTOR, 'next'); });
+  await sleep(800);
+  check(await tv.evaluate(() => window.__said.length === 0 && Host.game.phase === 'blind'), 'the next question waits while the scores are still being read');
+  await tv.evaluate(() => { window.speechSynthesis.speaking = false; });
+  check(await waitFor(() => tv.evaluate(() => window.__said.some(t => /Question 2/.test(t))), 3000), '…then reads as soon as they finish');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- Name That Tune: quickest wins ---------- */

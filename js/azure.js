@@ -16,6 +16,7 @@ const AzureVoice = {
   queue: [],
   gen: 0,
   audio: null,
+  playing: false,  // reading something out (or fetching it to read)
 
   init() {
     this.settings = store.get('bdg-azure', null);
@@ -121,9 +122,11 @@ const AzureVoice = {
   say(chunks, fallback) {
     this.stop();
     const gen = this.gen;
+    this.playing = true;
     const parts = chunks.map(c => ({ text: c, url: this.fetchAudio(c) })); // fetch them all at once
     const playNext = async i => {
-      if (gen !== this.gen || i >= parts.length) return;
+      if (gen !== this.gen) return;
+      if (i >= parts.length) { this.playing = false; return; }
       let url;
       try { url = await parts[i].url; } catch (e) {
         console.warn('Azure speech failed, using the laptop voice', e);
@@ -131,6 +134,7 @@ const AzureVoice = {
         this.status = 'Azure stopped working: using the laptop’s voice. ' + (e.message || '');
         this.ok = false;
         Host.update?.();
+        this.playing = false;
         return fallback(parts.slice(i).map(p => p.text));
       }
       if (gen !== this.gen) return;
@@ -138,13 +142,14 @@ const AzureVoice = {
       a.onended = () => playNext(i + 1);
       a.onerror = () => playNext(i + 1);
       a.src = url;
-      a.play().catch(e => { console.warn('Azure audio blocked', e); if (gen === this.gen) fallback(parts.slice(i).map(p => p.text)); });
+      a.play().catch(e => { console.warn('Azure audio blocked', e); if (gen === this.gen) { this.playing = false; fallback(parts.slice(i).map(p => p.text)); } });
     };
     playNext(0);
   },
 
   stop() {
     this.gen++;
+    this.playing = false;
     if (this.audio) { this.audio.onended = this.audio.onerror = null; try { this.audio.pause(); } catch { /* ignore */ } }
   },
 };

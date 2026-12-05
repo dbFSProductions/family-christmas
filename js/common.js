@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v12 · 5 Dec 2026';
+const APP_VERSION = 'v13 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -103,8 +103,28 @@ const Speech = {
   },
   setRate(r) { this.rate = r; store.set('bdg-rate', r); },
   setEngine(e) { this.engine = e; store.set('bdg-engine', e); },
-  say(text, { force = false } = {}) {
+  /* Is anything being read out right now? */
+  busy() {
+    const browser = 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending);
+    return !!(browser || (typeof AzureVoice !== 'undefined' && AzureVoice.playing));
+  },
+  /* say(text, { finish: true }) marks speech that mustn't be cut off (the scores
+     after an answer): anything said next waits for it to end. */
+  say(text, { force = false, finish = false } = {}) {
     if (this.mode === 'off' && !force) return;
+    clearInterval(this.waitTimer);
+    if (this.finishing && !force && this.busy()) {
+      // Wait (up to 20 seconds) for the scores to finish, then say this.
+      const until = Date.now() + 20000;
+      this.waitTimer = setInterval(() => {
+        if (this.busy() && Date.now() < until) return;
+        clearInterval(this.waitTimer);
+        this.finishing = false;
+        this.say(text);
+      }, 200);
+      return;
+    }
+    this.finishing = finish;
     // Chrome's best voices tend to stop part-way through long speech (~15s),
     // so read it out a sentence at a time. The browser queues them in order.
     const chunks = this.chunks(text);
@@ -135,6 +155,8 @@ const Speech = {
       .map(t => t.trim()).filter(Boolean);
   },
   stop() {
+    clearInterval(this.waitTimer);
+    this.finishing = false;
     if ('speechSynthesis' in window) speechSynthesis.cancel();
     if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
   },

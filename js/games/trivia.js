@@ -179,7 +179,7 @@ class TriviaGame {
     if (right.length) s += ` Well done ${listNames(right)}.`;
     if (!winner && !right.length) s += ' Nobody got that one!';
     if (cheesy.length) s += ` ${listNames(cheesy)} ${cheesy.length > 1 ? 'win' : 'wins'} the ${this.cat(this.q.cat).name} cheese!`;
-    Speech.say(s);
+    Speech.say(s, { finish: true });
     this.h.update();
   }
 

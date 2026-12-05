@@ -5,14 +5,14 @@
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
-  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Right answers score points. 6 points in a category wins its cheese. First to 3 cheeses.', make: h => new TriviaGame(h, 3) },
-  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'As above, but win a cheese in all 6 categories.', make: h => new TriviaGame(h, 6) },
-  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Harder: answers hidden. Buzz in for 3 points. First to 3 cheeses.', make: h => new TriviaGame(h, 3, true) },
-  { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Invent fake meanings for strange words. Fool the family!', make: h => new BluffGame(h, 5) },
-  { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The longer game of fibbing.', make: h => new BluffGame(h, 8) },
-  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions on 60s, 70s, 80s and 90s music.', make: h => new MusicQuizGame(h, 16) },
-  { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: 'Harder: answers hidden. Buzz in for 3 points.', make: h => new MusicQuizGame(h, 16, true) },
-  { id: 'music',        title: '🎵 Name That Tune',          desc: 'Clips from your own music collection, played on the TV.', make: h => new MusicGame(h) },
+  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3) },
+  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6) },
+  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true) },
+  { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5) },
+  { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8) },
+  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16) },
+  { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true) },
+  { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
 ];
 
 const Host = {
