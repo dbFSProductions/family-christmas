@@ -76,7 +76,7 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 - [ ] Note how long the scan takes and how many hits it finds. Do the counts per decade look sensible?
 - [ ] Press **▶ Start**. **The very first song is audible.** *(Start now unlocks the sound on its click.)*
 - [ ] If the first song is silent, a red bar should say "The browser stopped the song from playing" with a **▶ Click to play** button. Click it: the song plays. Write down which browser this happened in.
-- [ ] **⏱ Quickest wins** (default): the first clip is **1 second** of actual music, not silence at the start of the track. Players who don't know it tap **🎧 Play a longer bit**; once everyone has answered or asked, it plays 2 seconds, then 4, 8 and 16. Answering after 1 second scores 5, the fastest right answer gets ⚡ +1, and changing an answer later costs a point. Check that songs which fade in still start on sound.
+- [ ] **⏱ Quickest wins** (default): the first clip is **1 second** of actual music, not silence at the start of the track. Players who don't know it tap **🎧 Play a longer bit**; once everyone has answered or asked, it plays 2 seconds, then 4, 8 and 16. Answering after 1 second scores 5, the fastest right answer gets ⚡ +1, a wrong answer is −2, and changing an answer later costs 2. Check that songs which fade in still start on sound.
 - [ ] Play 5 songs. Check **⏮ Play this bit again**, **⏩ Play a longer bit**, **Show the answer**, **Skip this song** and **Keep listening** on the answer screen.
 - [ ] Switch to **🎧 Classic** in setup and play 2 songs: the old 20-second clips with **⏮ Play again** and **⏸ Pause**.
 - [ ] Do the multiple-choice answers make sense? Are the wrong answers plausible, with no duplicates? Note any song that's wrongly named or in the wrong decade.
@@ -88,7 +88,7 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 Play a short round of each with at least 3 devices:
 
 - [ ] 🎓 Christmas Quiz (quick): the chooser rotates and the winner gets a 🏆. Each player's chip on the TV shows a **cheese pie** with category icons, coloured for the cheeses they've won. The category tiles show **"Won by"** tokens. Can you tell from across the room who needs what?
-- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**. On one phone tap **🔔 I know it!**, then a letter. On another tap **🤷 Show me the answers**, and the four answers appear once everyone has chosen. A wrong letter loses a cheese (or a point with none), and a right one wins the cheese. A right answer from the four scores a point only. Answers that are names accept either first letter ("Arthur Lowe": A or L).
+- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**. On one phone tap **🔔 I know it!**, then a letter. On another tap **🤷 Show me the answers**, and the four answers appear once everyone has chosen. A wrong letter loses a cheese, and a right one wins the cheese. With no cheese, a wrong letter loses a point, and on the next question that phone shows **"No buzzing this time"**. A right answer from the four scores a point only. Answers that are names accept either first letter ("Arthur Lowe": A or L).
 - [ ] 🧠 Music Quiz — buzz in: a right letter +3, a wrong letter −1, a right answer from the four +1.
 - [ ] On a laptop player, after buzzing in, pressing a **letter key** picks that letter.
 - [ ] 🤥 Bluff (5 words): typing a bluff, tapping a ready-made bluff, **Change my bluff**, and voting all work. You can't vote for your own bluff, and the scores add up.

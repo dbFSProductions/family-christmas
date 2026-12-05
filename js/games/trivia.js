@@ -21,6 +21,7 @@ class TriviaGame {
     this.q = null;
     this.answers = {};
     this.calls = {};
+    this.benchNext = new Set(); // wrong buzz with no cheese to lose: can't buzz on the next question
     this.results = {};
     this.winners = [];
     this.over = false;
@@ -66,6 +67,8 @@ class TriviaGame {
     this.q = this.draw(catId);
     this.answers = {};
     this.calls = Blind.fresh();
+    for (const pid of this.benchNext) this.calls[pid] = { pass: true, benched: true };
+    this.benchNext = new Set();
     this.phase = this.hard ? 'blind' : 'question';
     this.readQuestion();
     this.h.update();
@@ -130,10 +133,15 @@ class TriviaGame {
     }
   }
 
-  /* Forfeit for a wrong buzz: lose this category's cheese if you have it, else your latest one. */
+  /* Forfeit for a wrong buzz: lose this category's cheese if you have it, else your latest one.
+     With no cheese to lose: a point, and no buzzing on the next question. */
   forfeit(pid) {
     const w = this.W(pid);
-    if (!w.length) { this.points[pid] = (this.points[pid] || 0) - 1; return { lost: null }; }
+    if (!w.length) {
+      this.points[pid] = (this.points[pid] || 0) - 1;
+      this.benchNext.add(pid);
+      return { lost: null };
+    }
     const i = w.includes(this.q.cat) ? w.indexOf(this.q.cat) : w.length - 1;
     const [lost] = w.splice(i, 1);
     return { lost };
@@ -313,7 +321,7 @@ class TriviaGame {
         const blind = Blind.revealHtml(this.calls, this.h.players, this.answerText(), (p, ok) => {
           const r = this.results[p.pid];
           if (ok) return r?.newWedge ? `wins the ${c.icon} cheese` : '+3 points (already had it)';
-          return r?.lost ? `loses the ${this.cat(r.lost).icon} cheese` : 'loses a point';
+          return r?.lost ? `loses the ${this.cat(r.lost).icon} cheese` : 'loses a point and sits out the next buzz';
         });
         const winnerNote = this.winners.length
           ? `<div class="winner" style="font-size:2em">🏆 ${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'have' : 'has'} won!</div>` : '';
@@ -373,7 +381,7 @@ class TriviaGame {
         title: `${c.icon} ${c.name}`,
         prompt: this.q.q,
         prize: this.W(p.pid).includes(c.id) ? '+3 points' : `the ${c.name} cheese`,
-        forfeit: has ? 'lose a cheese' : 'lose a point',
+        forfeit: has ? 'lose a cheese' : "lose a point and sit out the next buzz",
       });
     }
     if (this.phase === 'question') {
@@ -397,7 +405,7 @@ class TriviaGame {
       let view;
       if (!r) view = { kind: 'message', emoji: '⏭️', head: 'You missed that one', text: `The answer was ${ans}` };
       else if (r.blind && r.correct) view = { kind: 'message', mood: 'good', emoji: '🧠', head: 'You knew it!', text: r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had that cheese, so +3 points. It was ${this.answerText()}.` };
-      else if (r.blind) view = { kind: 'message', mood: 'bad', emoji: '💥', head: 'Wrong letter!', text: `It was ${this.answerText()}. ` + (r.lost ? `You lose your ${this.cat(r.lost).icon} ${this.cat(r.lost).name} cheese.` : 'You lose a point.') };
+      else if (r.blind) view = { kind: 'message', mood: 'bad', emoji: '💥', head: 'Wrong letter!', text: `It was ${this.answerText()}. ` + (r.lost ? `You lose your ${this.cat(r.lost).icon} ${this.cat(r.lost).name} cheese.` : "You lose a point, and you can't buzz in on the next question.") };
       else if (r.correct) view = { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: this.hard ? '+1 point. Buzz in next time to win a cheese!' : r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had the ${c.name} cheese.` };
       else view = { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
       view.buttons = [{ label: 'Next ▶', action: 'next' }];

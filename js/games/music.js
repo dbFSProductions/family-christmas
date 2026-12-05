@@ -222,17 +222,24 @@ class MusicGame {
     a.currentTime = this.clipStart || 0;
     const end = (this.clipStart || 0) + seconds;
     const started = Date.now();
-    const finish = () => { clearInterval(this.cutTimer); try { a.pause(); } catch { /* ignore */ } onDone?.(); };
-    this.cutTimer = setInterval(() => {
-      if (this.dead) return clearInterval(this.cutTimer);
-      if (a.currentTime >= end - 0.02 || a.ended || Date.now() - started > seconds * 1000 + 4000) finish();
+    // Keep this clip's own timer: a later clip (e.g. a double-click on "Play this bit again")
+    // replaces this.cutTimer, and this clip must not cancel that one.
+    const timer = setInterval(() => {
+      if (this.dead) return clearInterval(timer);
+      if (a.currentTime >= end - 0.02 || a.ended || Date.now() - started > seconds * 1000 + 4000) {
+        clearInterval(timer);
+        try { a.pause(); } catch { /* ignore */ }
+        onDone?.();
+      }
     }, 15);
+    this.cutTimer = timer;
     a.play().then(() => {
       if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
     }).catch(e => {
       console.warn('play failed', e);
-      clearInterval(this.cutTimer);
-      if (this.dead || e.name === 'AbortError') return;
+      if (e.name === 'AbortError') return; // replaced by a newer clip, whose timer carries on
+      clearInterval(timer);
+      if (this.dead) return;
       this.playBlocked = true;
       this.h.update();
     });
@@ -434,7 +441,8 @@ class MusicGame {
   /* ------------------------- Quickest wins (the ladder) -------------------------
      Each song plays for 1 second, then 2, 4, 8 and 16 (always from the same start).
      Answer as soon as you know it: the shorter the clip you heard, the more you score.
-     You can change your answer at a later stage, but that costs a point. */
+     A wrong answer loses 2 points, and changing your answer after hearing more costs 2,
+     so tapping at random after 1 second doesn't pay. */
   startLadder() {
     this.stage = 0;
     this.questionAt = Date.now();
@@ -471,7 +479,7 @@ class MusicGame {
   }
 
   stagePoints(pid) {
-    return Math.max(1, MusicGame.POINTS[this.answerStage[pid]] - (this.changes[pid] || 0));
+    return Math.max(0, MusicGame.POINTS[this.answerStage[pid]] - 2 * (this.changes[pid] || 0));
   }
 
   secs(stage) { const s = MusicGame.LADDER[stage]; return `${s} second${s === 1 ? '' : 's'}`; }
@@ -513,7 +521,7 @@ class MusicGame {
         if (!(v >= 0 && v < 4)) return;
         const prev = this.answers[p.pid];
         if (prev === v) return;
-        // Changing your mind after hearing more costs a point; within the same clip it's free.
+        // Changing your mind after hearing more costs 2 points; within the same clip it's free.
         if (prev != null && this.stage > this.answerStage[p.pid]) this.changes[p.pid] = (this.changes[p.pid] || 0) + 1;
         this.answers[p.pid] = v;
         this.answerStage[p.pid] = this.stage;
@@ -569,8 +577,8 @@ class MusicGame {
     this.stagePlaying = false;
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
-      const pts = !correct ? 0 : this.ladder ? this.stagePoints(pid) : 1;
-      if (correct) this.scores[pid] = (this.scores[pid] || 0) + pts;
+      const pts = this.ladder ? (correct ? this.stagePoints(pid) : -MusicGame.WRONG) : (correct ? 1 : 0);
+      this.scores[pid] = (this.scores[pid] || 0) + pts;
       this.results[pid] = { correct, pts };
     }
     // Quickest wins: a bonus point for the fastest right answer.
@@ -611,12 +619,14 @@ class MusicGame {
     if (this.phase === 'play' && p.pid in this.answers) return this.ladder ? `✓ ${MusicGame.LADDER[this.answerStage[p.pid]]}s` : '✓';
     if (this.phase === 'play' && this.more?.has(p.pid)) return '🎧 more';
     if (this.phase === 'reveal' && this.results[p.pid]?.correct) return `+${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡' : ''}`;
+    if (this.phase === 'reveal' && this.ladder && this.results[p.pid]) return `−${MusicGame.WRONG}`;
     return '';
   }
 
   ladderHtml() {
     return `<div class="ladder">${MusicGame.LADDER.map((s, i) => `
-      <span class="rung ${i < this.stage ? 'past' : i === this.stage ? 'now' : ''}">${s}s<small>${MusicGame.POINTS[i]} pts</small></span>`).join('')}</div>`;
+      <span class="rung ${i < this.stage ? 'past' : i === this.stage ? 'now' : ''}">${s}s<small>${MusicGame.POINTS[i]} pts</small></span>`).join('')}
+      <span class="rung wrong">✗<small>wrong −${MusicGame.WRONG}</small></span></div>`;
   }
 
   renderSetup() {
@@ -782,10 +792,10 @@ class MusicGame {
       let note;
       if (has) {
         const pts = this.stagePoints(p.pid);
-        note = `Locked in after ${this.secs(this.answerStage[p.pid])}: ${pts} point${pts === 1 ? '' : 's'} if right. Changing it later costs a point.`;
+        note = `Locked in after ${this.secs(this.answerStage[p.pid])}: ${pts} point${pts === 1 ? '' : 's'} if right, −${MusicGame.WRONG} if wrong. Changing it later costs 2.`;
       } else if (this.stagePlaying) note = `Listen… (${this.secs(this.stage)}). Answer now for ${MusicGame.POINTS[this.stage]} points!`;
       else if (wants) note = 'A longer bit is coming…';
-      else note = `Know it? Answer now for ${MusicGame.POINTS[this.stage]} points, or ask for a longer bit.`;
+      else note = `Know it? Answer now for ${MusicGame.POINTS[this.stage]} points (−${MusicGame.WRONG} if wrong), or ask for a longer bit.`;
       return {
         kind: 'choice',
         title: `🎵 Song ${this.round + 1} of ${this.rounds} · ⏱ ${MusicGame.LADDER[this.stage]}s`,
@@ -818,7 +828,7 @@ class MusicGame {
         kind: 'message',
         mood: r?.correct ? 'good' : 'bad',
         emoji: r?.correct ? (r.fastest ? '⚡' : '✅') : r ? '❌' : '⏭️',
-        head: r?.correct ? (this.ladder ? `Correct! +${r.pts}` : 'Correct!') : r ? 'Not this time' : 'You missed that one',
+        head: r?.correct ? (this.ladder ? `Correct! +${r.pts}` : 'Correct!') : r ? (this.ladder ? `Not this time: −${MusicGame.WRONG}` : 'Not this time') : 'You missed that one',
         text: txt + (r?.correct && this.ladder ? `<br>You got it after ${this.secs(this.answerStage[p.pid])}${r.fastest ? ', the fastest! (+1 bonus)' : '.'}` : ''),
         html: true,
         buttons: [{ label: 'Next ▶', action: 'next' }],
@@ -830,3 +840,4 @@ class MusicGame {
 
 MusicGame.LADDER = [1, 2, 4, 8, 16];  // seconds of song played at each stage of "quickest wins"
 MusicGame.POINTS = [5, 4, 3, 2, 1];   // points for a right answer locked in at that stage
+MusicGame.WRONG = 2;                  // points lost for a wrong answer

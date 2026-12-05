@@ -95,12 +95,14 @@ const Blind = {
       };
     }
     if (c.letter) return { kind: 'message', emoji: '🔒', head: `Locked in: ${c.letter}`, text: 'Fingers crossed! Waiting for the others…' };
+    if (c.benched) return { kind: 'message', emoji: '🪑', head: 'No buzzing this time', text: 'That was the forfeit for the last wrong letter. The answers will appear once the buzzers are done.' };
     return { kind: 'message', emoji: '🤷', head: 'Playing it safe', text: 'The answers will appear once the buzzers are done.' };
   },
 
   chipStatus(calls, p) {
     const c = calls[p.pid];
     if (!c) return '';
+    if (c.benched) return '🪑';
     if (c.pass) return '🤷';
     return c.letter ? '🔔✓' : '🔔…';
   },

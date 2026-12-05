@@ -306,7 +306,7 @@ const Host = {
         ${tokenHtml(p)} <span>${esc(p.name)}</span>${trophies}
         ${extra}
         ${score != null ? `<span class="score">${score}</span>` : ''}
-        ${status ? `<span class="status">${status}</span>` : ''}
+        ${status ? `<span class="status ${String(status).startsWith('−') ? 'neg' : ''}">${status}</span>` : ''}
       </div>`;
     }).join('');
   },
@@ -338,11 +338,11 @@ const Host = {
               ${speechBtn('off', '🔇 Off')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 Questions + answers')}
             </div>
             ${this.voiceHtml()}
-            ${Object.keys(this.trophies).length ? '<div class="row" style="margin-top:.5em"><button class="btn small" data-act="resetTrophies">Reset 🏆</button></div>' : ''}
           </div>
         </div>
         <div>
-          <div class="section-h">Players</div>
+          <div class="section-h row" style="justify-content:space-between">Players
+            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</div>
           <div class="players-list ${this.players.length > 4 ? 'two' : ''}">${players}</div>
           <div class="section-h">Choose a game</div>
           <div class="games">
@@ -355,14 +355,15 @@ const Host = {
   voiceHtml() {
     if (!('speechSynthesis' in window) || Speech.mode === 'off') return '';
     const cur = Speech.voiceName;
+    const short = n => n.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+-\s+English.*$/, '');
     const opts = Speech.voices.map(v =>
-      `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(v.name.replace(/^(Microsoft|Google)\s+/, ''))} (${esc(v.lang)})</option>`).join('');
+      `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(short(v.name))} (${esc(v.lang)})</option>`).join('');
     const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
     return `
       <div class="row voice-row">
         <label for="voicePick">Voice</label>
         <select id="voicePick">
-          <option value="" ${cur ? '' : 'selected'}>Automatic${Speech.voice && !cur ? ` (${esc(Speech.voice.name.replace(/^(Microsoft|Google)\s+/, ''))})` : ''}</option>
+          <option value="" ${cur ? '' : 'selected'}>Automatic${Speech.voice && !cur ? ` (${esc(short(Speech.voice.name))})` : ''}</option>
           ${opts}
         </select>
         <button class="btn small" data-act="testVoice">▶ Test</button>

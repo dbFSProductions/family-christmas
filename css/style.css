@@ -293,6 +293,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .ladder .rung.past { opacity: .4; }
 .ladder .rung.now { background: var(--gold); color: #222; }
 .ladder .rung.now small { color: #222; }
+.ladder .rung.wrong { background: #6b2f2f; }
 .progress.indeterminate > div { width: 35%; animation: indet 1.4s infinite ease-in-out; }
 @keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
 .btn:disabled { opacity: .4; cursor: default; }
@@ -316,3 +317,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .gamecard .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gamecard .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .joinbox .qr img, .joinbox .qr svg { width: 9.5em; height: 9.5em; }
+.joinbox { padding: .8em 1.2em; }
+.joinbox .code { font-size: 2.6em; }
+.section-h.row .btn { text-transform: none; letter-spacing: 0; }
+.chip .status.neg { color: var(--bad); }
