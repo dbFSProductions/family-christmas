@@ -101,7 +101,7 @@ const Player = {
     }, 5000);
   },
 
-  hello() { this.net.send({ type: 'hello', pid: this.pid, name: this.name }); },
+  hello() { this.net.send({ type: 'hello', pid: this.pid, name: this.name, appVersion: APP_VERSION }); },
 
   onMessage(m) {
     this.lastPong = Date.now();

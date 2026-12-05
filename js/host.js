@@ -92,6 +92,7 @@ const Host = {
       } else p.name = name;
       p.connected = true;
       p.lastSeen = Date.now();
+      p.appVersion = msg.appVersion || null; // phones from before v6 don't say
       this.lastViews.delete(pid);
       this.save();
       this.game?.onPlayersChanged?.();
@@ -191,7 +192,7 @@ const Host = {
   pushViews() {
     for (const p of this.players) {
       if (!p.connected) continue;
-      let view = this.game ? this.game.viewFor(p) : this.lobbyView(p);
+      let view = !p.appVersion ? this.updateView() : this.game ? this.game.viewFor(p) : this.lobbyView(p);
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
       view = { ...view, appVersion: APP_VERSION, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
@@ -200,6 +201,18 @@ const Host = {
       this.lastViews.set(p.pid, json);
       this.net.send(p.pid, { type: 'view', view });
     }
+  },
+
+  /* A phone still running a copy of the game from before v6 can't show the new
+     screens (such as the buzzer) and can't update itself. Old copies can still show
+     this message, with a link that reloads the game. */
+  updateView() {
+    const url = `${this.joinUrl()}&fresh=${Math.floor(Date.now() / 600000)}`;
+    return {
+      kind: 'message', emoji: '🔄', head: 'Please update the game',
+      html: true,
+      text: `This phone has an old copy of the game.<br><br><a class="pbig" style="display:flex;align-items:center;justify-content:center;text-decoration:none;color:#fff" href="${esc(url)}">Tap here to update</a>`,
+    };
   },
 
   lobbyView() {
