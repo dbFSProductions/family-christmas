@@ -12,6 +12,8 @@ const GAME_LIST = [
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16) },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true) },
+  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 25 minutes.', make: h => new SnakesGame(h, 1) },
+  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2) },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
 ];
 
@@ -336,7 +338,7 @@ const Host = {
       <div class="host">
         <header id="hostHeader">${this.headerHtml()}</header>
         <main>${main}</main>
-        ${this.game?.hideFooter?.() ? '' : `<footer>${this.footerHtml()}</footer>`}
+        ${!this.game || this.game.hideFooter?.() ? '' : `<footer>${this.footerHtml()}</footer>`}
       </div>`;
     if (!this.game) this.drawQr();
     this.game?.afterRender?.();
