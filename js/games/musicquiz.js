@@ -252,18 +252,27 @@ class MusicQuizGame {
   }
 
   /* Everyone's score, biggest first, with what they got on this question. */
+  /* The most anyone could score in the whole game: every question right
+     (+3 each by buzzing in the buzz-in game). */
+  maxScore() { return this.length * (this.hard ? 3 : 1); }
+
   boardHtml() {
     const rows = [...this.h.players].sort((a, b) => (this.scores[b.pid] || 0) - (this.scores[a.pid] || 0));
-    const max = Math.max(1, ...rows.map(p => this.scores[p.pid] || 0));
+    const max = this.maxScore();
     const top = this.scores[rows[0]?.pid] || 0;
     let rank = 0, last = null;
-    return `<div class="mboard">${rows.map((p, i) => {
+    return `<div class="mboard">
+      <div></div><div></div><div class="mb-scale">A full bar is ${max} points, the most anyone can score</div>
+      ${rows.map((p, i) => {
       const s = this.scores[p.pid] || 0, d = this.deltas?.[p.pid] || 0;
       if (s !== last) { rank = i + 1; last = s; }
+      const share = Math.max(0, Math.min(1, s / max));
       return `<div class="mb-rank">${rank}</div>
         <div class="mb-name ${p.connected ? '' : 'off'} ${s === top && s > 0 ? 'lead' : ''}">${tokenHtml(p)}<span class="nm">${esc(p.name)}</span></div>
-        <div class="mb-bar"><div class="mb-fill" style="width:${Math.max(0, (100 * s) / max)}%"></div></div>
-        <div class="mb-score">${d ? `<span class="mb-delta ${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}${s < 0 ? '−' + -s : s}</div>`;
+        <div class="mb-bar">
+          <div class="mb-fill" style="width:calc((100% - 5.2em) * ${share.toFixed(4)})"></div>
+          <div class="mb-score">${s < 0 ? '−' + -s : s}${d ? `<span class="mb-delta ${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}</div>
+        </div>`;
     }).join('')}</div>`;
   }
 

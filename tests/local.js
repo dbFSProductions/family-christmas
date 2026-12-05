@@ -236,6 +236,11 @@ const speechStub = () => {
   check(await tv.evaluate(() => document.querySelectorAll('.mboard .mb-name').length === 8 && document.querySelector('.mboard .mb-name').innerText.includes('Ben') && !document.querySelector('.host footer')),
     'Music Quiz: a big score board after the answer, leader first');
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…which fits on the TV');
+  check(await tv.evaluate(() => {
+    const bar = document.querySelector('.mb-bar'), fill = bar.querySelector('.mb-fill'), sc = bar.querySelector('.mb-score');
+    const ratio = fill.getBoundingClientRect().width / bar.getBoundingClientRect().width;
+    return ratio > 0.03 && ratio < 0.1 && sc.innerText.startsWith('3') && Math.abs(sc.getBoundingClientRect().left - fill.getBoundingClientRect().right) < 30;
+  }), "the leader's bar is 3 out of 48, with the score at its end");
   await sleep(400);
   const mqSaid = await tv.evaluate(() => window.__said.join(' '));
   check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');

@@ -439,3 +439,10 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .lobby .gamecard .t { font-size: 1.1em; }
 .lobby .gamecard .d { font-size: .8em; }
 .lobby .games { gap: .45em; }
+
+/* v15: Music Quiz bars fill towards the most you can score, with the score at the end */
+.mboard { grid-template-columns: auto minmax(0, 1fr) minmax(0, 2.4fr); }
+.mb-bar { display: flex; align-items: center; height: auto; min-height: 1.9em; padding-right: .3em; }
+.mb-fill { position: static; flex: none; align-self: stretch; }
+.mb-score { min-width: 0; margin-left: .35em; justify-content: flex-start; font-size: 1.35em; }
+.mb-scale { text-align: center; color: var(--muted); font-size: .8em; padding: 0 .4em; }
