@@ -279,7 +279,23 @@ class TriviaGame {
       const n = this.W(p.pid).length;
       return `<div class="qb-name ${p.connected ? '' : 'off'} ${this.winners.includes(p.pid) ? 'win' : ''}">${tokenHtml(p)}<span class="nm">${esc(p.name)}</span><span class="qb-count">🧀 ${n}/${this.target}</span></div>${cells}`;
     }).join('');
-    return `<div class="qboard" style="font-size:${this.h.players.length > 6 ? .9 : 1}em"><div></div>${head}${rows}</div>`;
+    return `<div class="qboard"><div></div>${head}${rows}</div>`;
+  }
+
+  /* Make the board as big as the TV allows: the largest size that still fits
+     on screen without scrolling. */
+  afterRender() {
+    const b = document.querySelector('.qboard'), m = document.querySelector('.host main');
+    if (!b || !m) return;
+    // Width: keep each category column at least about 5 letters wide.
+    const fits = () => m.scrollHeight <= m.clientHeight + 1 && b.clientWidth / parseFloat(getComputedStyle(b).fontSize) >= 42;
+    let lo = 0.7, hi = 3;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      b.style.fontSize = `${mid}em`;
+      if (fits()) lo = mid; else hi = mid;
+    }
+    b.style.fontSize = `${lo}em`;
   }
 
   renderHost() {

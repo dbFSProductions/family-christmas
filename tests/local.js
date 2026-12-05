@@ -140,6 +140,11 @@ const speechStub = () => {
   await sleep(300);
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…and at 1280×720');
   await shot(tv, 'tv-reveal-720');
+  await tv.setViewportSize({ width: 1920, height: 1080 });
+  await sleep(500);
+  const big = await tv.evaluate(() => { const b = document.querySelector('.qboard'), m = document.querySelector('.host main'); return { fill: b.getBoundingClientRect().height / m.clientHeight, px: parseFloat(getComputedStyle(b).fontSize), fits: m.scrollHeight <= m.clientHeight + 2 }; });
+  check(big.fits && big.fill > 0.55, `on a 1080p TV the board grows to fill the screen (${Math.round(big.fill * 100)}% of the height, ${big.px.toFixed(0)}px text)`);
+  await shot(tv, 'tv-reveal-1080');
   await tv.setViewportSize({ width: 1366, height: 768 });
   // Everyone buzzes wrong: nobody is left to pick, so the answer is shown straight away.
   await tv.click('[data-act=next]');
@@ -159,6 +164,19 @@ const speechStub = () => {
   await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); g.catPts[p.pid] = Object.fromEntries(TRIVIA_CATEGORIES.map((c, j) => [c.id, j < i % 4 ? 6 : (i + j) % 6])); }); Host.update(); });
   await sleep(200);
   await shot(tv, 'tv-pick-cheeses');
+  // With 4 players the board's text is bigger than with 8.
+  const px8 = await tv.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.qboard')).fontSize));
+  // (Measured in one go, so the real player list is never changed.)
+  const px4 = await tv.evaluate(() => {
+    const g = Host.game;
+    g.h = Object.create(Host, { players: { value: Host.players.slice(0, 4) } });
+    Host.render();
+    const px = parseFloat(getComputedStyle(document.querySelector('.qboard')).fontSize);
+    g.h = Host;
+    Host.render();
+    return px;
+  });
+  check(px4 > px8 * 1.2, `fewer players, bigger board (${px8.toFixed(0)}px → ${px4.toFixed(0)}px)`);
   const fits = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
   check(fits, 'category screen fits on the TV without scrolling (8 players)');
   await tv.evaluate(() => Host.endGame());

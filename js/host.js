@@ -36,6 +36,9 @@ const Host = {
     Speech.onVoices = () => { if (!this.game) this.update(); };
     AzureVoice.init();
     Awake.init();
+    // Full screen or a resized window: let the game re-fit its layout (e.g. the quiz board).
+    let fitTimer;
+    window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => this.game?.afterRender?.(), 150); });
     this.save();
     this.connect();
     this.bindUi();
