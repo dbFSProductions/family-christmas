@@ -107,13 +107,40 @@ const Player = {
     this.lastPong = Date.now();
     if (!this.connected) { this.connected = true; this.renderBanner(); }
     if (this.removed) return;
-    if (m.type === 'view') { this.view = m.view; this.render(); }
+    if (m.type === 'view') {
+      if (this.checkVersion(m.view.appVersion)) return;
+      this.view = m.view;
+      this.render();
+    }
     else if (m.type === 'who') this.hello();
     else if (m.type === 'removed') {
       this.removed = true;
       this.view = null;
       this.renderMessage({ emoji: '👋', head: 'You were removed from the game', text: '', buttons: [{ label: 'Join again', action: '__hello', style: 'gold' }] }, true);
     }
+  },
+
+  /* The TV is on a newer version than this phone (e.g. the phone kept an old saved
+     copy of the game): reload once to fetch the new one. Returns true if reloading. */
+  checkVersion(tvVersion) {
+    const num = v => parseInt(String(v || '').replace(/^v/, ''), 10) || 0;
+    if (!tvVersion || num(tvVersion) <= num(APP_VERSION)) return false;
+    const key = 'bdg-update-tried';
+    if (sessionStorage.getItem(key) === tvVersion) {
+      // Already tried once and still old: ask the person to do it.
+      if (!this.warnedOld) {
+        this.warnedOld = true;
+        this.renderMessage({ emoji: '🔄', head: 'This phone has an old copy of the game',
+          text: `The TV is on ${tvVersion}, this phone is on ${APP_VERSION}. Close this tab (or the app) completely and open the game link again.` }, true);
+      }
+      return true;
+    }
+    sessionStorage.setItem(key, tvVersion);
+    this.renderMessage({ emoji: '🔄', head: 'Updating the game…', text: '' }, true);
+    const url = new URL(location.href);
+    url.searchParams.set('fresh', Date.now());
+    setTimeout(() => location.replace(url.toString()), 300);
+    return true;
   },
 
   send(action, value) {
@@ -141,7 +168,8 @@ const Player = {
     if (v.kind === 'choice') this.renderChoice(v);
     else if (v.kind === 'buzzer') this.renderBuzzer(v);
     else if (v.kind === 'text') this.renderText(v);
-    else this.renderMessage(v);
+    else if (v.kind === 'message' || !v.kind) this.renderMessage(v);
+    else this.renderMessage({ emoji: '🔄', head: 'Please reload this page', text: 'The TV is showing something this phone doesn’t know about yet.' });
     this.renderBanner();
   },
 
@@ -183,7 +211,7 @@ const Player = {
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
-      ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span id="countNum"></span></div>' : ''}
+      ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span><b id="countNum"></b>&nbsp;seconds left</span></div>' : ''}
       ${v.note && v.layout === 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}

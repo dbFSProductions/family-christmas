@@ -194,7 +194,7 @@ const Host = {
       let view = this.game ? this.game.viewFor(p) : this.lobbyView(p);
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
-      view = { ...view, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
+      view = { ...view, appVersion: APP_VERSION, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
       const json = JSON.stringify(view);
       if (this.lastViews.get(p.pid) === json) continue;
       this.lastViews.set(p.pid, json);

@@ -91,6 +91,7 @@ Play a short round of each with at least 3 devices:
 
 - [ ] 🎓 Christmas Quiz (quick): the chooser rotates and the winner gets a 🏆. Each player's chip on the TV shows a **cheese pie** with category icons, coloured for the cheeses they've won. The category tiles show **"Won by"** tokens. Can you tell from across the room who needs what?
 - [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**, and each phone is one big **BUZZ!** button. Two phones buzz. The first gets the A–Z keypad with a 10-second bar; the second sees "You're next". Tap a wrong letter: −1, and the keypad moves to the second phone. Let that one run out of time: "Too slow!", −1. Tap **I don't know** on the rest, and the four answers appear for everyone. Next question: buzz and tap the right letter. The answer shows straight away and you win the cheese.
+- [ ] Every phone shows the big **BUZZ!** button (a phone with an old copy of the game reloads itself; if it says "This phone has an old copy", close the tab or app fully and reopen the link).
 - [ ] Buzzing feels instant: the phone reacts as your finger touches the button, not when you let go. The letter under your finger is **not** tapped by accident.
 - [ ] 🧠 Music Quiz — buzz in: a right letter +3, wrong or too slow −1, a right answer from the four +1.
 - [ ] On a laptop player, **Space** buzzes, and then a **letter key** picks that letter.
