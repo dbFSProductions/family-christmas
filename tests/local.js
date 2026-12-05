@@ -95,6 +95,7 @@ const speechStub = () => {
   await press(gran, wrong);
   check(await waitFor(() => ben.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26)), 'a wrong letter passes it to the next buzzer');
   check((await pts()).Gran === -1, 'wrong letter: −1');
+  check(await tv.evaluate(() => Host.game.P(Host.players.find(p => p.name === 'Gran').pid, 'hist') === -1), '…taken from that category, even at 0');
   const t0 = Date.now();
   check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('Too slow')), 13000), 'no letter within 10 seconds: too slow');
   check(Date.now() - t0 > 9000, `…after about 10 seconds (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
@@ -111,6 +112,9 @@ const speechStub = () => {
     'a right answer from the four: +1, no cheese');
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
+  await shot(tv, 'tv-pick-board');
+  // Gran already has 3 geography points, so a right buzz (+3) makes 6 and wins the cheese.
+  await tv.evaluate(() => { const g = Host.game, id = Host.players.find(p => p.name === 'Gran').pid; g.catPts[id].geo = 3; g.points[id] += 3; });
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]')));
   const L2 = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
@@ -121,11 +125,20 @@ const speechStub = () => {
   check(left >= 7, `the phone's countdown starts again on the next question (${left} seconds left)`);
   await press(gran, L2);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'a right letter reveals the answer straight away');
-  check(await tv.evaluate(() => Host.game.W(Host.players.find(p => p.name === 'Gran').pid).includes('geo')), '…and wins the cheese');
+  check(await tv.evaluate(() => { const g = Host.game, id = Host.players.find(p => p.name === 'Gran').pid; return g.P(id, 'geo') === 6 && g.W(id).includes('geo'); }), '…+3 makes 6 geography points, which wins the cheese');
+  check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pprog .pp-cell').length === 6 && document.body.innerText.includes('You won the Geography cheese'))), 'the phone shows its 6 categories and the new cheese');
+  await shot(gran, 'phone-reveal-progress');
   await shot(tv, 'tv-reveal');
+  check(await tv.evaluate(() => document.querySelectorAll('.qboard .qb-name').length === 8 && !!document.querySelector('.qb-cell.won.new')), 'the TV board shows every player, with the new cheese');
+  check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), 'the answer screen with the board fits on the TV (8 players)');
+  await tv.setViewportSize({ width: 1280, height: 720 });
+  await sleep(300);
+  check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…and at 1280×720');
+  await shot(tv, 'tv-reveal-720');
+  await tv.setViewportSize({ width: 1366, height: 768 });
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
-  await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); }); Host.update(); });
+  await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); g.catPts[p.pid] = Object.fromEntries(TRIVIA_CATEGORIES.map((c, j) => [c.id, j < i % 4 ? 6 : (i + j) % 6])); }); Host.update(); });
   await sleep(200);
   await shot(tv, 'tv-pick-cheeses');
   const fits = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
@@ -142,8 +155,8 @@ const speechStub = () => {
     await p.click(`[data-opt="${p === ben ? (c2 + 1) % 4 : c2}"]`);
   }
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'ordinary quiz reveals');
-  check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.W(id('Gran')).includes('geo') && !g.W(id('Ben')).length; }),
-    'ordinary quiz: a right answer from the four wins the cheese');
+  check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.P(id('Gran'), 'geo') === 2 && g.P(id('Ben'), 'geo') === 0 && !g.W(id('Gran')).length; }),
+    'ordinary quiz: a right answer scores 2 in that category (no cheese yet)');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- Music Quiz, buzz in ---------- */

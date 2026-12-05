@@ -190,10 +190,22 @@ const Player = {
         ${v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
         ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
         ${v.text ? `<div class="text">${v.html ? v.text : esc(v.text)}</div>` : ''}
+        ${v.progress ? this.progressHtml(v.progress) : ''}
       </div>
       ${this.buttonsHtml(v.buttons)}`;
     $('#app').innerHTML = standalone ? `<div class="player"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);
     this.currentButtons = v.buttons || [];
+  },
+
+  /* Christmas Quiz: my points in each category, and the cheeses I've won. */
+  progressHtml(pr) {
+    const cells = pr.cats.map(c => {
+      const d = c.delta ? `<span class="pp-delta ${c.delta < 0 ? 'neg' : ''}">${c.delta > 0 ? '+' : '−'}${Math.abs(c.delta)}</span>` : '';
+      if (c.won) return `<div class="pp-cell won ${c.hl ? 'hl' : ''}" style="background:${c.color}"><span class="ic">${c.icon}</span><b>🧀</b>${d}</div>`;
+      const w = Math.max(0, Math.min(100, (100 * c.pts) / pr.need));
+      return `<div class="pp-cell ${c.hl ? 'hl' : ''}"><div class="pp-fill" style="height:${w}%;background:${c.color}"></div><span class="ic">${c.icon}</span><b>${c.pts < 0 ? '−' + -c.pts : c.pts}<small>/${pr.need}</small></b>${d}</div>`;
+    }).join('');
+    return `<div class="pprog"><div class="pp-head">🧀 ${pr.have} of ${pr.target} cheeses</div><div class="pp-row">${cells}</div></div>`;
   },
 
   renderChoice(v) {

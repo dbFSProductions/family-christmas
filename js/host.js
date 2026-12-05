@@ -5,9 +5,9 @@
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
-  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Multiple choice. First to 3 cheeses.', make: h => new TriviaGame(h, 3) },
-  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Win a cheese in all 6 categories to win.', make: h => new TriviaGame(h, 6) },
-  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Harder: answers hidden. Buzz in to win cheeses.', make: h => new TriviaGame(h, 3, true) },
+  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Right answers score points. 6 points in a category wins its cheese. First to 3 cheeses.', make: h => new TriviaGame(h, 3) },
+  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'As above, but win a cheese in all 6 categories.', make: h => new TriviaGame(h, 6) },
+  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Harder: answers hidden. Buzz in for 3 points. First to 3 cheeses.', make: h => new TriviaGame(h, 3, true) },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Invent fake meanings for strange words. Fool the family!', make: h => new BluffGame(h, 5) },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The longer game of fibbing.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions on 60s, 70s, 80s and 90s music.', make: h => new MusicQuizGame(h, 16) },
@@ -327,7 +327,7 @@ const Host = {
       <div class="host">
         <header id="hostHeader">${this.headerHtml()}</header>
         <main>${main}</main>
-        <footer>${this.footerHtml()}</footer>
+        ${this.game?.hideFooter?.() ? '' : `<footer>${this.footerHtml()}</footer>`}
       </div>`;
     if (!this.game) this.drawQr();
     this.game?.afterRender?.();

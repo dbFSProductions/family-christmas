@@ -2,11 +2,14 @@
  * Christmas Quiz — a Trivial Pursuit-style game without the board.
  * Players take turns choosing a category; EVERYONE answers every question.
  *
- * Normal game: get it right to win that category's wedge ("cheese").
+ * Points are kept per category. Get 6 points in a category to win its cheese
+ * (it stays won). First to the target number of cheeses wins.
+ *
+ * Normal game: a right answer scores 2 in that question's category.
  * Buzz-in game (hard): the question appears with no answers and every phone is a
  * buzzer. The first to buzz has 10 seconds to give the answer's first letter:
- * right wins the cheese; wrong or too slow loses a point and it passes to the next
- * buzzer. If nobody gets it, the four answers appear for a point (no cheese).
+ * right +3; wrong or too slow −1 (this can go below 0), and it passes to the next
+ * buzzer. If nobody gets it, the four answers appear: right +1.
  */
 class TriviaGame {
   constructor(host, target, hard = false) {
@@ -14,8 +17,9 @@ class TriviaGame {
     this.target = target;
     this.hard = hard;
     this.title = hard ? 'Christmas Quiz — buzz in' : 'Christmas Quiz';
-    this.wedges = {};   // pid -> [catId]
-    this.points = {};   // pid -> points (tie-breaks)
+    this.wedges = {};   // pid -> [catId] cheeses won, in the order won
+    this.catPts = {};   // pid -> { catId: points }
+    this.points = {};   // pid -> total points (only used to break a tie)
     this.turn = 0;
     this.phase = 'pick';
     this.q = null;
@@ -25,17 +29,25 @@ class TriviaGame {
     this.winners = [];
     this.over = false;
     this.chooser = this.findChooser();
+    const N = TriviaGame.NEED;
     Speech.say(hard
-      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz first and give the first letter to win a cheese. Wrong or too slow loses a point. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
-      : `Christmas Quiz! First to win ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
+      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
+      : `Christmas Quiz! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
   }
 
   destroy() { clearTimeout(this.revealTimer); this.buzz?.destroy(); }
 
   cat(id) { return TRIVIA_CATEGORIES.find(c => c.id === id); }
   W(pid) { return this.wedges[pid] || (this.wedges[pid] = []); }
-  scoreFor(pid) { return this.points[pid] || 0; }
-  addPoints(pid, n) { this.points[pid] = (this.points[pid] || 0) + n; }
+  P(pid, catId) { return this.catPts[pid]?.[catId] || 0; }
+  /* Score n in a category. Returns true if that wins its cheese. */
+  addPoints(pid, n, catId = this.q.cat) {
+    const cp = this.catPts[pid] || (this.catPts[pid] = {});
+    cp[catId] = (cp[catId] || 0) + n;
+    this.points[pid] = (this.points[pid] || 0) + n;
+    if (cp[catId] >= TriviaGame.NEED && !this.W(pid).includes(catId)) { this.W(pid).push(catId); return true; }
+    return false;
+  }
   chooserName() { return this.h.player(this.chooser)?.name || 'Someone'; }
   answerText() { return this.q.opts[this.q.correct]; }
 
@@ -73,7 +85,7 @@ class TriviaGame {
       this.phase = 'blind';
       this.buzz = new BuzzRound(this, this.answerText(), {
         onRight: pid => { this.results[pid] = { correct: true, blind: true }; this.reveal(); },
-        onWrong: (pid, L) => { this.addPoints(pid, -1); this.results[pid] = { correct: false, blind: true, letter: L }; Speech.say(L ? 'No!' : 'Too slow!'); },
+        onWrong: (pid, L) => { this.addPoints(pid, TriviaGame.BUZZ_WRONG); this.results[pid] = { correct: false, blind: true, letter: L, delta: TriviaGame.BUZZ_WRONG }; Speech.say(L ? 'No!' : 'Too slow!'); },
         onAllOut: () => this.showOptions(),
         update: () => this.h.update(),
       });
@@ -136,19 +148,17 @@ class TriviaGame {
     const answer = this.answerText();
     const winner = this.buzz?.winner;
     if (winner) {
-      let newWedge = false;
-      if (!this.W(winner).includes(this.q.cat)) { this.W(winner).push(this.q.cat); newWedge = true; }
-      this.addPoints(winner, newWedge ? 2 : 3); // already had it: an extra point instead
-      this.results[winner] = { correct: true, blind: true, newWedge };
+      const n = TriviaGame.BUZZ_RIGHT;
+      const newWedge = this.addPoints(winner, n);
+      const prev = this.results[winner];
+      this.results[winner] = { correct: true, blind: true, newWedge, delta: n + (prev?.delta || 0) };
     }
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
-      let newWedge = false;
-      if (correct) {
-        this.addPoints(pid, 1);
-        if (!this.hard && !this.W(pid).includes(this.q.cat)) { this.W(pid).push(this.q.cat); newWedge = true; }
-      }
-      this.results[pid] = { ...(this.results[pid] || {}), correct, newWedge, picked: true };
+      const n = correct ? (this.hard ? TriviaGame.OPTION_RIGHT : TriviaGame.RIGHT) : 0;
+      const newWedge = n ? this.addPoints(pid, n) : false;
+      const prev = this.results[pid];
+      this.results[pid] = { ...(prev || {}), correct, newWedge, picked: true, delta: n + (prev?.delta || 0) };
     }
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
@@ -157,10 +167,12 @@ class TriviaGame {
     if (done.length && !this.winners.length) this.winners = done;
     const name = pid => this.h.player(pid)?.name;
     const right = Object.entries(this.results).filter(([, r]) => r.correct && r.picked).map(([pid]) => name(pid));
+    const cheesy = Object.entries(this.results).filter(([, r]) => r.newWedge).map(([pid]) => name(pid));
     let s = `The answer is ${answer}.`;
-    if (winner) s += ` ${name(winner)} knew it! Cheese!`;
+    if (winner) s += ` ${name(winner)} knew it!`;
     if (right.length) s += ` Well done ${listNames(right)}.`;
     if (!winner && !right.length) s += ' Nobody got that one!';
+    if (cheesy.length) s += ` ${listNames(cheesy)} ${cheesy.length > 1 ? 'win' : 'wins'} the ${this.cat(this.q.cat).name} cheese!`;
     Speech.say(s);
     this.h.update();
   }
@@ -192,8 +204,12 @@ class TriviaGame {
       const a0 = (i * 360) / n, a1 = ((i + 1) * 360) / n, mid = (a0 + a1) / 2;
       const [x0, y0] = pt(a0, 48), [x1, y1] = pt(a1, 48), [ix, iy] = pt(mid, 30);
       const has = got.includes(c.id);
+      // Not won yet: the slice fills from the middle as the points build up.
+      const part = has ? 0 : Math.max(0, Math.min(1, this.P(pid, c.id) / TriviaGame.NEED)) * 44;
+      const [px0, py0] = pt(a0, part), [px1, py1] = pt(a1, part);
+      const partial = part ? `<path d="M50 50 L${px0.toFixed(1)} ${py0.toFixed(1)} A${part.toFixed(1)} ${part.toFixed(1)} 0 0 1 ${px1.toFixed(1)} ${py1.toFixed(1)} Z" fill="${c.color}" opacity=".75"/>` : '';
       return `<path d="M50 50 L${x0.toFixed(1)} ${y0.toFixed(1)} A48 48 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)} Z"
-          fill="${has ? c.color : 'rgba(255,255,255,.07)'}" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
+          fill="${has ? c.color : 'rgba(255,255,255,.07)'}" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>${partial}
         <text x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" font-size="19" text-anchor="middle" dominant-baseline="central"
           opacity="${has ? 1 : 0.35}">${c.icon}</text>`;
     }).join('');
@@ -203,15 +219,18 @@ class TriviaGame {
 
   /* ------------------------- TV ------------------------- */
   chipExtra(p) {
-    return `${this.cheeseSvg(p.pid)}<span class="cheese-count">${this.W(p.pid).length}/${this.target}</span>`;
+    return `${this.cheeseSvg(p.pid, '3.4em')}<span class="cheese-count">🧀 ${this.W(p.pid).length}/${this.target}</span>`;
   }
+  /* The score board replaces the player chips while it's on screen. */
+  hideFooter() { return this.phase === 'pick' || this.phase === 'reveal'; }
   chipWaiting(p) { return this.phase === 'question' && p.connected && !(p.pid in this.answers); }
   chipStatus(p) {
     if (this.phase === 'blind') return this.buzz.chipStatus(p);
     if (this.phase === 'question' && p.pid in this.answers) return '✓';
     if (this.phase === 'pick' && p.pid === this.chooser) return '🎲 choosing';
     const r = this.results[p.pid];
-    if (this.phase === 'reveal' && r?.newWedge) return '+ cheese!';
+    if (this.phase === 'reveal' && r?.newWedge) return '🧀 cheese!';
+    if (this.phase === 'reveal' && r?.delta) return r.delta > 0 ? `+${r.delta}` : `−${-r.delta}`;
     return '';
   }
 
@@ -225,24 +244,43 @@ class TriviaGame {
     }).join('');
   }
 
+  rulesHtml() {
+    const N = TriviaGame.NEED;
+    const how = this.hard
+      ? `<b>Buzz</b> + right letter <b class="plus">+3</b> · wrong or too slow <b class="minus">−1</b> · right from the four answers <b class="plus">+1</b>`
+      : `Right answer <b class="plus">+2</b>`;
+    return `<div class="qrules">${how} · <b>${N} points</b> in a category wins its 🧀 · first to <b>${this.target} 🧀</b> wins</div>`;
+  }
+
+  /* The score board: a row per player, a column per category.
+     On the choosing screen the column headings are the category buttons. */
+  boardHtml({ pickable = false, hl = null } = {}) {
+    const N = TriviaGame.NEED;
+    const head = TRIVIA_CATEGORIES.map(c => pickable
+      ? `<button class="qb-cat" style="background:${c.color}" data-act="pickCat" data-val="${c.id}"><span class="ic">${c.icon}</span>${esc(c.name)}</button>`
+      : `<div class="qb-cat ${hl === c.id ? 'hl' : ''} ${hl && hl !== c.id ? 'dim' : ''}" style="background:${c.color}"><span class="ic">${c.icon}</span>${esc(c.name)}</div>`).join('');
+    const rows = this.h.players.map(p => {
+      const cells = TRIVIA_CATEGORIES.map(c => {
+        const won = this.W(p.pid).includes(c.id), pts = this.P(p.pid, c.id);
+        const r = hl === c.id ? this.results[p.pid] : null;
+        const delta = r?.delta ? `<span class="qb-delta ${r.delta < 0 ? 'neg' : ''}">${r.delta > 0 ? '+' : '−'}${Math.abs(r.delta)}</span>` : '';
+        const cls = `${hl === c.id ? 'hl' : ''} ${r?.newWedge ? 'new' : ''}`;
+        if (won) return `<div class="qb-cell won ${cls}" style="--c:${c.color}">🧀${delta}</div>`;
+        const w = Math.max(0, Math.min(100, (100 * pts) / N));
+        return `<div class="qb-cell ${cls}"><div class="qb-fill" style="width:${w}%;background:${c.color}"></div><span class="qb-n">${pts < 0 ? '−' + -pts : pts}<small>/${N}</small></span>${delta}</div>`;
+      }).join('');
+      const n = this.W(p.pid).length;
+      return `<div class="qb-name ${p.connected ? '' : 'off'} ${this.winners.includes(p.pid) ? 'win' : ''}">${tokenHtml(p)}<span class="nm">${esc(p.name)}</span><span class="qb-count">🧀 ${n}/${this.target}</span></div>${cells}`;
+    }).join('');
+    return `<div class="qboard" style="font-size:${this.h.players.length > 6 ? .9 : 1}em"><div></div>${head}${rows}</div>`;
+  }
+
   renderHost() {
-    const goal = this.hard
-      ? `First to ${this.target} cheeses. Cheeses are only won by buzzing in.`
-      : this.target === 6 ? 'Win a cheese in all 6 categories.' : `First to ${this.target} cheeses.`;
     if (this.phase === 'pick') {
       return `
         <div class="stage-title">🎲 ${esc(this.chooserName())}, choose a category</div>
-        <div class="stage-sub">${goal} Everyone answers every question.</div>
-        <div class="cat-grid">
-          ${TRIVIA_CATEGORIES.map(c => {
-            const have = this.h.players.filter(p => this.W(p.pid).includes(c.id));
-            return `
-            <button class="cat-tile" style="background:${c.color}" data-act="pickCat" data-val="${c.id}">
-              <span class="ic">${c.icon}</span>${esc(c.name)}
-              <span class="have">${have.length ? `Won by ${have.map(tokenHtml).join('')}` : 'Nobody has this yet'}</span>
-            </button>`;
-          }).join('')}
-        </div>
+        ${this.rulesHtml()}
+        ${this.boardHtml({ pickable: true })}
         <div class="actions"><button class="btn" data-act="pickCat" data-val="random">🎁 Surprise us</button></div>`;
     }
     const c = this.cat(this.q.cat);
@@ -257,60 +295,67 @@ class TriviaGame {
           <button class="btn" data-act="showOptions">Show the answers</button>
         </div>`;
     }
-    const revealing = this.phase === 'reveal';
-    let footer;
-    if (!revealing) {
+    if (this.phase === 'question') {
       const waiting = this.h.activePlayers().filter(p => !(p.pid in this.answers)).map(p => p.name);
-      footer = `
+      return `
+        ${banner}
+        <div class="question-text">${esc(this.q.q)}</div>
+        <div class="answers">${this.answerTilesHtml(false)}</div>
         <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}</div>
         <div class="actions">
           <button class="btn" data-act="reread">🔊 Read again</button>
           <button class="btn" data-act="reveal">Show the answer</button>
         </div>`;
-    } else {
-      const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked);
-      const winner = this.buzz?.winner;
-      const msg = right.length
-        ? `✅ ${esc(listNames(right.map(p => p.name)))} got it${this.hard ? ' (+1 point)' : ''}!`
-        : winner ? '' : '😮 Nobody got that one!';
-      const r = winner && this.results[winner];
-      const blind = this.buzz ? this.buzz.revealHtml(r?.newWedge ? `wins the ${c.icon} cheese!` : '+3 points (already had that cheese)') : '';
+    }
+    if (this.phase === 'reveal') {
+      const ans = `${ANSWER_STYLES[this.q.correct].sym} ${this.answerText()}`;
+      const who = this.h.players.filter(p => this.answers[p.pid] === this.q.correct).map(tokenHtml).join('');
+      const blind = this.buzz ? this.buzz.revealHtml('+3') : '';
       const winnerNote = this.winners.length
-        ? `<div class="winner" style="font-size:2em">🏆 ${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'have' : 'has'} won!</div>` : '';
-      footer = `
+        ? `<div class="winner" style="font-size:1.8em;margin:.2em 0">🏆 ${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'have' : 'has'} won!</div>` : '';
+      return `
+        <div class="reveal-top">${banner}<div class="reveal-q">${esc(this.q.q)}</div></div>
+        <div class="reveal-ans" style="background:${ANSWER_STYLES[this.q.correct].color};color:${ANSWER_STYLES[this.q.correct].text}">${esc(ans)}<span class="who">${who}</span></div>
         ${blind}
-        ${msg ? `<div class="stage-sub" style="margin-top:.6em;color:var(--text)">${msg}</div>` : ''}
         ${winnerNote}
+        ${this.boardHtml({ hl: this.q.cat })}
         <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.winners.length ? 'See the results ▶' : 'Next ▶'}</button></div>`;
     }
-    if (this.phase === 'question' || this.phase === 'reveal') {
-      return `
-        ${banner}
-        <div class="question-text">${esc(this.q.q)}</div>
-        <div class="answers">${this.answerTilesHtml(revealing)}</div>
-        ${footer}`;
-    }
     // over
+    const order = [...this.h.players].sort((a, b) => this.W(b.pid).length - this.W(a.pid).length || (this.points[b.pid] || 0) - (this.points[a.pid] || 0));
     return `
       <div class="confetti">🎉🎄🎉</div>
       <div class="winner">${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'win' : 'wins'}!</div>
-      <div class="stage-sub">Points</div>
-      ${this.h.standingsHtml(this.points, this.winners)}
+      <div class="result-list">${order.map(p => `
+        <div class="result-row ${this.winners.includes(p.pid) ? 'win' : ''}">
+          ${tokenHtml(p)}<span class="name">${esc(p.name)} ${this.winners.includes(p.pid) ? '🏆' : ''}</span>
+          ${this.cheeseSvg(p.pid, '2.2em')}<span class="pts">🧀 ${this.W(p.pid).length}</span>
+          <span class="muted" style="min-width:5.5em;text-align:right">${this.points[p.pid] || 0} points</span>
+        </div>`).join('')}</div>
       ${this.h.overActionsHtml()}`;
   }
 
   /* ------------------------- Phones ------------------------- */
-  myCheeses(pid) {
-    const got = this.W(pid);
-    const need = TRIVIA_CATEGORIES.filter(c => !got.includes(c.id));
-    return `Your cheeses: ${got.length ? got.map(id => this.cat(id).icon).join(' ') : 'none yet'} (${got.length} of ${this.target})`
-      + (need.length ? ` · Still to win: ${need.map(c => c.icon).join(' ')}` : '');
+  /* My points in every category, for the phone's score strip. */
+  progress(pid, hl = null) {
+    return {
+      need: TriviaGame.NEED, have: this.W(pid).length, target: this.target,
+      cats: TRIVIA_CATEGORIES.map(c => ({
+        icon: c.icon, color: c.color, pts: this.P(pid, c.id), won: this.W(pid).includes(c.id),
+        hl: hl === c.id, delta: hl === c.id ? (this.results[pid]?.delta || 0) : 0,
+      })),
+    };
+  }
+
+  catLine(pid, c) {
+    return this.W(pid).includes(c.id) ? `You have the ${c.icon} cheese` : `You have ${this.P(pid, c.id)} of ${TriviaGame.NEED} ${c.icon} points`;
   }
 
   viewFor(p) {
+    const N = TriviaGame.NEED;
     if (this.phase === 'pick') {
       if (p.pid !== this.chooser) {
-        return { kind: 'message', emoji: '🎲', head: `${this.chooserName()} is choosing…`, text: this.myCheeses(p.pid) };
+        return { kind: 'message', emoji: '🎲', head: `${this.chooserName()} is choosing…`, text: `${N} points in a category wins its cheese.`, progress: this.progress(p.pid) };
       }
       return {
         kind: 'choice',
@@ -321,7 +366,7 @@ class TriviaGame {
         options: [
           ...TRIVIA_CATEGORIES.map(c => ({
             value: c.id, label: c.name, sym: c.icon, color: c.color, textColor: '#111',
-            note: this.W(p.pid).includes(c.id) ? '✔ You have this cheese' : 'Cheese needed',
+            note: this.W(p.pid).includes(c.id) ? '🧀 Cheese won' : `${this.P(p.pid, c.id)} of ${N} points`,
           })),
           { value: 'random', label: 'Surprise me', sym: '🎁', color: '#455a64' },
         ],
@@ -332,7 +377,7 @@ class TriviaGame {
       return this.buzz.phoneView(p, {
         title: `${c.icon} ${c.name}`,
         prompt: this.q.q,
-        prize: this.W(p.pid).includes(c.id) ? '+3 if right' : 'Right wins the cheese',
+        prize: `+3 if right`,
       });
     }
     if (this.phase === 'question') {
@@ -343,7 +388,7 @@ class TriviaGame {
         layout: 'grid',
         action: 'answer',
         selected: this.answers[p.pid] ?? null,
-        note: p.pid in this.answers ? 'Answer locked in — you can still change it' : (this.hard ? 'A right answer here scores a point (no cheese)' : ''),
+        note: p.pid in this.answers ? 'Answer locked in — you can still change it' : `Right: +${this.hard ? TriviaGame.OPTION_RIGHT : TriviaGame.RIGHT}. ${this.catLine(p.pid, c)}.`,
         options: this.q.opts.map((o, i) => ({ value: i, label: o, style: i })),
       };
     }
@@ -351,15 +396,28 @@ class TriviaGame {
       const r = this.results[p.pid];
       const ans = `${ANSWER_STYLES[this.q.correct].sym} ${this.answerText()}`;
       const winner = this.buzz?.winner;
+      const d = r?.delta || 0;
+      const pts = d ? `${d > 0 ? '+' : '−'}${Math.abs(d)} ${c.icon} point${Math.abs(d) === 1 ? '' : 's'}. ` : '';
+      const status = r?.newWedge ? `🧀 You won the ${c.name} cheese!` : `${this.catLine(p.pid, c)}.`;
       let view;
-      if (winner === p.pid) view = { kind: 'message', mood: 'good', emoji: '🧠', head: 'You knew it!', text: r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had that cheese, so +3 points. It was ${this.answerText()}.` };
-      else if (r?.picked && r.correct) view = { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: this.hard ? '+1 point. Buzz in next time to win a cheese!' : r.newWedge ? `You won the ${c.icon} ${c.name} cheese! (${this.W(p.pid).length} of ${this.target})` : `You already had the ${c.name} cheese.` };
-      else if (r) view = { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
+      if (winner === p.pid) view = { kind: 'message', mood: 'good', emoji: r.newWedge ? '🧀' : '🧠', head: 'You knew it!', text: `${pts}${status}` };
+      else if (r?.picked && r.correct) view = { kind: 'message', mood: 'good', emoji: r.newWedge ? '🧀' : '✅', head: 'Correct!', text: `${pts}${status}` };
+      else if (r) view = { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `${pts}The answer was ${ans}` };
       else if (winner) view = { kind: 'message', emoji: '🔔', head: `${this.h.player(winner)?.name || 'Someone'} got it`, text: `The answer was ${ans}` };
       else view = { kind: 'message', emoji: '⏭️', head: 'You missed that one', text: `The answer was ${ans}` };
+      view.progress = this.progress(p.pid, this.q.cat);
       view.buttons = [{ label: 'Next ▶', action: 'next' }];
       return view;
     }
-    return this.h.overView(this.winners, p, `You scored ${this.points[p.pid] || 0} points.`);
+    const v = this.h.overView(this.winners, p, `You won ${this.W(p.pid).length} cheese${this.W(p.pid).length === 1 ? '' : 's'} (${this.points[p.pid] || 0} points).`);
+    v.progress = this.progress(p.pid);
+    return v;
   }
 }
+
+/* The scoring, in one place. */
+TriviaGame.NEED = 6;          // points in a category to win its cheese
+TriviaGame.RIGHT = 2;         // normal quiz: a right answer
+TriviaGame.BUZZ_RIGHT = 3;    // buzz-in: right first letter
+TriviaGame.BUZZ_WRONG = -1;   // buzz-in: wrong letter or too slow
+TriviaGame.OPTION_RIGHT = 1;  // buzz-in: right from the four answers
