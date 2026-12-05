@@ -12,7 +12,7 @@ const GAME_LIST = [
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16) },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true) },
-  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 25 minutes.', make: h => new SnakesGame(h, 1) },
+  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1) },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2) },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
 ];
@@ -356,10 +356,10 @@ const Host = {
     }[this.netStatus] || this.netStatus;
     const ok = this.netStatus === 'ready';
     const joinBits = this.game
-      ? `<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
+      ? `${this.game.headerHtml?.() || ''}<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">🎄 Barnes Family Games <span class="ver-inline">${APP_VERSION}</span></div>
+      <div class="brand">🎄 ${this.game?.headerHtml ? '' : 'Barnes Family Games '}<span class="ver-inline">${APP_VERSION}</span></div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
