@@ -394,17 +394,27 @@ class SnakesGame {
           const t = j / k, cx = x1 + dx * t, cy = y1 + dy * t;
           rungs += `<line x1="${cx + nx * w}" y1="${cy + ny * w}" x2="${cx - nx * w}" y2="${cy - ny * w}"/>`;
         }
-        out += `<g class="ladder"><line x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
-          <line x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>${rungs}</g>`;
+        out += `<g class="ladder"><line class="rail-shadow" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
+          <line class="rail-shadow" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>
+          <line class="rail" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
+          <line class="rail" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>${rungs}</g>`;
       } else {
         const a = 0.28;
         const c1 = [x1 + dx / 3 + nx * a, y1 + dy / 3 + ny * a], c2 = [x1 + 2 * dx / 3 - nx * a, y1 + 2 * dy / 3 - ny * a];
         const d = `M${x1},${y1} C${c1} ${c2} ${x2},${y2}`;
-        out += `<g class="snake"><path class="body" d="${d}"/><path class="stripe" d="${d}"/>
-          <circle class="head" cx="${x1}" cy="${y1}" r="0.12"/></g>`;
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+        // The snake's head faces down its route; eyes and a forked tongue make
+        // the route legible even when the board is viewed from across a room.
+        out += `<g class="snake"><path class="shadow" d="${d}"/><path class="body" d="${d}"/><path class="belly" d="${d}"/>
+          <path class="scale" d="${d}"/><g class="snake-head" transform="translate(${x1} ${y1}) rotate(${angle})">
+            <ellipse cx="0" cy="0" rx=".24" ry=".17"/><circle class="eye" cx="-.05" cy="-.1" r=".035"/><circle class="eye" cx=".1" cy="-.1" r=".035"/>
+            <path class="tongue" d="M.2 0 l.16 0 m-.08 0 l.08 -.07 m-.08 .07 l.08 .07"/></g></g>`;
       }
     });
-    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none">${out}</svg>`;
+    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true"><defs>
+      <linearGradient id="slSnake" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb347"/><stop offset=".48" stop-color="#ef476f"/><stop offset="1" stop-color="#9c2457"/></linearGradient>
+      <linearGradient id="slLadder" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffe4a3"/><stop offset=".5" stop-color="#bd752c"/><stop offset="1" stop-color="#75431f"/></linearGradient>
+      </defs>${out}</svg>`;
   }
 
   /* The pieces on the board, and markers where the dice would take them. */

@@ -220,7 +220,8 @@ class TriviaGame {
           opacity="${has ? 1 : 0.35}">${c.icon}</text>`;
     }).join('');
     return `<svg class="cheese" viewBox="0 0 100 100" style="width:${size};height:${size}" role="img"
-      aria-label="${got.length} of ${this.target} cheeses">${slices}</svg>`;
+      aria-label="${got.length} of ${this.target} cheeses"><circle class="cheese-rim" cx="50" cy="50" r="48"/>${slices}
+      <circle class="cheese-hub" cx="50" cy="50" r="5"/></svg>`;
   }
 
   /* ------------------------- TV ------------------------- */
