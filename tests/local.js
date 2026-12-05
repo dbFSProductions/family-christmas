@@ -1,0 +1,259 @@
+// Checks the buzz-in quizzes, Name That Tune's "quickest wins" ladder and the new
+// screens, in ?local mode (no internet or PeerJS server needed).
+// Run: python3 -m http.server 8080 (in this folder), then node tests/local.js [screenshot-folder]
+const { chromium } = require('playwright');
+const BASE = 'http://localhost:8080/index.html';
+const SHOTS = process.argv[2] || '';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let failures = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };
+async function waitFor(fn, ms = 15000, step = 100) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { if (await fn()) return true; await sleep(step); }
+  return false;
+}
+const speechStub = () => {
+  window.__said = [];
+  // Ten long voice names, like a real Windows/Edge laptop, to check the TV menu still fits.
+  const voices = ['Microsoft Sonia Online (Natural) - English (United Kingdom)', 'Microsoft Ryan Online (Natural) - English (United Kingdom)',
+    'Microsoft Libby Online (Natural) - English (United Kingdom)', 'Microsoft Maisie Online (Natural) - English (United Kingdom)',
+    'Microsoft Thomas Online (Natural) - English (United Kingdom)', 'Google UK English Female', 'Google UK English Male',
+    'Microsoft Aria Online (Natural) - English (United States)', 'Microsoft Guy Online (Natural) - English (United States)', 'Google US English']
+    .map((name, i) => ({ name, lang: i < 7 ? 'en-GB' : 'en-US' }));
+  const fake = { speak(u) { window.__said.push(u.text); }, cancel() {}, getVoices() { return voices; }, onvoiceschanged: null };
+  Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
+  window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+};
+
+(async () => {
+  const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx.addInitScript(speechStub);
+  const page = async (vp) => {
+    const p = await ctx.newPage();
+    if (vp) await p.setViewportSize(vp);
+    p.on('dialog', d => d.accept());
+    p.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
+    return p;
+  };
+  const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
+  const tv = await page();
+  await tv.goto(`${BASE}?host&local&code=TEST`);
+  await waitFor(() => tv.evaluate(() => Host.netStatus === 'ready'));
+  const phones = [];
+  for (const name of ['Gran', 'Ben', 'Auntie Sue', 'Grandad', 'Lily', 'Tom', 'Uncle Bob', 'Mia']) {
+    const p = await page({ width: 375, height: 700 });
+    await p.goto(`${BASE}?join=TEST&local`);
+    if (!phones.length) await shot(p, 'phone-join');
+    await p.fill('#nameIn', name);
+    await p.click('.pbig[type=submit]');
+    phones.push(p);
+  }
+  check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 8)), '8 players join');
+  const [gran, ben] = phones;
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-install]')));
+  check(await gran.evaluate(() => !!document.querySelector('[data-install]')), 'phone lobby offers "Put the game on your Home Screen"');
+  await gran.click('[data-install]');
+  check(await gran.evaluate(() => document.body.innerText.includes('Add to Home Screen')), 'Home Screen steps open');
+  await shot(gran, 'phone-install');
+  await gran.click('[data-install-close]');
+  check(await gran.evaluate(() => !document.getElementById('installHelp')), 'steps close');
+  await tv.evaluate(() => { Host.trophies = { Gran: 2, Ben: 1 }; Host.update(); });
+  await sleep(200);
+  await shot(tv, 'tv-lobby');
+  check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }),
+    'TV menu fits with 8 players, 10 voices and trophies');
+  check(await tv.evaluate(() => document.querySelectorAll('#voicePick option').length === 11), 'voice list shows the laptop\'s English voices');
+  await tv.selectOption('#voicePick', 'Google UK English Male');
+  check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');
+  await tv.evaluate(() => { Host.trophies = {}; Host.save(); Host.update(); });
+
+  // Only Gran and Ben take part in the game flows; the rest leave to keep it simple.
+  for (const p of phones.slice(2, 6)) await p.close();
+  await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000);
+
+  /* ---------- Christmas Quiz, buzz in ---------- */
+  await tv.click('[data-act=startGame][data-val=trivia-hard]');
+  await tv.evaluate(() => { Host.game.W(Host.players.find(p => p.name === 'Gran').pid).push('geo', 'tv'); Host.update(); });
+  await tv.click('[data-act=pickCat][data-val=hist]');
+  check(await tv.evaluate(() => Host.game.phase === 'blind'), 'buzz-in quiz starts with hidden answers');
+  check(await tv.evaluate(() => !document.querySelector('.answers')), 'TV shows no answers yet');
+  await shot(tv, 'tv-blind');
+  const answer = await tv.evaluate(() => Host.game.answerText());
+  const letters = await tv.evaluate(a => Blind.letters(a), answer);
+  const wrong = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !letters.includes(L));
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-opt]')));
+  await gran.click('[data-opt="0"]'); // I know it
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
+  check(await gran.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26), 'buzzing shows the A–Z keypad');
+  await shot(gran, 'phone-letters');
+  await gran.keyboard.press(wrong.toLowerCase()); // laptop letter key
+  await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-opt]')));
+  await ben.click('[data-opt="0"]');
+  await waitFor(() => ben.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
+  await ben.click(`[data-opt="${letters[0].charCodeAt(0) - 65}"]`);
+  const [bob, mia] = phones.slice(6);
+  await waitFor(() => bob.evaluate(() => !!document.querySelector('[data-opt="1"]')));
+  await bob.click('[data-opt="1"]'); // pass
+  await waitFor(() => mia.evaluate(() => !!document.querySelector('[data-opt="0"]')));
+  await mia.click('[data-opt="0"]'); // buzz, with no cheese to lose
+  await waitFor(() => mia.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
+  await mia.click(`[data-opt="${wrong.charCodeAt(0) - 65}"]`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'after the buzzers, the answers appear');
+  check(await waitFor(() => bob.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4)), 'players who passed get the four answers');
+  await shot(tv, 'tv-options');
+  const correct = await tv.evaluate(() => Host.game.q.correct);
+  await bob.click(`[data-opt="${correct}"]`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals once the passers have answered');
+  const res = await tv.evaluate(() => {
+    const id = n => Host.players.find(p => p.name === n).pid;
+    const g = Host.game;
+    return { gran: g.W(id('Gran')), ben: g.W(id('Ben')), bob: g.W(id('Uncle Bob')), bobPts: g.points[id('Uncle Bob')], granRes: g.results[id('Gran')], miaPts: g.points[id('Mia')] };
+  });
+  check(res.gran.length === 1 && res.granRes.lost === 'tv', `wrong letter costs Gran her latest cheese: ${JSON.stringify(res.gran)}`);
+  check(res.ben.includes('hist'), 'right letter wins Ben the cheese');
+  check(res.bob.length === 0 && res.bobPts === 1, 'a right answer from the options scores a point, no cheese');
+  check(res.miaPts === -1, 'a wrong letter with no cheese costs a point');
+  await shot(tv, 'tv-reveal');
+  await shot(gran, 'phone-forfeit');
+  await tv.click('[data-act=next]');
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'sci'));
+  check(await waitFor(() => mia.evaluate(() => document.body.innerText.includes('No buzzing this time'))), '…and Mia sits out buzzing on the next question');
+  await tv.evaluate(() => { Host.game.phase = 'reveal'; Host.game.results = {}; Host.game.winners = []; Host.game.next(); });
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
+  await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); }); Host.update(); });
+  await sleep(200);
+  await shot(tv, 'tv-pick-cheeses');
+  const fits = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
+  check(fits, 'category screen fits on the TV without scrolling (8 players)');
+  await tv.evaluate(() => Host.endGame());
+
+  /* ---------- The ordinary quiz still works as before ---------- */
+  await tv.evaluate(() => Host.startGame('trivia-quick'));
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
+  check(await tv.evaluate(() => Host.game.phase === 'question' && !!document.querySelector('.answers')), 'ordinary quiz shows the answers straight away');
+  const c2 = await tv.evaluate(() => Host.game.q.correct);
+  for (const p of [gran, ben, phones[6], phones[7]]) {
+    await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+    await p.click(`[data-opt="${p === ben ? (c2 + 1) % 4 : c2}"]`);
+  }
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'ordinary quiz reveals');
+  check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.W(id('Gran')).includes('geo') && !g.W(id('Ben')).length; }),
+    'ordinary quiz: a right answer from the four wins the cheese');
+  await tv.evaluate(() => Host.endGame());
+
+  /* ---------- Music Quiz, buzz in: everyone buzzes, so it reveals straight away ---------- */
+  await tv.evaluate(() => Host.startGame('musicquiz-hard'));
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'), 8000), 'buzz-in Music Quiz starts blind');
+  const mqLetter = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
+  for (const p of [gran, ben, phones[6], phones[7]]) {
+    await waitFor(() => p.evaluate(() => !!document.querySelector('[data-opt="0"]')));
+    await p.click('[data-opt="0"]');
+    await waitFor(() => p.evaluate(() => document.querySelectorAll('[data-opt]').length === 26));
+    await p.click(`[data-opt="${mqLetter.charCodeAt(0) - 65}"]`);
+  }
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'Music Quiz reveals when everyone buzzed');
+  check(await tv.evaluate(() => Object.values(Host.game.scores).every(s => s === 3)), 'right buzz = +3 each');
+  await tv.evaluate(() => Host.endGame());
+
+  /* ---------- Name That Tune: quickest wins ---------- */
+  // Make 10 one-minute test songs with 1.5s of silence at the start.
+  await tv.evaluate(() => {
+    const wav = (freq) => {
+      const rate = 8000, secs = 60, n = rate * secs;
+      const buf = new ArrayBuffer(44 + n); const v = new DataView(buf);
+      const str = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+      str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+      str(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, i < rate * 1.5 ? 128 : 128 + Math.round(60 * Math.sin(2 * Math.PI * freq * i / rate)));
+      return new File([buf], `song${freq}.wav`, { type: 'audio/wav' });
+    };
+    MusicLibrary.files = [];
+    MusicLibrary.tracks = Array.from({ length: 10 }, (_, i) => ({ artist: 'Artist ' + i, title: 'Song ' + i, year: 1980 + i, files: [wav(300 + i * 40)] }));
+    MusicLibrary.phase = 'done';
+    store.set('bdg-music-mode', 'any');
+    store.set('bdg-music-style', 'ladder');
+    store.set('bdg-music-start', 'intro');
+  });
+  await tv.evaluate(() => Host.startGame('music'));
+  // The folder-listing bar.
+  await tv.evaluate(() => { MusicLibrary.listing = true; MusicLibrary.listingSince = Date.now() - 12000; MusicLibrary.files = [1]; Host.update(); });
+  await sleep(100);
+  check(await tv.evaluate(() => !!document.querySelector('.progress.indeterminate')), 'a moving bar shows while the browser lists the folder');
+  await shot(tv, 'tv-listing');
+  await tv.click('[data-act=cancelListing]');
+  await tv.evaluate(() => { MusicLibrary.files = MusicLibrary.tracks.map(t => t.files[0]); Host.update(); });
+  await sleep(100);
+  await shot(tv, 'tv-music-setup');
+  await tv.click('[data-act=begin]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'play'), 15000), 'a song starts');
+  const start = await tv.evaluate(() => Host.game.clipStart);
+  check(start > 1.3 && start < 1.6, `leading silence skipped: the clip starts at ${start.toFixed(2)}s`);
+  check(await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20), 'the first clip stops by itself');
+  const stopAt = await tv.evaluate(() => document.getElementById('audio').currentTime - Host.game.clipStart);
+  check(stopAt > 0.9 && stopAt < 1.25, `the first clip is about 1 second long (${stopAt.toFixed(2)}s)`);
+  check(await tv.evaluate(() => Host.game.q.type !== 'decade'), 'no "which decade" questions in quickest wins');
+  await shot(tv, 'tv-ladder');
+  const q = await tv.evaluate(() => Host.game.q.correct);
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+  await gran.click(`[data-opt="${q}"]`);                    // Gran knows it after 1 second
+  await sleep(300);
+  await shot(gran, 'phone-ladder');
+  for (const p of [ben, phones[6], phones[7]]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-btn="0"]'))); await p.click('[data-btn="0"]'); } // Play a longer bit
+  check(await waitFor(() => tv.evaluate(() => Host.game.stage === 1)), 'everyone else asks for more: the 2-second clip plays');
+  await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20);
+  await ben.click(`[data-opt="${q}"]`);                     // Ben after 2 seconds
+  await phones[6].click(`[data-opt="${(q + 1) % 4}"]`);
+  await phones[7].click(`[data-opt="${(q + 2) % 4}"]`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveal once everyone has answered');
+  const sc = await tv.evaluate(() => { const id = n => Host.players.find(p => p.name === n).pid; return [Host.game.scores[id('Gran')], Host.game.scores[id('Ben')]]; });
+  check(sc[0] === 6 && sc[1] === 4, `1 second = 5 + 1 fastest bonus, 2 seconds = 4: got ${sc}`);
+  check(await tv.evaluate(() => Host.game.scores[Host.players.find(p => p.name === 'Mia').pid] === -2), 'a wrong tune guess costs 2');
+  await shot(tv, 'tv-ladder-reveal');
+  await tv.evaluate(() => Host.endGame());
+
+  /* ---------- From tests/e2e.js (the parts that don't need PeerJS) ---------- */
+  for (const p of [bob, mia]) await p.close();
+  await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 2), 20000);
+  // Next guard: a phone can't skip the answer for 3 seconds.
+  await tv.click('[data-act=startGame][data-val=trivia-quick]');
+  await waitFor(() => tv.evaluate(() => Host.game?.phase === 'pick'));
+  await tv.click('[data-act=pickCat][data-val=random]');
+  for (const p of [gran, ben]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+  await gran.click('[data-opt="0"]');
+  await ben.click('[data-opt="1"]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'question auto-reveals when everyone has answered');
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-btn="0"]')), 3000, 50);
+  await gran.click('[data-btn="0"]');
+  await sleep(500);
+  check(await tv.evaluate(() => Host.game.phase === 'reveal'), 'phone "Next" straight after reveal is ignored');
+  await sleep(3000);
+  await gran.click('[data-btn="0"]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick')), 'phone "Next" works after 3s');
+  // Leaving during the reveal countdown: nothing is said in the lobby.
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'random'));
+  for (const p of [gran, ben]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+  await gran.click('[data-opt="0"]');
+  await ben.click('[data-opt="0"]');
+  await waitFor(() => tv.evaluate(() => Object.keys(Host.game.answers).length === 2), 3000, 50);
+  await tv.click('[data-act=menu]');
+  await tv.evaluate(() => { window.__said = []; });
+  await sleep(2000);
+  check(await tv.evaluate(() => !Host.game && window.__said.length === 0), 'leaving a quiz during the reveal countdown says nothing');
+  // Long speech is split up.
+  await tv.click('[data-act=speech][data-val=all]');
+  await tv.click('[data-act=startGame][data-val=bluff-5]');
+  for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), 'bluff moves to voting');
+  const said = await tv.evaluate(() => window.__said.slice(-12));
+  check(said.length >= 5 && said.every(s => s.length < 200), `Bluff options read as ${said.length} short pieces`);
+  await tv.evaluate(() => Host.endGame());
+
+  console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
+  await browser.close();
+  process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

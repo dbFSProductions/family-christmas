@@ -7,16 +7,18 @@ One laptop is plugged into the **TV** and everyone else uses their **own phone, 
 
 | Game | What happens |
 |---|---|
-| 🎓 **Christmas Quiz** | Like Trivial Pursuit without the board. Players take turns choosing a category, and *everyone* answers every question. Get one right to win that category's wedge. In the quick game the first to 3 wedges wins; in the full game you need all 6. Categories: Geography, TV & Film, History, Music (60s–90s), Science & Nature, Sport & Leisure. |
+| 🎓 **Christmas Quiz** | Like Trivial Pursuit without the board. Players take turns choosing a category, and *everyone* answers every question. Get one right to win that category's cheese. In the quick game the first to 3 cheeses wins; in the full game you need all 6. Categories: Geography, TV & Film, History, Music (60s–90s), Science & Nature, Sport & Leisure. The TV shows each player's cheeses as a pie with the category icons, and each category tile shows who has already won it. |
+| 🧠 **Christmas Quiz — buzz in** | The harder version. The question appears **without the answers**. If you know it, tap **🔔 I know it!** and then the **first letter** of the answer. A right letter wins the cheese; a wrong one **loses you a cheese**. With no cheese to lose, you lose a point and **can't buzz in on the next question**. Everyone else taps **🤷 Show me the answers** and picks from four, for a point but no cheese. First to 3 cheeses wins. The TV checks the letters, so nobody has to judge. |
 | 🤥 **Bluff** | Like Balderdash. The TV shows a real but obscure word. Everyone invents a fake meaning on their device, or taps one of three **ready-made bluffs** if they'd rather not type. Then everyone votes for the meaning they think is real. You get **+2** for spotting the real one and **+1** for each person you fool. |
 | 🎤 **Music Quiz** | A round of 16 written music questions. The decades take turns: 60s, 70s, 80s, 90s. Everyone answers every question and scores +1 for each right answer. There are 100 questions, kept separate from the quiz's Music category so they don't repeat. |
-| 🎵 **Name That Tune** | The TV laptop plays clips of **well-known hits found in your own music folder**, such as the NAS. Players guess the artist, the song or the decade. The songs never leave the laptop. |
+| 🧠 **Music Quiz — buzz in** | Same buzz-in rules as above: the right first letter is **+3**, a wrong one **−1**, and picking from the four answers is +1. |
+| 🎵 **Name That Tune** | The TV laptop plays clips of **well-known hits found in your own music folder**, such as the NAS. Players guess the artist or the song. The songs never leave the laptop. In **⏱ Quickest wins** (the default) each song plays for **1 second**. Anyone who doesn't know it taps *Play a longer bit*, and it plays again for 2, then 4, 8 and 16 seconds. A right answer after 1 second scores 5, after 2 seconds 4, then 3, 2 and 1, plus ⚡ +1 for the fastest. A **wrong answer loses 2**, so random guessing at 1 second doesn't pay. You can change your answer after hearing more, but that costs 2. Answers stay hidden until the reveal. **🎧 Classic** plays a 20-second clip instead. |
 
-There are **no timers**. Each question waits until everyone has answered. The TV also has *Show the answer* / *Move on* buttons in case someone wanders off to put the kettle on.
+There are **no countdown timers**. Each question waits until everyone has answered. The TV also has *Show the answer* / *Move on* buttons in case someone wanders off to put the kettle on.
 
 ### Designed for everyone
 - Answer buttons are huge and use **colour + shape** (🔴▲ 🔵◆ 🟢● 🟡■). They match the answers on the TV, so you can play without reading your own screen.
-- The TV can **read questions aloud** in a British voice. Choose *Off*, *Questions* or *Questions + answers* on the TV's menu screen.
+- The TV can **read questions aloud**. Choose *Off*, *Questions* or *Questions + answers* on the TV's menu screen, then pick the **voice** and **speed** and press **▶ Test**. The voice is the TV laptop's own built-in speech, so the choice depends on the browser and computer. **Microsoft Edge** has the most natural voices (e.g. "Sonia Online (Natural)"). On a Mac, download better ones in *System Settings ▸ Accessibility ▸ Spoken Content ▸ System voice ▸ Manage Voices* (pick an English (UK) voice marked *Premium* or *Enhanced*), then reload the page.
 - On a laptop you can answer with the keyboard: keys **1–4** (or **A–D**). **Enter** presses the big button.
 - Phones are kept awake during the game. If one drops off the Wi-Fi it reconnects by itself and carries on.
 - 🏆 The TV keeps count of who has won the most games over the day.
@@ -25,6 +27,9 @@ There are **no timers**. Each question waits until everyone has answered. The TV
 
 1. **TV laptop:** open the games link and choose **📺 This is the TV screen**. Press ⛶ to go full screen.
 2. **Everyone else:** scan the QR code on the TV, type your name once, and you're in.
+   **Best:** put the game on your Home Screen first (the phone shows a **📲 Put the game on your Home Screen** link with the steps). It then opens full screen like an app, without the browser bars.
+   - *iPhone/iPad:* in **Safari**, tap **Share ⬆︎** → **Add to Home Screen** → **Add**. Open it from the new 🎄 *Games* icon and type your name and the code once more (the app doesn't share Safari's memory).
+   - *Android:* in **Chrome**, tap **⋮** → **Add to Home screen** (or **Install app**).
 3. Pick a game, either on the TV or from any phone.
 
 The TV laptop needs to stay on this page; don't close the tab. If it does get closed or refreshed, just open it again. Everyone reconnects by themselves, but the game in progress restarts from the menu.
@@ -32,6 +37,7 @@ The TV laptop needs to stay on this page; don't close the tab. If it does get cl
 ### Name That Tune: choosing the music
 1. On the TV laptop, connect to the NAS in Finder / File Explorer first, so the computer can see it.
 2. In the game, press **📁 Choose a music folder** and pick the **whole music folder**. The browser may ask to "upload" the files. Nothing is actually uploaded: the files are read on the laptop.
+   On a NAS the browser can take **a few minutes** to list a big collection before the game gets anything. A moving bar and a seconds counter show it's still working. A second bar then shows the search for hits.
 3. The game looks through every file for **well-known hits from 1960–1999**. It has a built-in list of about 4,600 hits by nearly 1,000 artists, so it skips the album tracks and obscure songs nobody would know (sorry, early Decca Bowie). It also:
    - prefers the studio version over live, demo, remix and karaoke versions;
    - uses each hit's *original* year, so a 2009 remaster of a 1972 song still counts as the 70s;

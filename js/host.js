@@ -5,11 +5,13 @@
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
-  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Multiple choice. First to win 3 category wedges.', make: h => new TriviaGame(h, 3) },
-  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Win a wedge in all 6 categories to win.', make: h => new TriviaGame(h, 6) },
+  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Multiple choice. First to 3 cheeses.', make: h => new TriviaGame(h, 3) },
+  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Win a cheese in all 6 categories to win.', make: h => new TriviaGame(h, 6) },
+  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Harder: answers hidden. Buzz in to win cheeses.', make: h => new TriviaGame(h, 3, true) },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Invent fake meanings for strange words. Fool the family!', make: h => new BluffGame(h, 5) },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The longer game of fibbing.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions on 60s, 70s, 80s and 90s music.', make: h => new MusicQuizGame(h, 16) },
+  { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: 'Harder: answers hidden. Buzz in for 3 points.', make: h => new MusicQuizGame(h, 16, true) },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Clips from your own music collection, played on the TV.', make: h => new MusicGame(h) },
 ];
 
@@ -31,6 +33,7 @@ const Host = {
     this.trophies = saved?.trophies || {};
     Speech.init();
     Speech.mode = store.get('bdg-speech', 'question');
+    Speech.onVoices = () => { if (!this.game) this.update(); };
     Awake.init();
     this.save();
     this.connect();
@@ -205,6 +208,7 @@ const Host = {
       prompt: 'Pick a game — or wait for someone else to choose one',
       layout: 'list',
       action: 'startGame',
+      install: true,
       options: GAME_LIST.map((g, i) => ({ value: g.id, label: g.title, note: g.desc, style: i })),
     };
   },
@@ -225,12 +229,24 @@ const Host = {
         case 'menu':
           if (this.game && !this.game.over && !confirm('Stop this game and go back to the menu?')) return;
           this.endGame(); return;
+        case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
+        case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
         case 'resetTrophies': if (confirm('Reset the trophy count?')) { this.trophies = {}; this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
     });
+    app.addEventListener('change', e => {
+      if (e.target.id === 'voicePick') {
+        Speech.setVoice(e.target.value);
+        Speech.say('Hello! This is my voice.', { force: true });
+        e.target.blur();
+        this.update();
+      }
+    });
+    // A re-render would close the voice list while it's open, so wait until it's closed.
+    app.addEventListener('focusout', e => { if (e.target.id === 'voicePick' && this._deferRender) this.update(); });
     document.addEventListener('keydown', e => {
-      if (e.target.matches('input, textarea')) return;
+      if (e.target.matches('input, textarea, select')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const btn = $('#app [data-primary]');
         if (btn) { e.preventDefault(); btn.click(); }
@@ -240,6 +256,8 @@ const Host = {
 
   render() {
     const app = $('#app');
+    this._deferRender = document.activeElement?.id === 'voicePick';
+    if (this._deferRender) return;
     const main = this.game ? this.game.renderHost() : this.renderLobby();
     app.innerHTML = `
       <div class="host">
@@ -288,7 +306,7 @@ const Host = {
         ${tokenHtml(p)} <span>${esc(p.name)}</span>${trophies}
         ${extra}
         ${score != null ? `<span class="score">${score}</span>` : ''}
-        ${status ? `<span class="status">${status}</span>` : ''}
+        ${status ? `<span class="status ${String(status).startsWith('−') ? 'neg' : ''}">${status}</span>` : ''}
       </div>`;
     }).join('');
   },
@@ -306,27 +324,52 @@ const Host = {
     const speechBtn = (v, label) => `<button class="btn small ${Speech.mode === v ? 'gold' : ''}" data-act="speech" data-val="${v}">${label}</button>`;
     return `
       <div class="lobby">
-        <div class="joinbox">
+        <div>
+          <div class="joinbox">
           <div class="section-h">Scan to join</div>
           <div class="qr" id="qr"></div>
           <div style="margin-top:.6em">or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, ''))}</span></div>
           <div>and enter the code</div>
           <div class="code">${esc(this.code)}</div>
+          </div>
+          <div class="speechbox">
+            <div class="section-h">Read questions aloud</div>
+            <div class="row">
+              ${speechBtn('off', '🔇 Off')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 Questions + answers')}
+            </div>
+            ${this.voiceHtml()}
+          </div>
         </div>
         <div>
-          <div class="section-h">Players</div>
-          <div class="players-list">${players}</div>
+          <div class="section-h row" style="justify-content:space-between">Players
+            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</div>
+          <div class="players-list ${this.players.length > 4 ? 'two' : ''}">${players}</div>
           <div class="section-h">Choose a game</div>
           <div class="games">
             ${GAME_LIST.map(g => `<button class="gamecard" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`).join('')}
           </div>
-          <div class="section-h" style="margin-top:1em">Read questions aloud</div>
-          <div class="row">
-            ${speechBtn('off', '🔇 Off')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 Questions + answers')}
-            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies" style="margin-left:auto">Reset 🏆</button>' : ''}
-          </div>
         </div>
       </div>`;
+  },
+
+  voiceHtml() {
+    if (!('speechSynthesis' in window) || Speech.mode === 'off') return '';
+    const cur = Speech.voiceName;
+    const short = n => n.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+-\s+English.*$/, '');
+    const opts = Speech.voices.map(v =>
+      `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(short(v.name))} (${esc(v.lang)})</option>`).join('');
+    const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
+    return `
+      <div class="row voice-row">
+        <label for="voicePick">Voice</label>
+        <select id="voicePick">
+          <option value="" ${cur ? '' : 'selected'}>Automatic${Speech.voice && !cur ? ` (${esc(short(Speech.voice.name))})` : ''}</option>
+          ${opts}
+        </select>
+        <button class="btn small" data-act="testVoice">▶ Test</button>
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
+      </div>
+      <div class="muted voice-tip">Voices come from this laptop's browser. Edge has the most natural ones; on a Mac, add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
   },
 
   drawQr() {

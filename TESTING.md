@@ -6,7 +6,7 @@ devices on your home Wi-Fi**, so it can only be checked by hand.
 
 ## Before you start
 
-The fixes are on the `claude/kind-hawking-km4sgw` branch. The live (GitHub Pages)
+The changes are on the `claude/cool-tesla-2i4ocw` branch. The live (GitHub Pages)
 link only gets them once that branch is merged into `main`. After merging, wait
 about 10 minutes and **reload the page on the TV and on every phone**.
 The quickest way to see you're on the new version is section 3: on the old
@@ -35,6 +35,8 @@ browser and what was on screen.
       Then put the right code back in and join.
       (Do this before the phone's first proper join: once a phone has joined, it goes straight back into the game whenever it's reopened.)
 - [ ] Each phone: type a name and join. The name appears on the TV with a token and a green dot.
+- [ ] **Home Screen (iPhone):** tap **📲 Put the game on your Home Screen** and follow the steps. The icon is a 🎄 tree called *Games*. Opened from the icon there's no Safari address bar. Type the name and code and join. The screen **stays awake** for 2 minutes with the phone untouched.
+- [ ] **Home Screen (Android):** same in Chrome. The game opens full screen from the icon.
 
 ## 2. Staying connected (10 min)
 
@@ -54,6 +56,9 @@ browser and what was on screen.
 
 ## 4. Speech on the TV (5 min)
 
+- [ ] On the TV menu, open the **Voice** list. It lists the laptop's English voices. Pick one, and it says "Hello! This is my voice." **▶ Test**, **🐢 Slower** and **Faster** all work. Reload the TV page: the choice is remembered.
+- [ ] Try the same in **Edge** if the TV laptop has it: the "(Natural)" voices should sound much better.
+
 Set **🔊 Questions + answers** on the TV menu, then:
 
 - [ ] Christmas Quiz: the question and all four answers are read out in full, in a British voice.
@@ -66,10 +71,14 @@ Set **🔊 Questions + answers** on the TV menu, then:
 Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one to watch: it blocks sound that doesn't start straight from a click.
 
 - [ ] Connect to the NAS in Finder / File Explorer, then **📁 Choose a music folder** and pick the whole music folder.
+      As soon as the folder window closes, the TV shows **"Opening your music folder…"** with a moving bar and a seconds counter, until the hit search (second bar) starts.
+- [ ] Press **📁 Choose a music folder** again and **Cancel** the folder window. The TV goes back to the setup screen. (In older browsers it may stay on "Opening…": press its **Cancel** button.)
 - [ ] Note how long the scan takes and how many hits it finds. Do the counts per decade look sensible?
 - [ ] Press **▶ Start**. **The very first song is audible.** *(Start now unlocks the sound on its click.)*
 - [ ] If the first song is silent, a red bar should say "The browser stopped the song from playing" with a **▶ Click to play** button. Click it: the song plays. Write down which browser this happened in.
-- [ ] Play 5 songs. Check **⏮ Play again**, **⏩ Play a bit more**, **⏸ Pause**, **Skip this song** and **Keep listening** on the answer screen.
+- [ ] **⏱ Quickest wins** (default): the first clip is **1 second** of actual music, not silence at the start of the track. Players who don't know it tap **🎧 Play a longer bit**; once everyone has answered or asked, it plays 2 seconds, then 4, 8 and 16. Answering after 1 second scores 5, the fastest right answer gets ⚡ +1, a wrong answer is −2, and changing an answer later costs 2. Check that songs which fade in still start on sound.
+- [ ] Play 5 songs. Check **⏮ Play this bit again**, **⏩ Play a longer bit**, **Show the answer**, **Skip this song** and **Keep listening** on the answer screen.
+- [ ] Switch to **🎧 Classic** in setup and play 2 songs: the old 20-second clips with **⏮ Play again** and **⏸ Pause**.
 - [ ] Do the multiple-choice answers make sense? Are the wrong answers plausible, with no duplicates? Note any song that's wrongly named or in the wrong decade.
 - [ ] Press **☰ Menu** while it says "Finding a song…". No song starts playing afterwards in the lobby.
 - [ ] Try a folder of **Apple Lossless (ALAC) .m4a** files in Chrome: these are expected to be skipped. In Safari they should play.
@@ -78,7 +87,10 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 
 Play a short round of each with at least 3 devices:
 
-- [ ] 🎓 Christmas Quiz (quick): the chooser rotates, wedges show on the TV chips, and the winner gets a 🏆.
+- [ ] 🎓 Christmas Quiz (quick): the chooser rotates and the winner gets a 🏆. Each player's chip on the TV shows a **cheese pie** with category icons, coloured for the cheeses they've won. The category tiles show **"Won by"** tokens. Can you tell from across the room who needs what?
+- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**. On one phone tap **🔔 I know it!**, then a letter. On another tap **🤷 Show me the answers**, and the four answers appear once everyone has chosen. A wrong letter loses a cheese, and a right one wins the cheese. With no cheese, a wrong letter loses a point, and on the next question that phone shows **"No buzzing this time"**. A right answer from the four scores a point only. Answers that are names accept either first letter ("Arthur Lowe": A or L).
+- [ ] 🧠 Music Quiz — buzz in: a right letter +3, a wrong letter −1, a right answer from the four +1.
+- [ ] On a laptop player, after buzzing in, pressing a **letter key** picks that letter.
 - [ ] 🤥 Bluff (5 words): typing a bluff, tapping a ready-made bluff, **Change my bluff**, and voting all work. You can't vote for your own bluff, and the scores add up.
 - [ ] 🎤 Music Quiz: 16 questions, cycling through the decades.
 - [ ] On a phone, tap **Next ▶** the instant the answer appears. Nothing happens for about 3 seconds, so everyone gets to see and hear the answer. After that, Next works. *(This delay is new.)* The TV's own Next button always works straight away.
@@ -95,6 +107,12 @@ Play a short round of each with at least 3 devices:
 ---
 
 ## The automated check (for whoever changes the code)
+
+`tests/local.js` checks the buzz-in quizzes, Name That Tune's quickest-wins
+ladder (using a generated song with 1.5 seconds of silence at the start), the folder
+progress bar, the Home Screen steps and that the TV screens fit with 8 players. It runs
+in `?local` mode, so it only needs the folder served (`python3 -m http.server 8080`)
+and then `node tests/local.js` (add a folder name to save screenshots).
 
 `tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS
 connections. It checks joining, removing a player, changing the code,
