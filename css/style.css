@@ -495,6 +495,8 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .sl-piece { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.75em; height: 1.75em;
   border-radius: 50%; font-size: 1em; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,.6); line-height: 1; }
 .sl-stack.many .sl-piece { width: 1.35em; height: 1.35em; font-size: .8em; }
+.sl-stack.lots { gap: 0; }
+.sl-stack.lots .sl-piece { width: 1.1em; height: 1.1em; font-size: .62em; border-width: 1px; }
 .sl-piece b { position: absolute; bottom: -.35em; right: -.35em; background: #111; color: #fff; border-radius: 99px; font-size: .6em;
   min-width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; border: 1px solid #fff; }
 .sl-piece.turn { border-color: var(--gold); }
@@ -523,6 +525,11 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .sl-home.off { opacity: .45; }
 .sl-home .nm { font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-home .where { color: var(--muted); font-size: .85em; white-space: nowrap; }
+.sl-homes.two { display: grid; grid-template-columns: 1fr 1fr; gap: .25em; }
+.sl-homes.two .sl-home { font-size: .85em; padding: .15em .45em; gap: .3em; }
+.sl-homes.two .sl-home .token { font-size: .9em; }
+.sl .actions { gap: .5em; flex-wrap: nowrap; }
+.sl .actions .btn { font-size: 1em; white-space: nowrap; }
 .sl-home .hp { display: flex; gap: .2em; min-width: 3em; justify-content: flex-end; }
 
 /* Phones */

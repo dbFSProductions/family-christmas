@@ -140,6 +140,40 @@ async function waitFor(fn, ms = 15000, step = 100) {
     });
     check(r.main && r.side, `${w}×${h}: the board and side panel fit`);
   }
+  // 8 players, with all 16 pieces piled on square 1 (where everyone comes in).
+  for (const name of ['Grandad', 'Auntie Sue', 'Tom', 'Uncle Bob', 'Mia']) {
+    const p = await page({ width: 390, height: 760 });
+    await p.goto(`${BASE}?join=SNAK&local`);
+    await p.fill('#nameIn', name);
+    await p.click('.pbig[type=submit]');
+  }
+  check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 8)), '8 players');
+  const fit = () => tv.evaluate(() => {
+    const m = document.querySelector('.host main'), s = document.querySelector('.sl-side');
+    const cell = [...document.querySelectorAll('.sl-cell')].find(c => c.querySelectorAll('.sl-piece').length > 10);
+    const spill = cell ? cell.querySelector('.sl-stack').getBoundingClientRect().height > cell.getBoundingClientRect().height + 2 : true;
+    return m.scrollHeight <= m.clientHeight + 2 && s.scrollHeight <= s.clientHeight + 2 && !spill;
+  });
+  for (const ph of ['choose', 'question']) {
+    for (const [w, h] of [[1366, 768], [1280, 720]]) {
+      await tv.setViewportSize({ width: w, height: h });
+      await G(ph => {
+        const g = Host.game;
+        clearTimeout(g.timer);
+        for (const p of Host.players) g.pieces[p.pid] = [1, 1];
+        g.turnPid = Host.players[0].pid;
+        g.dice = 3;
+        g.moves = [0, 1].map(i => g.planMove(g.turnPid, i, 3));
+        if (ph === 'question') g.q = g.draw('hist');
+        g.phase = ph;
+        Host.update();
+      }, ph);
+      await sleep(300);
+      await shot(tv, `snakes-tv-8-${ph}-${w}`);
+      check(await fit(), `8 players, ${ph}, ${w}×${h}: everything fits, and 16 pieces stay inside square 1`);
+    }
+  }
+
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();
   process.exit(failures ? 1 : 0);
