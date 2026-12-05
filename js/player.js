@@ -46,6 +46,7 @@ const Player = {
             <input id="codeIn" class="code" maxlength="4" value="${esc(this.code)}" placeholder="ABCD" autocapitalize="characters" required>
             ${error ? `<div style="color:var(--bad);font-weight:700">${esc(error)}</div>` : ''}
             <button class="pbig" type="submit">Join the game ▶</button>
+            ${InstallHelp.buttonHtml()}
           </form>
         </div>
       </div>`;
@@ -178,9 +179,11 @@ const Player = {
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
-      <div class="pbtns ${v.layout === 'list' ? 'list' : 'grid'}">${opts}</div>
-      ${v.note ? `<div class="note">${esc(v.note)}</div>` : ''}
-      ${this.buttonsHtml(v.buttons)}`);
+      ${v.note && v.layout === 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
+      <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'}">${opts}</div>
+      ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
+      ${this.buttonsHtml(v.buttons)}
+      ${v.install ? InstallHelp.buttonHtml() : ''}`);
     this.currentButtons = v.buttons || [];
   },
 
@@ -258,7 +261,9 @@ const Player = {
       if (!v) return;
       if (v.kind === 'choice') {
         let idx = -1;
-        if (/^[1-8]$/.test(e.key)) idx = +e.key - 1;
+        if (v.layout === 'letters') {
+          if (/^[a-z]$/i.test(e.key)) idx = v.options.findIndex(o => o.value === e.key.toUpperCase());
+        } else if (/^[1-8]$/.test(e.key)) idx = +e.key - 1;
         else if (/^[a-hA-H]$/.test(e.key) && v.layout === 'grid') idx = e.key.toUpperCase().charCodeAt(0) - 65;
         const el = idx >= 0 && document.querySelector(`[data-opt="${idx}"]`);
         if (el) { el.click(); e.preventDefault(); }

@@ -57,23 +57,42 @@ function tokenHtml(p) {
   return `<span class="token" style="background:${t.color}" title="${esc(p.name)}">${t.emoji}</span>`;
 }
 
-/* Text-to-speech, preferring a British voice. */
+/* Text-to-speech. The voices come from the TV laptop's own browser and operating
+   system (nothing is downloaded), so the choice differs between Chrome, Edge and
+   Safari, and between Mac and Windows. The TV menu lets you pick one; we remember it. */
 const Speech = {
   mode: 'question', // 'off' | 'question' | 'all'
   voice: null,
+  voices: [],
+  voiceName: '',    // the chosen voice, saved by name ('' = pick automatically)
+  rate: 0.92,
   init() {
     if (!('speechSynthesis' in window)) { this.mode = 'off'; return; }
+    this.voiceName = store.get('bdg-voice', '');
+    this.rate = store.get('bdg-rate', 0.92);
     const pick = () => {
-      const voices = speechSynthesis.getVoices();
-      this.voice =
-        voices.find(v => v.lang === 'en-GB' && /natural|neural|online/i.test(v.name)) ||
-        voices.find(v => v.lang === 'en-GB' && /female|libby|sonia|serena|kate|martha|google uk english female/i.test(v.name)) ||
-        voices.find(v => v.lang === 'en-GB') ||
-        voices.find(v => v.lang && v.lang.startsWith('en')) || null;
+      const all = speechSynthesis.getVoices();
+      this.voices = all.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'))
+        .sort((a, b) => (b.lang === 'en-GB') - (a.lang === 'en-GB') || a.name.localeCompare(b.name));
+      this.voice = (this.voiceName && all.find(v => v.name === this.voiceName)) || this.autoVoice(all);
+      this.onVoices?.();
     };
     pick();
     speechSynthesis.onvoiceschanged = pick;
   },
+  autoVoice(voices) {
+    return voices.find(v => v.lang === 'en-GB' && /natural|neural|online|premium|enhanced/i.test(v.name)) ||
+      voices.find(v => v.lang === 'en-GB' && /female|libby|sonia|serena|kate|martha|google uk english female/i.test(v.name)) ||
+      voices.find(v => v.lang === 'en-GB') ||
+      voices.find(v => v.lang && v.lang.startsWith('en')) || null;
+  },
+  setVoice(name) {
+    this.voiceName = name || '';
+    store.set('bdg-voice', this.voiceName);
+    const all = 'speechSynthesis' in window ? speechSynthesis.getVoices() : [];
+    this.voice = (this.voiceName && all.find(v => v.name === this.voiceName)) || this.autoVoice(all);
+  },
+  setRate(r) { this.rate = r; store.set('bdg-rate', r); },
   say(text, { force = false } = {}) {
     if (!('speechSynthesis' in window)) return;
     if (this.mode === 'off' && !force) return;
@@ -84,7 +103,7 @@ const Speech = {
       const u = new SpeechSynthesisUtterance(chunk);
       if (this.voice) u.voice = this.voice;
       u.lang = this.voice?.lang || 'en-GB';
-      u.rate = 0.92;
+      u.rate = this.rate;
       speechSynthesis.speak(u);
     }
   },
@@ -107,6 +126,74 @@ const Speech = {
     this.say(s);
   },
 };
+
+/* "Add to Home Screen" help for the players' phones. Opened from the app, the game
+   fills the whole screen with no browser bars, like a proper app. */
+const InstallHelp = {
+  prompt: null, // Android/Chrome's own install offer, if the browser makes one
+  init() {
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.prompt = e; });
+  },
+  standalone() {
+    return window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
+  },
+  device() {
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+    if (/Android/.test(ua)) return 'android';
+    return 'other';
+  },
+  buttonHtml() {
+    return this.standalone() ? '' : '<button type="button" class="linkbtn" data-install>📲 Put the game on your Home Screen</button>';
+  },
+  stepsHtml() {
+    const ios = `
+      <h3>iPhone or iPad</h3>
+      <ol>
+        <li>Open this page in <b>Safari</b>. (In another app, use its “Open in Safari” option first.)</li>
+        <li>Tap the <b>Share</b> button <span class="kbd">⬆︎</span>: at the bottom of the screen on an iPhone, at the top on an iPad. If you can't see it, tap <span class="kbd">⋯</span> first.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b> <span class="kbd">⊞</span>.</li>
+        <li>Tap <b>Add</b>. A 🎄 <b>Games</b> icon appears on your Home Screen.</li>
+        <li>Close Safari and open the game from the new icon. Type your name and the TV's code once more: the app doesn't share Safari's memory.</li>
+      </ol>`;
+    const android = `
+      <h3>Android</h3>
+      <ol>
+        <li>Open this page in <b>Chrome</b>.</li>
+        <li>Tap the <b>⋮</b> menu at the top right.</li>
+        <li>Tap <b>Add to Home screen</b> (some phones say <b>Install app</b>), then <b>Add</b> or <b>Install</b>.</li>
+        <li>Open the game from the new 🎄 <b>Games</b> icon.</li>
+      </ol>`;
+    const d = this.device();
+    return `
+      <div class="install-box" role="dialog" aria-label="Put the game on your Home Screen">
+        <h2>📲 Put the game on your Home Screen</h2>
+        <p>It then opens full screen like an app, without the browser's address bar, and you can find it again in one tap.</p>
+        ${this.prompt ? '<button type="button" class="pbig" data-install-now>Install it now</button>' : ''}
+        ${d === 'android' ? android + ios : d === 'ios' ? ios + android : ios + android}
+        <button type="button" class="pbig blue" data-install-close>Done</button>
+      </div>`;
+  },
+  open() {
+    this.close();
+    const el = document.createElement('div');
+    el.id = 'installHelp';
+    el.className = 'install-overlay';
+    el.innerHTML = this.stepsHtml();
+    el.addEventListener('click', async e => {
+      if (e.target === el || e.target.closest('[data-install-close]')) return this.close();
+      if (e.target.closest('[data-install-now]') && this.prompt) {
+        this.prompt.prompt();
+        await this.prompt.userChoice.catch(() => null);
+        this.prompt = null;
+        this.close();
+      }
+    });
+    document.body.appendChild(el);
+  },
+  close() { document.getElementById('installHelp')?.remove(); },
+};
+document.addEventListener('click', e => { if (e.target.closest('[data-install]')) InstallHelp.open(); });
 
 /* Keep the screen awake (stops phones locking mid-game). */
 const Awake = {

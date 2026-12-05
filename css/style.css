@@ -261,3 +261,58 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 @media (max-width: 900px) {
   .lobby { grid-template-columns: 1fr; }
 }
+
+/* ---------- Cheeses (Christmas Quiz) ---------- */
+.cheese { flex: none; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
+.cheese-count { font-weight: 800; font-size: .85em; color: var(--muted); }
+.cat-tile .have { font-size: .55em; font-weight: 700; display: flex; align-items: center; gap: .2em; min-height: 1.9em; }
+.cat-tile .have .token { font-size: 1.1em; }
+
+/* ---------- Buzz-in rounds ---------- */
+.blind-hint { text-align: center; font-size: 1.5em; background: var(--panel); border-radius: var(--radius); padding: .7em 1em; max-width: 34em; margin: 0 auto; }
+.blind-hint .muted { font-size: .8em; }
+.blind-calls { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; margin-top: .8em; }
+.blind-call { display: inline-flex; align-items: center; gap: .4em; padding: .25em .8em .25em .3em; border-radius: 999px; font-size: 1.2em; background: var(--panel); }
+.blind-call.ok { background: #1f6b43; }
+.blind-call.bad { background: #8b2a2a; }
+.pbtns.letters { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); grid-auto-rows: 64px; gap: 8px; flex: none; }
+.pbtns.letters .pbtn { min-height: 0; padding: 0; font-size: 1.5em; border-radius: 14px; background: #1565c0 !important; }
+
+/* ---------- Voice picker (TV lobby) ---------- */
+.voice-row { margin-top: .5em; gap: .5em; }
+.voice-row select {
+  font: inherit; font-size: .9em; max-width: 18em; padding: .3em .5em; border-radius: 10px;
+  background: var(--panel2); color: var(--text); border: 2px solid rgba(255,255,255,.15);
+}
+.voice-tip { font-size: .75em; margin-top: .3em; }
+
+/* ---------- Name That Tune: quickest-wins ladder ---------- */
+.ladder { display: flex; gap: .5em; justify-content: center; margin-top: .5em; }
+.ladder .rung { display: flex; flex-direction: column; align-items: center; padding: .25em .8em; border-radius: 12px; background: var(--panel); font-weight: 800; font-size: 1.2em; min-width: 3.4em; }
+.ladder .rung small { font-size: .6em; font-weight: 600; color: var(--muted); }
+.ladder .rung.past { opacity: .4; }
+.ladder .rung.now { background: var(--gold); color: #222; }
+.ladder .rung.now small { color: #222; }
+.progress.indeterminate > div { width: 35%; animation: indet 1.4s infinite ease-in-out; }
+@keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Add to Home Screen help ---------- */
+.linkbtn { background: transparent; color: var(--gold); text-decoration: underline; font-weight: 700; padding: .6em; font-size: 1em; align-self: center; }
+.install-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 20; overflow: auto; padding: 16px; display: flex; justify-content: center; align-items: flex-start; }
+.install-box { background: var(--bg2); border-radius: 22px; padding: 18px 20px; max-width: 560px; width: 100%; font-size: clamp(17px, 2.4vw, 22px); display: flex; flex-direction: column; gap: 10px; border: 2px solid rgba(255,255,255,.15); }
+.install-box h2 { margin: 0; color: var(--gold); font-size: 1.3em; }
+.install-box h3 { margin: .4em 0 0; }
+.install-box ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: .4em; line-height: 1.35; }
+.install-box p { margin: 0; color: var(--muted); }
+.kbd { display: inline-block; background: var(--panel2); border-radius: 6px; padding: 0 .35em; font-weight: 800; }
+.player .content > .linkbtn { margin-top: -4px; }
+.chip:has(.cheese) { padding-top: .2em; padding-bottom: .2em; }
+.cat-tile { padding: .55em 1em; }
+.cat-tile .ic { font-size: 1.5em; }
+.players-list.two { display: grid; grid-template-columns: 1fr 1fr; }
+.speechbox { background: var(--panel); border-radius: var(--radius); padding: .8em 1.2em; margin-top: 1em; }
+.speechbox .row { gap: .5em; }
+.gamecard .d { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gamecard .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.joinbox .qr img, .joinbox .qr svg { width: 9.5em; height: 9.5em; }
