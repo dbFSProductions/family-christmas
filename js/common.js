@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v13 · 5 Dec 2026';
+const APP_VERSION = 'v14 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -103,11 +103,15 @@ const Speech = {
   },
   setRate(r) { this.rate = r; store.set('bdg-rate', r); },
   setEngine(e) { this.engine = e; store.set('bdg-engine', e); },
-  /* Is anything being read out right now? */
+  /* Is anything being read out right now? We keep our own count rather than trust
+     speechSynthesis.speaking, which some browsers leave stuck on "true". */
   busy() {
-    const browser = 'speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending);
-    return !!(browser || (typeof AzureVoice !== 'undefined' && AzureVoice.playing));
+    const browser = this.talking > 0 && Date.now() < this.talkUntil;
+    return !!(browser || (typeof AzureVoice !== 'undefined' && AzureVoice.busy()));
   },
+  talking: 0,
+  talkUntil: 0,
+  sayGen: 0,
   /* say(text, { finish: true }) marks speech that mustn't be cut off (the scores
      after an answer): anything said next waits for it to end. */
   say(text, { force = false, finish = false } = {}) {
@@ -125,26 +129,49 @@ const Speech = {
       return;
     }
     this.finishing = finish;
-    // Chrome's best voices tend to stop part-way through long speech (~15s),
-    // so read it out a sentence at a time. The browser queues them in order.
     const chunks = this.chunks(text);
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    this.cancelBrowser();
     if (typeof AzureVoice !== 'undefined' && AzureVoice.active()) {
-      AzureVoice.say(chunks, rest => this.browserSay(rest));
+      // Azure has no length limit, so send it in one go (fewer requests, which
+      // matters on Azure's free tier: 20 a minute).
+      AzureVoice.say([chunks.join(' ... ')], rest => this.browserSay(this.chunks(rest.join(' ... '))));
       return;
     }
     if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
     this.browserSay(chunks);
   },
-  browserSay(chunks) {
+  /* Stop the laptop voice. Anything still waiting to be spoken is dropped. */
+  cancelBrowser() {
+    this.sayGen++;
+    this.talking = 0;
+    this.utterances = [];
     if (!('speechSynthesis' in window)) return;
-    for (const chunk of chunks) {
-      const u = new SpeechSynthesisUtterance(chunk);
-      if (this.voice) u.voice = this.voice;
-      u.lang = this.voice?.lang || 'en-GB';
-      u.rate = this.rate;
-      speechSynthesis.speak(u);
-    }
+    try { speechSynthesis.cancel(); } catch { /* ignore */ }
+  },
+  browserSay(chunks) {
+    if (!('speechSynthesis' in window) || !chunks.length) return;
+    const gen = this.sayGen;
+    this.talking = chunks.length;
+    // In case a browser never says it has finished: give up waiting after roughly
+    // how long it should take to read.
+    this.talkUntil = Date.now() + 2000 + chunks.join(' ').length * 90 / this.rate;
+    // Some browsers (Firefox, and Chrome now and then) silently drop speech asked
+    // for straight after a cancel, so wait a moment first.
+    setTimeout(() => {
+      if (gen !== this.sayGen) return;
+      try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch { /* ignore */ }
+      for (const chunk of chunks) {
+        const u = new SpeechSynthesisUtterance(chunk);
+        if (this.voice) u.voice = this.voice;
+        u.lang = this.voice?.lang || 'en-GB';
+        u.rate = this.rate;
+        u.onend = u.onerror = () => { if (gen === this.sayGen && this.talking > 0) this.talking--; };
+        // Keep hold of them: Chrome can throw away unreferenced ones mid-speech,
+        // and then never says they've ended.
+        this.utterances.push(u);
+        speechSynthesis.speak(u);
+      }
+    }, 120);
   },
   /* Split at "..." pauses and sentence ends (but not after "Dr." or "Mrs."). */
   chunks(text) {
@@ -157,7 +184,7 @@ const Speech = {
   stop() {
     clearInterval(this.waitTimer);
     this.finishing = false;
-    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    this.cancelBrowser();
     if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
   },
   /* Read a question, plus the options if the mode says so. */

@@ -128,7 +128,9 @@ const AzureVoice = {
       if (gen !== this.gen) return;
       if (i >= parts.length) { this.playing = false; return; }
       let url;
+      this.waiting = true;
       try { url = await parts[i].url; } catch (e) {
+        this.waiting = false;
         console.warn('Azure speech failed, using the laptop voice', e);
         if (gen !== this.gen) return;
         this.status = 'Azure stopped working: using the laptop’s voice. ' + (e.message || '');
@@ -137,6 +139,7 @@ const AzureVoice = {
         this.playing = false;
         return fallback(parts.slice(i).map(p => p.text));
       }
+      this.waiting = false;
       if (gen !== this.gen) return;
       const a = this.audio;
       a.onended = () => playNext(i + 1);
@@ -147,9 +150,16 @@ const AzureVoice = {
     playNext(0);
   },
 
+  /* Reading out right now (or fetching the audio to)? Checks the audio itself, so
+     it can't get stuck on "yes" if a browser never says the audio ended. */
+  busy() {
+    return this.playing && (this.waiting || (!!this.audio && !this.audio.paused && !this.audio.ended));
+  },
+
   stop() {
     this.gen++;
     this.playing = false;
+    this.waiting = false;
     if (this.audio) { this.audio.onended = this.audio.onerror = null; try { this.audio.pause(); } catch { /* ignore */ } }
   },
 };

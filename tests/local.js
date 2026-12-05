@@ -20,7 +20,12 @@ const speechStub = () => {
     'Microsoft Thomas Online (Natural) - English (United Kingdom)', 'Google UK English Female', 'Google UK English Male',
     'Microsoft Aria Online (Natural) - English (United States)', 'Microsoft Guy Online (Natural) - English (United States)', 'Google US English']
     .map((name, i) => ({ name, lang: i < 7 ? 'en-GB' : 'en-US' }));
-  const fake = { speak(u) { window.__said.push(u.text); }, cancel() {}, getVoices() { return voices; }, onvoiceschanged: null };
+  const fake = {
+    // Each utterance "finishes" shortly after it starts, unless the test holds them.
+    speak(u) { window.__said.push(u.text); if (window.__hold) window.__held.push(u); else setTimeout(() => u.onend?.(), 30); },
+    cancel() {}, getVoices() { return voices; }, onvoiceschanged: null,
+  };
+  window.__held = [];
   Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
   window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
 };
@@ -231,16 +236,27 @@ const speechStub = () => {
   check(await tv.evaluate(() => document.querySelectorAll('.mboard .mb-name').length === 8 && document.querySelector('.mboard .mb-name').innerText.includes('Ben') && !document.querySelector('.host footer')),
     'Music Quiz: a big score board after the answer, leader first');
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…which fits on the TV');
+  await sleep(400);
   const mqSaid = await tv.evaluate(() => window.__said.join(' '));
   check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');
   check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('You have 3 points, 1st'))), "the phone says how you're doing");
   await shot(tv, 'tv-music-board');
   // Pressing Next while the scores are still being read out: the next question waits for them.
-  await tv.evaluate(() => { window.__said = []; window.speechSynthesis.speaking = true; Host.onAction(HOST_ACTOR, 'next'); });
+  await tv.evaluate(() => { window.__hold = true; window.__held = []; Speech.say(Host.game.scoreSpeech(), { finish: true }); });
+  await sleep(300);
+  await tv.evaluate(() => { window.__said = []; Host.onAction(HOST_ACTOR, 'next'); });
   await sleep(800);
   check(await tv.evaluate(() => window.__said.length === 0 && Host.game.phase === 'blind'), 'the next question waits while the scores are still being read');
-  await tv.evaluate(() => { window.speechSynthesis.speaking = false; });
+  await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); });
   check(await waitFor(() => tv.evaluate(() => window.__said.some(t => /Question 2/.test(t))), 3000), '…then reads as soon as they finish');
+  // And it keeps working question after question (it used to stop after the first).
+  for (const q of [3, 4, 5]) {
+    await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'reveal'); });
+    await sleep(200);
+    await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'next'));
+    check(await waitFor(() => tv.evaluate(n => window.__said.some(t => t.includes(`Question ${n}`)), q), 4000)
+      && await tv.evaluate(n => window.__said.some(t => /The answer is/.test(t)), q), `question ${q} and the scores before it are read out`);
+  }
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- Name That Tune: quickest wins ---------- */
@@ -346,6 +362,7 @@ const speechStub = () => {
   await tv.click('[data-act=startGame][data-val=bluff-5]');
   for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), 'bluff moves to voting');
+  await sleep(400);
   const said = await tv.evaluate(() => window.__said.slice(-12));
   check(said.length >= 5 && said.every(s => s.length < 200), `Bluff options read as ${said.length} short pieces`);
   await tv.evaluate(() => Host.endGame());
