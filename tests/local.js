@@ -176,7 +176,22 @@ const speechStub = () => {
     Host.render();
     return px;
   });
-  check(px4 > px8 * 1.2, `fewer players, bigger board (${px8.toFixed(0)}px → ${px4.toFixed(0)}px)`);
+  check(px4 > px8, `fewer players, bigger board (${px8.toFixed(0)}px → ${px4.toFixed(0)}px)`);
+  for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {
+    await tv.setViewportSize({ width: w, height: h });
+    const spill = await tv.evaluate(() => {
+      const g = Host.game;
+      g.h = Object.create(Host, { players: { value: Host.players.slice(0, 2) } });
+      Host.render();
+      const bad = [...document.querySelectorAll('.qb-cat, .qb-name .nm, .qb-cell')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.innerText.trim());
+      g.h = Host;
+      Host.render();
+      return bad;
+    });
+    check(!spill.length, `2 players at ${w}×${h}: every category name fits in its box${spill.length ? ' (not: ' + spill.join(', ') + ')' : ''}`);
+  }
+  await tv.setViewportSize({ width: 1366, height: 768 });
+  await sleep(500); // the board re-fits after a resize
   const fits = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
   check(fits, 'category screen fits on the TV without scrolling (8 players)');
   await tv.evaluate(() => Host.endGame());
@@ -205,6 +220,13 @@ const speechStub = () => {
   await press(ben, mqLetter);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'Music Quiz: right letter reveals');
   check(await tv.evaluate(() => Host.game.scores[Host.players.find(p => p.name === 'Ben').pid] === 3), 'right letter = +3');
+  check(await tv.evaluate(() => document.querySelectorAll('.mboard .mb-name').length === 8 && document.querySelector('.mboard .mb-name').innerText.includes('Ben') && !document.querySelector('.host footer')),
+    'Music Quiz: a big score board after the answer, leader first');
+  check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…which fits on the TV');
+  const mqSaid = await tv.evaluate(() => window.__said.join(' '));
+  check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');
+  check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('You have 3 points, 1st'))), "the phone says how you're doing");
+  await shot(tv, 'tv-music-board');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- Name That Tune: quickest wins ---------- */

@@ -17,6 +17,7 @@ class MusicQuizGame {
     this.answers = {};
     this.results = {};
     this.scores = {};
+    this.deltas = {};
     this.over = false;
     this.round = 0;
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
@@ -51,9 +52,10 @@ class MusicQuizGame {
     this.q = this.draw(this.order[this.round]);
     this.answers = {};
     this.results = {};
+    this.deltas = {};   // pid -> points won or lost on this question
     this.buzz?.destroy();
     this.buzz = null;
-    const add = (pid, n) => { this.scores[pid] = (this.scores[pid] || 0) + n; };
+    const add = (pid, n) => this.add(pid, n);
     if (this.hard) {
       this.phase = 'blind';
       this.buzz = new BuzzRound(this, this.answerText(), {
@@ -74,6 +76,10 @@ class MusicQuizGame {
   }
 
   answerText() { return this.q.opts[this.q.correct]; }
+  add(pid, n) {
+    this.scores[pid] = (this.scores[pid] || 0) + n;
+    this.deltas[pid] = (this.deltas[pid] || 0) + n;
+  }
   canPick(pid) { return !this.buzz || this.buzz.canPick(pid); }
   optionPlayers() { return this.h.activePlayers().filter(p => this.canPick(p.pid)); }
 
@@ -121,15 +127,34 @@ class MusicQuizGame {
     this.buzz?.stop();
     this.phase = 'reveal';
     this.revealedAt = Date.now();
-    const add = (pid, n) => { this.scores[pid] = (this.scores[pid] || 0) + n; };
     for (const [pid, a] of Object.entries(this.answers)) {
       const correct = a === this.q.correct;
-      if (correct) add(pid, 1);
+      if (correct) this.add(pid, 1);
       this.results[pid] = { correct, picked: true };
     }
-    const right = this.h.players.filter(p => this.results[p.pid]?.correct).map(p => p.name);
-    Speech.say(`The answer is ${this.answerText()}.` + (right.length ? ` Well done ${listNames(right)}.` : ' Nobody got that one!'));
+    Speech.say(this.scoreSpeech());
     this.h.update();
+  }
+
+  /* What the TV says at the answer: who scored what, and who's in the lead. */
+  scoreSpeech() {
+    const name = pid => this.h.player(pid)?.name || 'Someone';
+    const winner = this.buzz?.winner;
+    const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked).map(p => p.name);
+    const lost = this.h.players.filter(p => this.deltas?.[p.pid] < 0).map(p => p.name);
+    let s = `The answer is ${this.answerText()}.`;
+    if (winner) s += ` ${name(winner)} buzzed in for 3 points!`;
+    if (right.length) s += ` ${listNames(right)} ${right.length > 1 ? 'get a point each' : 'gets a point'}.`;
+    if (!winner && !right.length) s += ' Nobody got that one!';
+    if (lost.length) s += ` ${listNames(lost)} ${lost.length > 1 ? 'lose a point' : 'loses a point'}.`;
+    if (this.round + 1 < this.length) {
+      const ps = this.h.players.map(p => p.pid);
+      const top = topScorers(this.scores, ps);
+      const n = this.scores[top[0]] || 0;
+      if (top.length === 1) s += ` ${name(top[0])} leads with ${n} point${n === 1 ? '' : 's'}.`;
+      else if (top.length > 1 && top.length < ps.length) s += ` ${listNames(top.map(name))} are tied on ${n}.`;
+    }
+    return s;
   }
 
   next() {
@@ -200,9 +225,14 @@ class MusicQuizGame {
             <button class="btn" data-act="reveal">Show the answer</button>
           </div>`;
       } else {
-        const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked);
-        footer = `${this.buzz ? this.buzz.revealHtml('+3') : ''}
-          <div class="stage-sub" style="margin-top:1em;color:var(--text)">${right.length ? `✅ ${esc(listNames(right.map(p => p.name)))} got it!` : '😮 Nobody got that one!'}</div>
+        const st = ANSWER_STYLES[this.q.correct];
+        const who = this.h.players.filter(p => this.answers[p.pid] === this.q.correct).map(tokenHtml).join('');
+        return `
+          <div class="reveal-top"><span class="cat-banner" style="background:${d.color}">${d.icon} ${esc(d.name)}</span>
+            <div class="reveal-q">${esc(this.q.q)} <span class="muted">(${this.round + 1} of ${this.length})</span></div></div>
+          <div class="reveal-ans small" style="background:${st.color};color:${st.text}">${esc(`${st.sym} ${this.answerText()}`)}<span class="who">${who}</span></div>
+          ${this.buzz ? this.buzz.revealHtml('+3') : ''}
+          ${this.boardHtml()}
           <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.length ? 'Final scores ▶' : 'Next ▶'}</button></div>`;
       }
       return `
@@ -220,6 +250,34 @@ class MusicQuizGame {
       ${this.h.standingsHtml(this.scores, this.winners)}
       ${this.h.overActionsHtml()}`;
   }
+
+  /* Everyone's score, biggest first, with what they got on this question. */
+  boardHtml() {
+    const rows = [...this.h.players].sort((a, b) => (this.scores[b.pid] || 0) - (this.scores[a.pid] || 0));
+    const max = Math.max(1, ...rows.map(p => this.scores[p.pid] || 0));
+    const top = this.scores[rows[0]?.pid] || 0;
+    let rank = 0, last = null;
+    return `<div class="mboard">${rows.map((p, i) => {
+      const s = this.scores[p.pid] || 0, d = this.deltas?.[p.pid] || 0;
+      if (s !== last) { rank = i + 1; last = s; }
+      return `<div class="mb-rank">${rank}</div>
+        <div class="mb-name ${p.connected ? '' : 'off'} ${s === top && s > 0 ? 'lead' : ''}">${tokenHtml(p)}<span class="nm">${esc(p.name)}</span></div>
+        <div class="mb-bar"><div class="mb-fill" style="width:${Math.max(0, (100 * s) / max)}%"></div></div>
+        <div class="mb-score">${d ? `<span class="mb-delta ${d < 0 ? 'neg' : ''}">${d > 0 ? '+' : '−'}${Math.abs(d)}</span>` : ''}${s < 0 ? '−' + -s : s}</div>`;
+    }).join('')}</div>`;
+  }
+
+  /* "You have 7 points, 2nd of 4" for the phone. */
+  standingText(pid) {
+    const s = this.scores[pid] || 0;
+    const better = this.h.players.filter(p => (this.scores[p.pid] || 0) > s).length;
+    const n = this.h.players.length;
+    const place = ['1st', '2nd', '3rd'][better] || `${better + 1}th`;
+    return `You have ${s} point${s === 1 ? '' : 's'}${n > 1 ? `, ${place} of ${n}` : ''}`;
+  }
+
+  hideFooter() { return this.phase === 'reveal'; }
+  afterRender() { this.h.fitBoard(document.querySelector('.mboard'), '.mb-name .nm'); }
 
   /* ------------------------- Phones ------------------------- */
   viewFor(p) {
@@ -254,6 +312,7 @@ class MusicQuizGame {
         : r.correct
           ? { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: `+1 point` }
           : { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };
+      view.text += ` · ${this.standingText(p.pid)}`;
       view.buttons = [{ label: 'Next ▶', action: 'next' }];
       return view;
     }

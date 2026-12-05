@@ -491,6 +491,22 @@ const Host = {
   },
 
   /* Shared bits of host UI the games use. */
+
+  /* Grow a score board to the largest text size that fits on screen without
+     scrolling, and with no text spilling out of (or cut off in) its boxes. */
+  fitBoard(b, boxes, maxEm = 2.2) {
+    const m = document.querySelector('.host main');
+    if (!b || !m) return;
+    const fits = () => m.scrollHeight <= m.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1
+      && [...b.querySelectorAll(boxes)].every(el => el.scrollWidth <= el.clientWidth + 1);
+    let lo = 0.7, hi = maxEm;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      b.style.fontSize = `${mid}em`;
+      if (fits()) lo = mid; else hi = mid;
+    }
+    b.style.fontSize = `${lo}em`;
+  },
   standingsHtml(scores, winners) {
     const rows = this.players
       .map(p => ({ p, s: scores[p.pid] || 0 }))

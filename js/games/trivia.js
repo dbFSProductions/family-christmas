@@ -284,19 +284,7 @@ class TriviaGame {
 
   /* Make the board as big as the TV allows: the largest size that still fits
      on screen without scrolling. */
-  afterRender() {
-    const b = document.querySelector('.qboard'), m = document.querySelector('.host main');
-    if (!b || !m) return;
-    // Width: keep each category column at least about 5 letters wide.
-    const fits = () => m.scrollHeight <= m.clientHeight + 1 && b.clientWidth / parseFloat(getComputedStyle(b).fontSize) >= 42;
-    let lo = 0.7, hi = 3;
-    for (let i = 0; i < 9; i++) {
-      const mid = (lo + hi) / 2;
-      b.style.fontSize = `${mid}em`;
-      if (fits()) lo = mid; else hi = mid;
-    }
-    b.style.fontSize = `${lo}em`;
-  }
+  afterRender() { this.h.fitBoard(document.querySelector('.qboard'), '.qb-cat, .qb-name .nm, .qb-cell'); }
 
   renderHost() {
     if (this.phase === 'pick') {
