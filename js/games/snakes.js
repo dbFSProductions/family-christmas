@@ -405,7 +405,7 @@ class SnakesGame {
         const angle = Math.atan2(dy, dx) * 180 / Math.PI;
         // A broad, forward-facing face makes the head read clearly at TV size.
         out += `<g class="snake"><path class="shadow" d="${d}"/><path class="body" d="${d}"/><path class="belly" d="${d}"/>
-          <path class="scale" d="${d}"/><g class="snake-head" transform="translate(${x1} ${y1}) rotate(${angle})">
+          <path class="scale" d="${d}"/><g class="snake-head" transform="translate(${x1} ${y1}) rotate(${angle}) scale(.333)">
             <path class="face" d="M-.32 0 C-.32-.15-.22-.23-.1-.22 C-.01-.32.13-.3.19-.22 C.25-.18.28-.11.3-.08 C.4-.045.4.045.3.08 C.28.11.25.18.19.22 C.13.3-.01.32-.1.22 C-.22.23-.32.15-.32 0Z"/>
             <path class="brow" d="M-.08-.16 Q.01-.23.1-.16 M-.08.16 Q.01.23.1.16"/>
             <circle class="eye-white" cx=".035" cy="-.105" r=".078"/><circle class="eye-white" cx=".035" cy=".105" r=".078"/>

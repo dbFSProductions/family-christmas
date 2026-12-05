@@ -516,6 +516,7 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-over .snake-head .eye-glint { fill: #fff; }
 .sl-over .snake-head .nostril { fill: #70264c; }
 .sl-over .snake-head .tongue { fill: none; stroke: #ff5b73; stroke-width: .045; stroke-linecap: round; stroke-linejoin: round; }
+.sl-over .snake-head * { vector-effect: none; }
 .sl-layer { pointer-events: none; }
 .sl-cell { position: relative; display: flex; align-items: center; justify-content: center; container-type: size; }
 .sl-cell.target { border-radius: 8px; box-shadow: 0 0 0 4px #fff3a4, 0 0 18px 4px rgba(255,207,74,.85); animation: slpulse 1s ease-in-out infinite; }
