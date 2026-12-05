@@ -4,7 +4,8 @@
  * +1 point for each right answer. No timers.
  * Buzz-in game (hard): answers are hidden and every phone is a buzzer. The first to
  * buzz has 10 seconds to give the first letter: right is +3, wrong or too slow is −1
- * and it goes to the next buzzer. If nobody gets it, the four answers appear (+1).
+ * you sit out the rest of the question, and it goes to the next buzzer. If nobody
+ * gets it, the four answers appear for everyone who didn't buzz wrong (+1).
  */
 class MusicQuizGame {
   constructor(host, length, hard = false) {
@@ -21,7 +22,7 @@ class MusicQuizGame {
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
     this.order = Array.from({ length }, (_, i) => MUSIC_QUIZ_DECADES[(start + i) % MUSIC_QUIZ_DECADES.length].id);
     Speech.say(`Music Quiz! ${length} questions from the sixties to the nineties.`
-      + (hard ? ' Buzz-in rules: answers are hidden. Buzz first and give the first letter for three points. Wrong or too slow loses one.' : ''));
+      + (hard ? ' Buzz-in rules: answers are hidden. Buzz first and give the first letter for three points. Wrong or too slow loses one, and you sit out that question. If nobody gets it, everyone else picks from the four answers for one point.' : ''));
     this.introTimer = setTimeout(() => { if (this.h.game === this) this.ask(); }, Speech.mode === 'off' ? 0 : 3000);
     this.phase = 'intro';
   }
@@ -73,14 +74,15 @@ class MusicQuizGame {
   }
 
   answerText() { return this.q.opts[this.q.correct]; }
-  optionPlayers() { return this.h.activePlayers(); }
+  canPick(pid) { return !this.buzz || this.buzz.canPick(pid); }
+  optionPlayers() { return this.h.activePlayers().filter(p => this.canPick(p.pid)); }
 
   onAction(p, action, value) {
     if (this.phase === 'blind' && !p.host && (action === 'buzz' || action === 'pass' || action === 'letter')) {
       if (action === 'buzz') this.buzz.buzz(p.pid);
       else if (action === 'pass') this.buzz.pass(p.pid);
       else this.buzz.letter(p.pid, value);
-    } else if (action === 'answer' && this.phase === 'question' && !p.host) {
+    } else if (action === 'answer' && this.phase === 'question' && !p.host && this.canPick(p.pid)) {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     } else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read();
@@ -96,6 +98,7 @@ class MusicQuizGame {
 
   endBlind() {
     if (this.phase !== 'blind') return;
+    if (!this.optionPlayers().length) return this.reveal(); // everyone buzzed wrong
     clearTimeout(this.timer);
     this.buzz.stop();
     this.phase = 'question';
@@ -147,11 +150,12 @@ class MusicQuizGame {
   /* ------------------------- TV ------------------------- */
   chipWaiting(p) {
     if (!p.connected) return false;
-    return this.phase === 'question' && !(p.pid in this.answers);
+    return this.phase === 'question' && this.canPick(p.pid) && !(p.pid in this.answers);
   }
   chipStatus(p) {
     if (this.phase === 'blind') return this.buzz.chipStatus(p);
     if (this.phase === 'question' && p.pid in this.answers) return '✓';
+    if (this.phase === 'question' && !this.canPick(p.pid)) return '−1 · sitting out';
     const r = this.results[p.pid];
     if (this.phase === 'reveal' && r) return r.picked ? (r.correct ? '+1' : '') : r.blind ? (r.correct ? '+3' : '−1') : '';
     return '';
@@ -225,6 +229,7 @@ class MusicQuizGame {
       return this.buzz.phoneView(p, { title: `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`, prompt: this.q.q, prize: '+3 if right' });
     }
     if (this.phase === 'question') {
+      if (!this.canPick(p.pid)) return this.buzz.sitOutView(p.pid);
       const d = this.decade(this.q.dec);
       return {
         kind: 'choice',

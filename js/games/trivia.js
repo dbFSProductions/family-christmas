@@ -8,8 +8,10 @@
  * Normal game: a right answer scores 2 in that question's category.
  * Buzz-in game (hard): the question appears with no answers and every phone is a
  * buzzer. The first to buzz has 10 seconds to give the answer's first letter:
- * right +3; wrong or too slow −1 (this can go below 0), and it passes to the next
- * buzzer. If nobody gets it, the four answers appear: right +1.
+ * right +3; wrong or too slow −1 (this can go below 0), they sit out the rest of the
+ * question, and it passes to the next buzzer. If nobody gets it, the four answers
+ * appear for everyone who didn't buzz wrong: right +1. If everyone buzzed wrong,
+ * the answer is just revealed.
  */
 class TriviaGame {
   constructor(host, target, hard = false) {
@@ -31,7 +33,7 @@ class TriviaGame {
     this.chooser = this.findChooser();
     const N = TriviaGame.NEED;
     Speech.say(hard
-      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
+      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
       : `Christmas Quiz! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
   }
 
@@ -48,6 +50,9 @@ class TriviaGame {
     if (cp[catId] >= TriviaGame.NEED && !this.W(pid).includes(catId)) { this.W(pid).push(catId); return true; }
     return false;
   }
+  /* Who may answer from the four (in buzz-in, not those who buzzed wrong). */
+  canPick(pid) { return !this.buzz || this.buzz.canPick(pid); }
+  pickers() { return this.h.activePlayers().filter(p => this.canPick(p.pid)); }
   chooserName() { return this.h.player(this.chooser)?.name || 'Someone'; }
   answerText() { return this.q.opts[this.q.correct]; }
 
@@ -103,6 +108,7 @@ class TriviaGame {
   /* Nobody got it from the buzzers: everyone picks from the four answers. */
   showOptions() {
     if (this.phase !== 'blind') return;
+    if (!this.pickers().length) return this.reveal(); // everyone buzzed wrong
     this.buzz.stop();
     this.phase = 'question';
     if (Speech.mode === 'all') Speech.question('Nobody got it. Here are the answers.', this.q.opts);
@@ -115,7 +121,7 @@ class TriviaGame {
     else if (this.phase === 'blind' && !p.host && action === 'buzz') this.buzz.buzz(p.pid);
     else if (this.phase === 'blind' && !p.host && action === 'pass') this.buzz.pass(p.pid);
     else if (this.phase === 'blind' && !p.host && action === 'letter') this.buzz.letter(p.pid, value);
-    else if (action === 'answer' && this.phase === 'question' && !p.host) {
+    else if (action === 'answer' && this.phase === 'question' && !p.host && this.canPick(p.pid)) {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     }
@@ -132,7 +138,7 @@ class TriviaGame {
   }
 
   maybeReveal() {
-    const ps = this.h.activePlayers();
+    const ps = this.pickers();
     if (ps.length && ps.every(p => p.pid in this.answers)) {
       clearTimeout(this.revealTimer);
       this.revealTimer = setTimeout(() => this.reveal(), 1200);
@@ -223,10 +229,11 @@ class TriviaGame {
   }
   /* The score board replaces the player chips while it's on screen. */
   hideFooter() { return this.phase === 'pick' || this.phase === 'reveal'; }
-  chipWaiting(p) { return this.phase === 'question' && p.connected && !(p.pid in this.answers); }
+  chipWaiting(p) { return this.phase === 'question' && p.connected && this.canPick(p.pid) && !(p.pid in this.answers); }
   chipStatus(p) {
     if (this.phase === 'blind') return this.buzz.chipStatus(p);
     if (this.phase === 'question' && p.pid in this.answers) return '✓';
+    if (this.phase === 'question' && !this.canPick(p.pid)) return '−1 · sitting out';
     if (this.phase === 'pick' && p.pid === this.chooser) return '🎲 choosing';
     const r = this.results[p.pid];
     if (this.phase === 'reveal' && r?.newWedge) return '🧀 cheese!';
@@ -247,7 +254,7 @@ class TriviaGame {
   rulesHtml() {
     const N = TriviaGame.NEED;
     const how = this.hard
-      ? `<b>Buzz</b> + right letter <b class="plus">+3</b> · wrong or too slow <b class="minus">−1</b> · right from the four answers <b class="plus">+1</b>`
+      ? `<b>Buzz</b> + right letter <b class="plus">+3</b> · wrong or too slow <b class="minus">−1</b> and sit out · nobody got it? The rest pick from four <b class="plus">+1</b>`
       : `Right answer <b class="plus">+2</b>`;
     return `<div class="qrules">${how} · <b>${N} points</b> in a category wins its 🧀 · first to <b>${this.target} 🧀</b> wins</div>`;
   }
@@ -296,12 +303,13 @@ class TriviaGame {
         </div>`;
     }
     if (this.phase === 'question') {
-      const waiting = this.h.activePlayers().filter(p => !(p.pid in this.answers)).map(p => p.name);
+      const waiting = this.pickers().filter(p => !(p.pid in this.answers)).map(p => p.name);
+      const out = this.h.activePlayers().filter(p => !this.canPick(p.pid)).map(p => p.name);
       return `
         ${banner}
         <div class="question-text">${esc(this.q.q)}</div>
         <div class="answers">${this.answerTilesHtml(false)}</div>
-        <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}</div>
+        <div class="stage-sub" style="margin-top:1em">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone has answered!'}${out.length ? `<br>💥 ${esc(listNames(out))} buzzed wrong, so ${out.length > 1 ? 'they sit' : 'sits'} this one out.` : ''}</div>
         <div class="actions">
           <button class="btn" data-act="reread">🔊 Read again</button>
           <button class="btn" data-act="reveal">Show the answer</button>
@@ -381,6 +389,7 @@ class TriviaGame {
       });
     }
     if (this.phase === 'question') {
+      if (!this.canPick(p.pid)) return { ...this.buzz.sitOutView(p.pid), progress: this.progress(p.pid) };
       return {
         kind: 'choice',
         title: `${c.icon} ${c.name}`,

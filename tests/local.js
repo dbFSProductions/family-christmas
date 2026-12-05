@@ -104,10 +104,15 @@ const speechStub = () => {
   await mia.click('[data-btn="0"]');
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'when nobody is left to try, the four answers appear');
   const correct = await tv.evaluate(() => Host.game.q.correct);
-  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+  for (const p of [bob, mia]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
+  check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('You sit this one out') && !document.querySelector('.pbtns.grid'))), 'a wrong buzzer sits out the four answers');
+  check(await ben.evaluate(() => document.body.innerText.includes('You sit this one out')), '…and so does someone who ran out of time');
+  await tv.evaluate(() => Host.onAction(Host.players.find(p => p.name === 'Gran'), 'answer', String(Host.game.q.correct)));
+  check(await tv.evaluate(() => !(Host.players.find(p => p.name === 'Gran').pid in Host.game.answers)), '…and the TV ignores an answer from them');
+  await shot(tv, 'tv-sitting-out');
   await bob.click(`[data-opt="${correct}"]`);
-  for (const p of [gran, ben, mia]) await p.click(`[data-opt="${(correct + 1) % 4}"]`);
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals when everyone has answered');
+  await mia.click(`[data-opt="${(correct + 1) % 4}"]`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals when everyone left has answered');
   check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.points[id('Uncle Bob')] === 1 && !g.W(id('Uncle Bob')).length; }),
     'a right answer from the four: +1, no cheese');
   await tv.click('[data-act=next]');
@@ -136,6 +141,19 @@ const speechStub = () => {
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), '…and at 1280×720');
   await shot(tv, 'tv-reveal-720');
   await tv.setViewportSize({ width: 1366, height: 768 });
+  // Everyone buzzes wrong: nobody is left to pick, so the answer is shown straight away.
+  await tv.click('[data-act=next]');
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'sci'));
+  const bad = await tv.evaluate(() => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !Blind.letters(Host.game.answerText()).includes(L)));
+  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]')));
+  for (const p of [gran, ben, bob, mia]) { await p.click('[data-buzz]'); await sleep(100); }
+  for (const p of [gran, ben, bob, mia]) {
+    await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
+    await press(p, bad);
+  }
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'everyone buzzed wrong: straight to the answer, no four answers');
+  check(await tv.evaluate(() => Host.players.filter(p => Host.game.results[p.pid]?.delta === -1).length === 4), '…and each loses a point');
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); g.catPts[p.pid] = Object.fromEntries(TRIVIA_CATEGORIES.map((c, j) => [c.id, j < i % 4 ? 6 : (i + j) % 6])); }); Host.update(); });

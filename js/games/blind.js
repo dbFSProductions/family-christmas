@@ -3,8 +3,10 @@
  *
  * The question appears on the TV WITHOUT the answers, and every phone becomes one
  * big buzzer. The first to buzz has 10 seconds to tap the FIRST LETTER of the answer.
- * Wrong, or too slow: they lose a point and it passes to whoever buzzed next.
- * Nobody right (or everyone passes)? The four answers appear for everyone.
+ * Wrong, or too slow: they lose a point, sit out the rest of the question, and it
+ * passes to whoever buzzed next.
+ * Nobody right? The four answers appear for everyone who didn't buzz wrong
+ * (if that's nobody, the answer is simply revealed).
  * The TV checks the letter, so nobody has to judge, and you can't buzz first
  * and think afterwards.
  */
@@ -64,6 +66,16 @@ class BuzzRound {
   players() { return this.g.h.activePlayers(); }
   name(pid) { return this.g.h.player(pid)?.name || 'Someone'; }
   out(pid) { return this.failed.has(pid) || this.passed.has(pid) || pid === this.winner; }
+  /* May this player pick from the four answers? Not if they buzzed wrong. */
+  canPick(pid) { return !this.failed.has(pid); }
+
+  /* Phone screen for someone sitting out the four answers. */
+  sitOutView(pid) {
+    const L = this.failed.get(pid);
+    return { kind: 'message', mood: 'bad', emoji: L ? '💥' : '⏰', head: 'You sit this one out',
+      text: `You buzzed ${L ? `${L}, which was wrong` : 'but ran out of time'} (−1), so you can't pick from the four answers.` };
+  }
+
   remaining() { return this.cur ? Math.max(0, Blind.SECONDS * 1000 - (Date.now() - this.curStart)) : 0; }
 
   buzz(pid) {
@@ -153,7 +165,7 @@ class BuzzRound {
     }
     if (this.failed.has(pid)) {
       const L = this.failed.get(pid);
-      return { kind: 'message', mood: 'bad', emoji: L ? '💥' : '⏰', head: L ? `${L} is wrong!` : 'Too slow!', text: 'You lose a point. Over to the next buzzer…' };
+      return { kind: 'message', mood: 'bad', emoji: L ? '💥' : '⏰', head: L ? `${L} is wrong!` : 'Too slow!', text: 'You lose a point and sit out the rest of this question.' };
     }
     const place = this.queue.indexOf(pid);
     if (place >= 0) {
