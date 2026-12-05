@@ -255,9 +255,11 @@ const Player = {
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt small">${esc(v.prompt)}</div>` : ''}
-      <button class="buzzer" data-buzz>🔔<span>BUZZ!</span></button>
       ${v.sub ? `<div class="note">${esc(v.sub)}</div>` : ''}
-      ${this.buttonsHtml(v.buttons)}`);
+      <div class="buzz-split">
+        <button class="buzzer" data-buzz>🔔<span>BUZZ!</span></button>
+        ${(v.buttons || []).map((b, i) => `<button class="safe-btn" data-btn="${i}">${esc(b.label)}${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}
+      </div>`);
     this.currentButtons = v.buttons || [];
   },
 

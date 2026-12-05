@@ -94,7 +94,8 @@ const speechStub = () => {
   await tv.click('[data-act=pickCat][data-val=hist]');
   check(await tv.evaluate(() => Host.game.phase === 'blind' && !document.querySelector('.answers')), 'buzz-in quiz: TV shows the question with no answers');
   for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]')));
-  check(await gran.evaluate(() => { const b = document.querySelector('.buzzer').getBoundingClientRect(); return b.height > 300; }), 'the phone screen is one big buzzer');
+  const halves = await gran.evaluate(() => [document.querySelector('.buzzer'), document.querySelector('.safe-btn')].map(el => Math.round(el.getBoundingClientRect().height)));
+  check(halves[0] > 200 && Math.abs(halves[0] - halves[1]) < 10, `the phone is split into BUZZ and Play it safe, the same size (${halves.join(' / ')}px)`);
   await shot(gran, 'phone-buzzer');
   const letters = await tv.evaluate(() => Blind.letters(Host.game.answerText()));
   const wrong = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !letters.includes(L));
@@ -113,7 +114,7 @@ const speechStub = () => {
   check(await waitFor(() => ben.evaluate(() => document.body.innerText.includes('Too slow')), 13000), 'no letter within 10 seconds: too slow');
   check(Date.now() - t0 > 9000, `…after about 10 seconds (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   check((await pts()).Ben === -1, 'too slow: −1');
-  await bob.click('[data-btn="0"]'); // I don't know
+  await bob.click('[data-btn="0"]'); // Play it safe
   await mia.click('[data-btn="0"]');
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'when nobody is left to try, the four answers appear');
   const correct = await tv.evaluate(() => Host.game.q.correct);

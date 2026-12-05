@@ -175,7 +175,7 @@ class BuzzRound {
     return {
       kind: 'buzzer', title, prompt, action: 'buzz',
       sub: this.cur ? `${this.name(this.cur)} is answering. Buzz to go next if they get it wrong!` : 'Know it? Buzz!',
-      buttons: [{ label: '🤷 I don’t know: show me the answers', action: 'pass', style: 'blue' }],
+      buttons: [{ label: '🛡️ Play it safe', sub: 'Wait for the four answers: +1 if right. No risk of −1.', action: 'pass', style: 'blue' }],
     };
   }
 
