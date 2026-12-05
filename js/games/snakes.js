@@ -403,16 +403,21 @@ class SnakesGame {
         const c1 = [x1 + dx / 3 + nx * a, y1 + dy / 3 + ny * a], c2 = [x1 + 2 * dx / 3 - nx * a, y1 + 2 * dy / 3 - ny * a];
         const d = `M${x1},${y1} C${c1} ${c2} ${x2},${y2}`;
         const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-        // The snake's head faces down its route; eyes and a forked tongue make
-        // the route legible even when the board is viewed from across a room.
+        // A broad, forward-facing face makes the head read clearly at TV size.
         out += `<g class="snake"><path class="shadow" d="${d}"/><path class="body" d="${d}"/><path class="belly" d="${d}"/>
           <path class="scale" d="${d}"/><g class="snake-head" transform="translate(${x1} ${y1}) rotate(${angle})">
-            <ellipse cx="0" cy="0" rx=".24" ry=".17"/><circle class="eye" cx="-.05" cy="-.1" r=".035"/><circle class="eye" cx=".1" cy="-.1" r=".035"/>
-            <path class="tongue" d="M.2 0 l.16 0 m-.08 0 l.08 -.07 m-.08 .07 l.08 .07"/></g></g>`;
+            <path class="face" d="M-.32 0 C-.32-.15-.22-.23-.1-.22 C-.01-.32.13-.3.19-.22 C.25-.18.28-.11.3-.08 C.4-.045.4.045.3.08 C.28.11.25.18.19.22 C.13.3-.01.32-.1.22 C-.22.23-.32.15-.32 0Z"/>
+            <path class="brow" d="M-.08-.16 Q.01-.23.1-.16 M-.08.16 Q.01.23.1.16"/>
+            <circle class="eye-white" cx=".035" cy="-.105" r=".078"/><circle class="eye-white" cx=".035" cy=".105" r=".078"/>
+            <circle class="pupil" cx=".065" cy="-.105" r=".039"/><circle class="pupil" cx=".065" cy=".105" r=".039"/>
+            <circle class="eye-glint" cx=".076" cy="-.12" r=".013"/><circle class="eye-glint" cx=".076" cy=".09" r=".013"/>
+            <circle class="nostril" cx=".255" cy="-.035" r=".018"/><circle class="nostril" cx=".255" cy=".035" r=".018"/>
+            <path class="tongue" d="M.37 0 L.52 0 M.52 0 L.61-.065 M.52 0 L.61.065"/></g></g>`;
       }
     });
     return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true"><defs>
       <linearGradient id="slSnake" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb347"/><stop offset=".48" stop-color="#ef476f"/><stop offset="1" stop-color="#9c2457"/></linearGradient>
+      <linearGradient id="slSnakeHead" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#ff9b83"/><stop offset="1" stop-color="#d93669"/></linearGradient>
       <linearGradient id="slLadder" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffe4a3"/><stop offset=".5" stop-color="#bd752c"/><stop offset="1" stop-color="#75431f"/></linearGradient>
       </defs>${out}</svg>`;
   }

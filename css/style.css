@@ -509,9 +509,13 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-over .snake .body { stroke: url(#slSnake); stroke-width: 15; }
 .sl-over .snake .belly { stroke: #ffd166; stroke-width: 5; stroke-dasharray: 1 11; opacity: .95; }
 .sl-over .snake .scale { stroke: rgba(255,255,255,.42); stroke-width: 2; stroke-dasharray: 1 8; }
-.sl-over .snake-head ellipse { fill: #d93862; stroke: #ffe0a6; stroke-width: .035; }
-.sl-over .snake-head .eye { fill: #fff; stroke: #542143; stroke-width: .018; }
-.sl-over .snake-head .tongue { stroke: #ffec70; stroke-width: .035; }
+.sl-over .snake-head .face { fill: url(#slSnakeHead); stroke: #70264c; stroke-width: .045; stroke-linejoin: round; filter: drop-shadow(0 .035em .025em rgba(0,0,0,.45)); }
+.sl-over .snake-head .brow { fill: none; stroke: #70264c; stroke-width: .035; stroke-linecap: round; }
+.sl-over .snake-head .eye-white { fill: #fff9df; stroke: #70264c; stroke-width: .018; }
+.sl-over .snake-head .pupil { fill: #252033; }
+.sl-over .snake-head .eye-glint { fill: #fff; }
+.sl-over .snake-head .nostril { fill: #70264c; }
+.sl-over .snake-head .tongue { fill: none; stroke: #ff5b73; stroke-width: .045; stroke-linecap: round; stroke-linejoin: round; }
 .sl-layer { pointer-events: none; }
 .sl-cell { position: relative; display: flex; align-items: center; justify-content: center; container-type: size; }
 .sl-cell.target { border-radius: 8px; box-shadow: 0 0 0 4px #fff3a4, 0 0 18px 4px rgba(255,207,74,.85); animation: slpulse 1s ease-in-out infinite; }
