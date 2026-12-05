@@ -325,3 +325,13 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 /* ---------- Version label ---------- */
 .ver { text-align: center; color: var(--muted); font-size: .75rem; opacity: .8; }
 .ver-inline { font-size: .55em; font-weight: 600; color: var(--muted); margin-left: .4em; }
+
+/* ---------- Azure voices (TV lobby) ---------- */
+.azure-form { display: flex; gap: .5em; flex-wrap: wrap; margin-top: .5em; }
+.azure-form input {
+  font: inherit; font-size: .9em; padding: .3em .6em; border-radius: 10px; flex: 1 1 9em; min-width: 0;
+  background: #0b1624; color: var(--text); border: 2px solid #48688c;
+}
+.voice-tip.warn { color: var(--bad); }
+.linkbtn.small { font-size: .95em; padding: 0 .4em; }
+.voice-row select { max-width: 12em; }

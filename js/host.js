@@ -34,6 +34,7 @@ const Host = {
     Speech.init();
     Speech.mode = store.get('bdg-speech', 'question');
     Speech.onVoices = () => { if (!this.game) this.update(); };
+    AzureVoice.init();
     Awake.init();
     this.save();
     this.connect();
@@ -230,6 +231,11 @@ const Host = {
           if (this.game && !this.game.over && !confirm('Stop this game and go back to the menu?')) return;
           this.endGame(); return;
         case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
+        case 'engine': Speech.setEngine(val); this.azureEditing = val === 'azure' && !AzureVoice.configured(); this.update(); return;
+        case 'azureEdit': this.azureEditing = true; this.update(); return;
+        case 'azureForget':
+          if (!confirm('Forget the Azure key on this laptop?')) return;
+          AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
         case 'resetTrophies': if (confirm('Reset the trophy count?')) { this.trophies = {}; this.save(); this.update(); } return;
       }
@@ -242,9 +248,29 @@ const Host = {
         e.target.blur();
         this.update();
       }
+      if (e.target.id === 'azureVoicePick') {
+        AzureVoice.setVoice(e.target.value);
+        Speech.say('Hello! This is my voice.', { force: true });
+        e.target.blur();
+        this.update();
+      }
     });
-    // A re-render would close the voice list while it's open, so wait until it's closed.
-    app.addEventListener('focusout', e => { if (e.target.id === 'voicePick' && this._deferRender) this.update(); });
+    // Keep what's typed in the Azure boxes if the screen redraws.
+    app.addEventListener('input', e => {
+      if (e.target.id === 'azRegion') this.azureDraft = { ...this.azureDraft, region: e.target.value };
+      if (e.target.id === 'azKey') this.azureDraft = { ...this.azureDraft, key: e.target.value };
+    });
+    app.addEventListener('submit', async e => {
+      if (e.target.id !== 'azureForm') return;
+      e.preventDefault();
+      document.activeElement?.blur();
+      const ok = await AzureVoice.save($('#azRegion').value, $('#azKey').value);
+      if (ok) { this.azureEditing = false; this.azureDraft = {}; Speech.say('Hello! I am your Azure voice.', { force: true }); }
+      this.update();
+    });
+    // A redraw would close a list or wipe a box while it's in use, so it waits until
+    // the box is left. (Slightly later, so a click on a button still lands.)
+    app.addEventListener('focusout', () => { if (this._deferRender) setTimeout(() => this.update(), 300); });
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select')) return;
       if (e.key === 'Enter' || e.key === ' ') {
@@ -256,7 +282,8 @@ const Host = {
 
   render() {
     const app = $('#app');
-    this._deferRender = document.activeElement?.id === 'voicePick';
+    const el = document.activeElement;
+    this._deferRender = !!(el && /^(SELECT|INPUT)$/.test(el.tagName) && el.closest('.speechbox'));
     if (this._deferRender) return;
     const main = this.game ? this.game.renderHost() : this.renderLobby();
     app.innerHTML = `
@@ -333,7 +360,8 @@ const Host = {
           <div class="code">${esc(this.code)}</div>
           </div>
           <div class="speechbox">
-            <div class="section-h">Read questions aloud</div>
+            <div class="section-h row" style="justify-content:space-between">Read questions aloud
+              <span class="row" style="gap:.4em">${this.engineHtml()}</span></div>
             <div class="row">
               ${speechBtn('off', '🔇 Off')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 Questions + answers')}
             </div>
@@ -353,12 +381,51 @@ const Host = {
   },
 
   voiceHtml() {
-    if (!('speechSynthesis' in window) || Speech.mode === 'off') return '';
+    if (Speech.mode === 'off') return '';
+    const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
+    if (Speech.engine === 'azure') return this.azureHtml(rateBtn);
+    if (!('speechSynthesis' in window)) return '';
+    return this.laptopVoiceHtml(rateBtn);
+  },
+
+  /* Where the voices come from: this laptop, or Azure (js/azure.js). */
+  engineHtml() {
+    if (Speech.mode === 'off') return '';
+    const b = (v, label, title) => `<button class="btn small ${Speech.engine === v ? 'gold' : ''}" data-act="engine" data-val="${v}" title="${title}">${label}</button>`;
+    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', 'Natural voices from your Azure account');
+  },
+
+  azureHtml(rateBtn) {
+    const A = AzureVoice;
+    if (this.azureEditing || !A.configured()) {
+      const d = this.azureDraft || {};
+      return `
+        <form id="azureForm" class="azure-form" autocomplete="off">
+          <input id="azKey" type="password" placeholder="Azure Speech key" value="${esc(d.key ?? '')}" spellcheck="false">
+          <input id="azRegion" placeholder="Region, e.g. uksouth" value="${esc(d.region ?? A.settings?.region ?? '')}" spellcheck="false">
+          <button class="btn small primary" type="submit">Save</button>
+          ${A.configured() ? '<button class="btn small" type="button" data-act="engine" data-val="azure">Cancel</button>' : ''}
+        </form>
+        <div class="muted voice-tip">${A.status ? esc(A.status) + ' ' : ''}From your Speech resource in the Azure portal ▸ Keys and Endpoint.
+          The key is kept only in this laptop's browser.</div>`;
+    }
+    const opts = A.voices.map(v => `<option value="${esc(v.name)}" ${v.name === A.settings.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    return `
+      <div class="row voice-row">
+        <label for="azureVoicePick">Voice</label>
+        <select id="azureVoicePick">${opts || `<option>${esc(A.settings.voice || '')}</option>`}</select>
+        <button class="btn small" data-act="testVoice">▶ Test</button>
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
+      </div>
+      <div class="muted voice-tip ${A.ok ? '' : 'warn'}">${esc(A.status)}
+        <button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button></div>`;
+  },
+
+  laptopVoiceHtml(rateBtn) {
     const cur = Speech.voiceName;
     const short = n => n.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+-\s+English.*$/, '');
     const opts = Speech.voices.map(v =>
       `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(short(v.name))} (${esc(v.lang)})</option>`).join('');
-    const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
     return `
       <div class="row voice-row">
         <label for="voicePick">Voice</label>
@@ -369,7 +436,7 @@ const Host = {
         <button class="btn small" data-act="testVoice">▶ Test</button>
         ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
       </div>
-      <div class="muted voice-tip">Voices come from this laptop's browser. Edge has the most natural ones; on a Mac, add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
+      <div class="muted voice-tip">Edge has the most natural laptop voices. Mac: add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
   },
 
   drawQr() {

@@ -3,7 +3,7 @@
 /* Shown small on the TV and phones, so you can tell when GitHub Pages has the new
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change. */
-const APP_VERSION = 'v3 · 5 Dec 2026';
+const APP_VERSION = 'v4 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -72,7 +72,9 @@ const Speech = {
   voices: [],
   voiceName: '',    // the chosen voice, saved by name ('' = pick automatically)
   rate: 0.92,
+  engine: 'browser', // 'browser' (the laptop's own voices) | 'azure' (see js/azure.js)
   init() {
+    this.engine = store.get('bdg-engine', 'browser');
     if (!('speechSynthesis' in window)) { this.mode = 'off'; return; }
     this.voiceName = store.get('bdg-voice', '');
     this.rate = store.get('bdg-rate', 0.92);
@@ -99,13 +101,23 @@ const Speech = {
     this.voice = (this.voiceName && all.find(v => v.name === this.voiceName)) || this.autoVoice(all);
   },
   setRate(r) { this.rate = r; store.set('bdg-rate', r); },
+  setEngine(e) { this.engine = e; store.set('bdg-engine', e); },
   say(text, { force = false } = {}) {
-    if (!('speechSynthesis' in window)) return;
     if (this.mode === 'off' && !force) return;
-    speechSynthesis.cancel();
     // Chrome's best voices tend to stop part-way through long speech (~15s),
     // so read it out a sentence at a time. The browser queues them in order.
-    for (const chunk of this.chunks(text)) {
+    const chunks = this.chunks(text);
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (typeof AzureVoice !== 'undefined' && AzureVoice.active()) {
+      AzureVoice.say(chunks, rest => this.browserSay(rest));
+      return;
+    }
+    if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
+    this.browserSay(chunks);
+  },
+  browserSay(chunks) {
+    if (!('speechSynthesis' in window)) return;
+    for (const chunk of chunks) {
       const u = new SpeechSynthesisUtterance(chunk);
       if (this.voice) u.voice = this.voice;
       u.lang = this.voice?.lang || 'en-GB';
@@ -121,7 +133,10 @@ const Speech = {
       .split(/\n|\s*\.\.\.\s*/)
       .map(t => t.trim()).filter(Boolean);
   },
-  stop() { if ('speechSynthesis' in window) speechSynthesis.cancel(); },
+  stop() {
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
+    if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
+  },
   /* Read a question, plus the options if the mode says so. */
   question(text, options, labels) {
     if (this.mode === 'off') return;

@@ -58,6 +58,7 @@ browser and what was on screen.
 
 - [ ] On the TV menu, open the **Voice** list. It lists the laptop's English voices. Pick one, and it says "Hello! This is my voice." **▶ Test**, **🐢 Slower** and **Faster** all work. Reload the TV page: the choice is remembered.
 - [ ] Try the same in **Edge** if the TV laptop has it: the "(Natural)" voices should sound much better.
+- [ ] **☁️ Azure:** press **☁️ Azure**, paste your key and region, and press **Save**. It says "Connected" and lists English voices; pick one and press **▶ Test**. Play a few quiz questions: the Azure voice reads them. Reload the TV page: still connected. Unplug the internet briefly and press **🔊 Read again** during a question: the laptop voice reads it and the menu says Azure stopped working.
 
 Set **🔊 Questions + answers** on the TV menu, then:
 
@@ -113,6 +114,7 @@ ladder (using a generated song with 1.5 seconds of silence at the start), the fo
 progress bar, the Home Screen steps and that the TV screens fit with 8 players. It runs
 in `?local` mode, so it only needs the folder served (`python3 -m http.server 8080`)
 and then `node tests/local.js` (add a folder name to save screenshots).
+`tests/azure.js` checks the Azure voice option the same way, against a pretend Azure, so no key is needed.
 
 `tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS
 connections. It checks joining, removing a player, changing the code,
