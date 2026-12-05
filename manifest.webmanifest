@@ -1,6 +1,6 @@
 {
-  "name": "Boxing Day Games",
-  "short_name": "Games",
+  "name": "Barnes Family Games",
+  "short_name": "Barnes Games",
   "description": "Family party games: play on your phone, watch on the TV.",
   "start_url": "./?join",
   "scope": "./",

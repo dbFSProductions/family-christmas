@@ -262,7 +262,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   .lobby { grid-template-columns: 1fr; }
 }
 
-/* ---------- Cheeses (Christmas Quiz) ---------- */
+/* ---------- Cheeses (Triv Purs) ---------- */
 .cheese { flex: none; display: block; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .cheese-count { font-weight: 800; font-size: .85em; color: var(--muted); }
 .cat-tile .have { font-size: .55em; font-weight: 700; display: flex; align-items: center; gap: .2em; min-height: 1.9em; }
@@ -371,7 +371,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .countdown-bar span { font-size: 1.25em; }
 .countdown-bar span b { font-size: 1.5em; }
 
-/* ---------- Christmas Quiz score board (v9) ---------- */
+/* ---------- Triv Purs score board (v9) ---------- */
 .qrules { text-align: center; font-size: 1.25em; color: var(--muted); margin: 0 0 .7em; }
 .qrules b { color: var(--text); }
 .qrules .plus { color: var(--good); }
@@ -461,3 +461,4 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .safe-btn:active { transform: translateY(6px); box-shadow: 0 4px 0 #0d3c78; }
 .buzz-split > * { box-sizing: border-box; }
 .buzz-split > .buzzer, .buzz-split > .safe-btn { padding: 12px 20px; }
+.buzzer small { font-size: .24em; font-weight: 700; opacity: .95; max-width: 16em; margin-top: .3em; line-height: 1.2; }

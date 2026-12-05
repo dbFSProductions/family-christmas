@@ -1,5 +1,5 @@
 /*
- * Christmas Quiz question bank.
+ * Triv Purs question bank.
  * Format: [question, correct answer, wrong, wrong, wrong]
  * Answers are shuffled when shown. Add your own freely!
  */

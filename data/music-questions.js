@@ -1,5 +1,5 @@
 /*
- * Music Quiz question bank (separate from the Christmas Quiz "Music" category).
+ * Music Quiz question bank (separate from the Triv Purs "Music" category).
  * Format: [question, correct answer, wrong, wrong, wrong]
  */
 const MUSIC_QUIZ_DECADES = [

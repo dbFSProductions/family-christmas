@@ -86,7 +86,7 @@ const speechStub = () => {
   for (const p of phones.slice(2, 6)) await p.close();
   await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000);
 
-  /* ---------- Christmas Quiz, buzz in ---------- */
+  /* ---------- Triv Purs, buzz in ---------- */
   const [bob, mia] = phones.slice(6);
   const pts = () => tv.evaluate(() => Object.fromEntries(Host.players.map(p => [p.name, Host.game.points[p.pid] || 0])));
   const press = async (p, L) => { await sleep(450); await p.click(`[data-opt="${L.charCodeAt(0) - 65}"]`); };

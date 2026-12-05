@@ -19,7 +19,7 @@ const Player = {
   removed: false, // the TV removed us: stay quiet until "Join again"
 
   start(code) {
-    document.title = 'Boxing Day Games';
+    document.title = 'Barnes Family Games';
     this.pid = idStore.get('bdg-pid', null) || makeId();
     idStore.set('bdg-pid', this.pid);
     this.name = idStore.get('bdg-name', '');
@@ -39,7 +39,7 @@ const Player = {
       <div class="player">
         <div class="content">
           <form class="joinform" id="joinForm" autocomplete="off">
-            <div class="title" style="font-size:1.6em">🎄 Boxing Day Games</div>
+            <div class="title" style="font-size:1.6em">🎄 Barnes Family Games</div>
             <label for="nameIn">Your name</label>
             <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>
             <label for="codeIn">Game code (on the TV)</label>
@@ -197,7 +197,7 @@ const Player = {
     this.currentButtons = v.buttons || [];
   },
 
-  /* Christmas Quiz: my points in each category, and the cheeses I've won. */
+  /* Triv Purs: my points in each category, and the cheeses I've won. */
   progressHtml(pr) {
     const cells = pr.cats.map(c => {
       const d = c.delta ? `<span class="pp-delta ${c.delta < 0 ? 'neg' : ''}">${c.delta > 0 ? '+' : '−'}${Math.abs(c.delta)}</span>` : '';
@@ -257,7 +257,7 @@ const Player = {
       ${v.prompt ? `<div class="prompt small">${esc(v.prompt)}</div>` : ''}
       ${v.sub ? `<div class="note">${esc(v.sub)}</div>` : ''}
       <div class="buzz-split">
-        <button class="buzzer" data-buzz>🔔<span>BUZZ!</span></button>
+        <button class="buzzer" data-buzz>🔔<span>BUZZ!</span>${v.buzzSub ? `<small>${esc(v.buzzSub)}</small>` : ''}</button>
         ${(v.buttons || []).map((b, i) => `<button class="safe-btn" data-btn="${i}">${esc(b.label)}${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}
       </div>`);
     this.currentButtons = v.buttons || [];

@@ -1,5 +1,5 @@
 /*
- * "Buzz in" rounds, used by the harder Christmas Quiz and Music Quiz.
+ * "Buzz in" rounds, used by the harder Triv Purs and Music Quiz.
  *
  * The question appears on the TV WITHOUT the answers, and every phone becomes one
  * big buzzer. The first to buzz has 10 seconds to tap the FIRST LETTER of the answer.
@@ -174,6 +174,7 @@ class BuzzRound {
     if (this.passed.has(pid)) return { kind: 'message', emoji: '🤷', head: 'Playing it safe', text: 'The four answers will appear if nobody gets it.' };
     return {
       kind: 'buzzer', title, prompt, action: 'buzz',
+      buzzSub: 'Right first letter: gain 3. Wrong or too slow: lose 1.',
       sub: this.cur ? `${this.name(this.cur)} is answering. Buzz to go next if they get it wrong!` : 'Know it? Buzz!',
       buttons: [{ label: '🛡️ Play it safe', sub: 'Wait for the four answers: +1 if right. No risk of −1.', action: 'pass', style: 'blue' }],
     };

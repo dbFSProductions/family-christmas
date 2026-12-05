@@ -1,4 +1,4 @@
-# Testing before Boxing Day
+# Testing before a games night
 
 The automated check (`tests/e2e.js`, see the bottom of this page) covers the
 connections and game logic in desktop Chrome. Everything below needs **real
@@ -63,7 +63,7 @@ browser and what was on screen.
 
 Set **🔊 Questions + answers** on the TV menu, then:
 
-- [ ] Christmas Quiz: the question and all four answers are read out in full, in a British voice.
+- [ ] Triv Purs: the question and all four answers are read out in full, in a British voice.
 - [ ] Bluff: when voting starts, **every** option is read out, down to "Vote now." *(Chrome's best voices used to stop partway through long speech. It's now read a sentence at a time. Check there are no odd long gaps.)*
 - [ ] Press **☰ Menu** on the TV just after the last person answers a question. The TV stays quiet in the lobby: no answer is read out.
 - [ ] Try **🔇 Off**: nothing is said.
@@ -89,8 +89,8 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 
 Play a short round of each with at least 3 devices:
 
-- [ ] 🎓 Christmas Quiz (quick): the chooser rotates. A right answer is +2 in that category; **6 points wins its cheese**. The TV's **score board** (choosing screen and after each answer) shows every player's points out of 6 per category, with the question's column highlighted and +2 badges. Each phone shows its own six categories. Can you tell from across the room who needs what?
-- [ ] 🧠 Christmas Quiz — buzz in: the TV shows the question **with no answers**, and each phone is one big **BUZZ!** button. Two phones buzz. The first gets the A–Z keypad with a 10-second bar; the second sees "You're next". Tap a wrong letter: −1 in that category, and the keypad moves to the second phone. Let that one run out of time: "Too slow!", −1. Tap **🛡️ Play it safe** on the rest, and the four answers appear, but only on the phones that didn't buzz wrong (right +1). The two wrong buzzers see **"You sit this one out"**. Another question where everyone buzzes wrong goes straight to the answer. Next question: buzz and tap the right letter: +3. Two right buzzes in one category (6 points) win its cheese.
+- [ ] 🎓 Triv Purs (quick): the chooser rotates. A right answer is +2 in that category; **6 points wins its cheese**. The TV's **score board** (choosing screen and after each answer) shows every player's points out of 6 per category, with the question's column highlighted and +2 badges. Each phone shows its own six categories. Can you tell from across the room who needs what?
+- [ ] 🧠 Triv Purs — buzz in: the TV shows the question **with no answers**, and each phone is one big **BUZZ!** button. Two phones buzz. The first gets the A–Z keypad with a 10-second bar; the second sees "You're next". Tap a wrong letter: −1 in that category, and the keypad moves to the second phone. Let that one run out of time: "Too slow!", −1. Tap **🛡️ Play it safe** on the rest, and the four answers appear, but only on the phones that didn't buzz wrong (right +1). The two wrong buzzers see **"You sit this one out"**. Another question where everyone buzzes wrong goes straight to the answer. Next question: buzz and tap the right letter: +3. Two right buzzes in one category (6 points) win its cheese.
 - [ ] Every phone shows the big **BUZZ!** button (a phone with an old copy of the game reloads itself; if it says "This phone has an old copy", close the tab or app fully and reopen the link).
 - [ ] Buzzing feels instant: the phone reacts as your finger touches the button, not when you let go. The letter under your finger is **not** tapped by accident.
 - [ ] 🧠 Music Quiz — buzz in: a right letter +3, wrong or too slow −1 and sit out, a right answer from the four +1 (wrong buzzers don't get the four).

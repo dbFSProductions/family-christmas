@@ -1,5 +1,5 @@
 /*
- * Christmas Quiz — a Trivial Pursuit-style game without the board.
+ * Triv Purs — a Trivial Pursuit-style game without the board.
  * Players take turns choosing a category; EVERYONE answers every question.
  *
  * Points are kept per category. Get 6 points in a category to win its cheese
@@ -18,7 +18,7 @@ class TriviaGame {
     this.h = host;
     this.target = target;
     this.hard = hard;
-    this.title = hard ? 'Christmas Quiz — buzz in' : 'Christmas Quiz';
+    this.title = hard ? 'Triv Purs — buzz in' : 'Triv Purs';
     this.wedges = {};   // pid -> [catId] cheeses won, in the order won
     this.catPts = {};   // pid -> { catId: points }
     this.points = {};   // pid -> total points (only used to break a tie)
@@ -33,8 +33,8 @@ class TriviaGame {
     this.chooser = this.findChooser();
     const N = TriviaGame.NEED;
     Speech.say(hard
-      ? `Christmas Quiz, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
-      : `Christmas Quiz! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
+      ? `Triv Purs, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
+      : `Triv Purs! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
   }
 
   destroy() { clearTimeout(this.revealTimer); this.buzz?.destroy(); }
@@ -189,7 +189,7 @@ class TriviaGame {
       this.over = true;
       this.h.finishGame(this.winners);
       const names = this.winners.map(pid => this.h.player(pid)?.name);
-      Speech.say(`${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} the Christmas Quiz! Congratulations!`);
+      Speech.say(`${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} the Triv Purs! Congratulations!`);
       this.h.update();
       return;
     }

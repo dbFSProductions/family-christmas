@@ -5,9 +5,9 @@
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
-  { id: 'trivia-quick', title: '🎓 Christmas Quiz — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3) },
-  { id: 'trivia-full',  title: '🎓 Christmas Quiz — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6) },
-  { id: 'trivia-hard',  title: '🧠 Christmas Quiz — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true) },
+  { id: 'trivia-quick', title: '🎓 Triv Purs — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3) },
+  { id: 'trivia-full',  title: '🎓 Triv Purs — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6) },
+  { id: 'trivia-hard',  title: '🧠 Triv Purs — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true) },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5) },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16) },
@@ -26,7 +26,7 @@ const Host = {
   _pending: false,
 
   start() {
-    document.title = 'Boxing Day Games — TV';
+    document.title = 'Barnes Family Games — TV';
     const saved = store.get('bdg-host', null);
     this.code = (PARAMS.get('code') || saved?.code || makeCode()).toUpperCase();
     this.players = (saved?.players || []).map(p => ({ ...p, connected: false, lastSeen: 0 }));
@@ -267,7 +267,7 @@ const Host = {
       }
       if (e.target.id === 'azureStylePick') {
         AzureVoice.setStyle(e.target.value);
-        Speech.say('Welcome to the Boxing Day Games! Here comes your next question.', { force: true });
+        Speech.say('Welcome to the Barnes Family Games! Here comes your next question.', { force: true });
         e.target.blur();
         this.update();
       }
@@ -357,7 +357,7 @@ const Host = {
       ? `<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">🎄 Boxing Day Games <span class="ver-inline">${APP_VERSION}</span></div>
+      <div class="brand">🎄 Barnes Family Games <span class="ver-inline">${APP_VERSION}</span></div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
