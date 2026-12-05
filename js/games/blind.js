@@ -144,7 +144,9 @@ class BuzzRound {
       return {
         kind: 'choice', title: `🔔 You buzzed first! ${prize}`, prompt: 'What does the answer start with?',
         layout: 'letters', action: 'letter',
-        countdown: { id: `${this.turnId}`, ms: this.remaining() > 0 ? Blind.SECONDS * 1000 : 0 },
+        // The id must be unique across questions, or a phone keeps the last question's
+        // (finished) timer and shows 0.
+        countdown: { id: `${this.cur}-${this.curStart}`, ms: Blind.SECONDS * 1000 },
         note: 'Ignore “The” or “A”. For a person, their first or last name both count.',
         options: Blind.ALPHABET.map(L => ({ value: L, label: L })),
       };

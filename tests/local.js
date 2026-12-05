@@ -112,13 +112,16 @@ const speechStub = () => {
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
-  await waitFor(() => mia.evaluate(() => !!document.querySelector('[data-buzz]')));
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]')));
   const L2 = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
-  await mia.keyboard.press(' '); // laptop players buzz with the space bar
-  await waitFor(() => mia.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
-  await press(mia, L2);
+  await gran.keyboard.press(' '); // laptop players buzz with the space bar
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
+  await sleep(1500);
+  const left = await gran.evaluate(() => +document.getElementById('countNum')?.textContent);
+  check(left >= 7, `the phone's countdown starts again on the next question (${left} seconds left)`);
+  await press(gran, L2);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'a right letter reveals the answer straight away');
-  check(await tv.evaluate(() => Host.game.W(Host.players.find(p => p.name === 'Mia').pid).includes('geo')), '…and wins the cheese');
+  check(await tv.evaluate(() => Host.game.W(Host.players.find(p => p.name === 'Gran').pid).includes('geo')), '…and wins the cheese');
   await shot(tv, 'tv-reveal');
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
