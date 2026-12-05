@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v20 · 5 Dec 2026';
+const APP_VERSION = 'v21 · 5 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -79,6 +79,7 @@ const Speech = {
     if (!('speechSynthesis' in window)) { this.mode = 'off'; return; }
     this.voiceName = store.get('bdg-voice', '');
     this.rate = store.get('bdg-rate', 0.92);
+    if (this.rate === 1.2) this.setRate(1.3); // Game show used to be 1.2 (v16–v20)
     const pick = () => {
       const all = speechSynthesis.getVoices();
       this.voices = all.filter(v => v.lang && v.lang.toLowerCase().startsWith('en'))

@@ -470,7 +470,7 @@ const Host = {
         <select id="azureVoicePick">${opts || `<option>${esc(A.settings.voice || '')}</option>`}</select>
         <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
         <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.2, '🎤 Game show')}
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
       </div>
       <div class="muted voice-tip mood-row ${A.ok ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
         <button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button></div>`;
@@ -491,7 +491,7 @@ const Host = {
         </select>
         <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
         <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.2, '🎤 Game show')}
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
       </div>
       <div class="muted voice-tip">Edge has the most natural laptop voices. Mac: add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
   },

@@ -74,9 +74,9 @@ function wav() {
   await sleep(500);
   const moodSent = calls.slice(b2).filter(c => c.url.endsWith('/v1')).map(c => c.body);
   check(moodSent.length && moodSent.every(b => b.includes('<mstts:express-as style="cheerful">') && b.includes('xmlns:mstts')), 'choosing a mood sends it to Azure');
-  await tv.click('[data-act=rate][data-val="1.2"]');
+  await tv.click('[data-act=rate][data-val="1.3"]');
   await sleep(500);
-  check(calls.slice(b2).some(c => c.url.endsWith('/v1') && c.body.includes('rate="+20%"')), '🎤 Game show speed is 20% faster');
+  check(calls.slice(b2).some(c => c.url.endsWith('/v1') && c.body.includes('rate="+30%"')), '🎤 Game show speed is 30% faster');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-azure-mood.png` });
   await tv.selectOption('#azureVoicePick', 'en-GB-SoniaNeural');
   await sleep(300);
