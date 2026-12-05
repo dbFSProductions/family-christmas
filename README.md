@@ -52,6 +52,9 @@ The hit list is in `data/hits-1.js` to `data/hits-4.js`. Add a line there if a f
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.
 - Hosting for the files somewhere with an `https://` address (for example GitHub Pages), so that phones can open the link.
 
+## Checking the site has updated
+The TV header, the join screen and the phones' game menu show a small version label (for example *v3 · 5 Dec 2026*). After a change is merged, wait about 10 minutes and reload: if the label hasn't changed, GitHub Pages hasn't caught up yet. Whoever changes the code updates `APP_VERSION` at the top of `js/common.js`.
+
 ## Adding your own questions
 - Quiz questions are in `data/trivia-questions.js`, in the format `['Question?', 'Right answer', 'Wrong', 'Wrong', 'Wrong']`.
 - Music Quiz questions are in `data/music-questions.js`, grouped by decade.

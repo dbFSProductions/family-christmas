@@ -1,5 +1,11 @@
 /* Shared helpers used by both the TV (host) and the players. */
 
+/* Shown small on the TV and phones, so you can tell when GitHub Pages has the new
+   version (reload the page if it still shows the old one).
+   Change this whenever you publish a change. */
+const APP_VERSION = 'v3 · 5 Dec 2026';
+const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
+
 const $ = (sel, root = document) => root.querySelector(sel);
 
 function esc(s) {

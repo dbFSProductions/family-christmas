@@ -15,6 +15,7 @@
           <small>Phones, iPad or laptops — one each</small></button>
       </div>
       ${InstallHelp.buttonHtml()}
+      ${versionHtml()}
     </div>`;
   $('#goHost').onclick = () => { location.search = '?host' + local; };
   $('#goJoin').onclick = () => { location.search = '?join' + local; };

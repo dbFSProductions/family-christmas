@@ -321,3 +321,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .joinbox .code { font-size: 2.6em; }
 .section-h.row .btn { text-transform: none; letter-spacing: 0; }
 .chip .status.neg { color: var(--bad); }
+
+/* ---------- Version label ---------- */
+.ver { text-align: center; color: var(--muted); font-size: .75rem; opacity: .8; }
+.ver-inline { font-size: .55em; font-weight: 600; color: var(--muted); margin-left: .4em; }

@@ -284,7 +284,7 @@ const Host = {
       ? `<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">🎄 Boxing Day Games</div>
+      <div class="brand">🎄 Boxing Day Games <span class="ver-inline">${APP_VERSION}</span></div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>

@@ -47,6 +47,7 @@ const Player = {
             ${error ? `<div style="color:var(--bad);font-weight:700">${esc(error)}</div>` : ''}
             <button class="pbig" type="submit">Join the game ▶</button>
             ${InstallHelp.buttonHtml()}
+            ${versionHtml()}
           </form>
         </div>
       </div>`;
@@ -183,7 +184,7 @@ const Player = {
       <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
-      ${v.install ? InstallHelp.buttonHtml() : ''}`);
+      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`);
     this.currentButtons = v.buttons || [];
   },
 
