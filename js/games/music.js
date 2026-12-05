@@ -689,24 +689,25 @@ class MusicGame {
             <b>${L.files.length.toLocaleString()}</b> music files.</p>
           <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
         </div>
-        <div class="box">
+        <div class="box tune-opts"><div>
           <div><b>Which songs?</b></div>
           <div class="opt-group">${opt('mode', 'hits', '⭐ Big hits only', this.mode)}${opt('mode', 'any', '🎲 Anything in the folder', this.mode)}</div>
           <div style="margin-top:.8em"><b>How to play</b></div>
           <div class="opt-group">${opt('style', 'ladder', '⏱ Quickest wins: a tiny clip, then longer', this.style)}${opt('style', 'classic', '🎧 Classic: a 20-second clip', this.style)}</div>
           ${this.ladder ? `<div style="margin-top:.8em"><b>First clip</b></div>
           <div class="opt-group">${opt('firstClip', 'half', '½ second (hard)', this.firstClip)}${opt('firstClip', 'one', '1 second', this.firstClip)}</div>` : ''}
+          </div><div>
           ${this.mode === 'hits'
-            ? `<div style="margin-top:.8em"><b>Which decades?</b></div><div class="opt-group">${decadeBtns}</div>`
+            ? `<div><b>Which decades?</b></div><div class="opt-group">${decadeBtns}</div>`
             : `<p class="muted" style="margin:.4em 0 0">Random songs from a sample of ${L.readSet.size} files — expect some surprises!
                  <button class="btn small" data-act="scanMore">➕ Sample 400 more</button></p>`}
           <div style="margin-top:.8em"><b>Play each song from…</b></div>
           <div class="opt-group">${opt('startAt', 'intro', 'The start (intro)', this.startAt)}${opt('startAt', 'middle', 'The middle (chorus-ish)', this.startAt)}</div>
           <div style="margin-top:.8em"><b>How many songs?</b></div>
           <div class="opt-group">${[5, 10, 15, 20].map(n => opt('rounds', n, n, this.rounds)).join('')}</div>
-        </div>
+        </div></div>
         ${enough ? '' : `<div class="box" style="background:#6b2f2f">Not enough songs with that setting (${pool}) — choose more decades or “Anything in the folder”.</div>`}
-        <div class="actions"><button class="btn primary" data-act="begin" ${enough ? 'data-primary' : 'disabled'}>▶ Start Name That Tune</button></div>`;
+        <div class="actions tune-start"><button class="btn primary" data-act="begin" ${enough ? 'data-primary' : 'disabled'}>▶ Start Name That Tune</button></div>`;
     }
     return `<div class="stage-title" style="font-size:2em">🎵 Name That Tune</div><div class="setup">${body}</div>`;
   }

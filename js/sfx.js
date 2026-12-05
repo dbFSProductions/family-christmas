@@ -7,7 +7,7 @@
 const Sfx = {
   ctx: null,
   log: [],      // what was played, for the tests
-  volume: 1,
+  volume: 0.55, // overall loudness of the sound effects (1 = full)
 
   ac() {
     if (!this.ctx) {
