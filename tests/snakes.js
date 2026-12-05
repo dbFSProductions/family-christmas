@@ -91,7 +91,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
-  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[1] = 5; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
+  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[1] = 3; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
@@ -99,23 +99,23 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await gran.click('[data-opt="0"]');
   check(await waitFor(() => G(bid => Host.game.P(bid)[1] === 0, bid), 6000), "Gran lands on Ben's square and Ben's piece goes home");
 
-  // Snake: square 12 slides to 5.
+  // Snake: square 15 slides to 3.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 10; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid]);
+  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 13; g.nextDice = [2]; g.phase = 'roll'; Host.update(); }, [gid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 5, gid), 6000), 'the snake on 12 slides down to 5');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 3, gid), 6000), 'the snake on 15 slides down to 3');
 
-  // Bounce: from 44, a 5 goes up to 48 and back 1 to 47… which is a snake down to 34.
+  // Bounce: from 44, a 5 goes up to 48 and back 1 to 47… which is a snake down to 35.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
   await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 44; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   check(await G(() => Host.game.moves[0].to === 47 && Host.game.moves[0].note.includes('bounces')), 'an overshoot bounces back from the finish');
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 34, gid), 8000), '…and the snake on 47 takes it to 34');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 35, gid), 8000), '…and the snake on 47 takes it to 35');
 
   // Win: piece 2 already finished, piece 1 on 44 rolls a 4.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
@@ -173,6 +173,14 @@ async function waitFor(fn, ms = 15000, step = 100) {
       check(await fit(), `8 players, ${ph}, ${w}×${h}: everything fits, and 16 pieces stay inside square 1`);
     }
   }
+
+  // Quick game: the first piece to the finish wins.
+  await tv.evaluate(() => Host.startGame('snakes-quick'));
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+  await G(() => { const g = Host.game; g.P(g.turnPid)[0] = 44; g.nextDice = [4]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await waitFor(() => G(() => Host.game.phase === 'choose'));
+  await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
+  check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000), 'quick game: one piece at the finish wins');
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();

@@ -14,7 +14,8 @@
  *  - safe: nobody can be knocked off it (nor off start or the finish).
  * Land where an opponent's piece is (unless it's safe) and it goes back home.
  * On a question square that only happens if you answer correctly.
- * The first player with both pieces at the finish wins.
+ * Full game: the first player with both pieces at the finish wins.
+ * Quick game: the first to get either piece to the finish wins.
  */
 const SNAKES_COLS = 8, SNAKES_ROWS = 6;
 const SNAKES_END = SNAKES_COLS * SNAKES_ROWS; // 48
@@ -26,12 +27,12 @@ const SNAKES_BOARD = (() => {
   const snake = to => ({ t: 'snake', to });
   const ladder = to => ({ t: 'ladder', to });
   return [null,
-    /*  1– 8 */ S.start, q('geo'), ladder(14), q('tv'), S.plain, q('hist'), S.again, q('music'),
-    /*  9–16 */ S.plain, q('sci'), q('sport'), snake(5), q('geo'), S.safe, q('tv'), q('hist'),
-    /* 17–24 */ q('music'), S.plain, S.again, q('sci'), S.safe, q('sport'), ladder(39), q('geo'),
-    /* 25–32 */ snake(9), q('tv'), q('hist'), q('music'), ladder(45), q('sci'), snake(18), q('sport'),
-    /* 33–40 */ q('geo'), S.safe, q('tv'), q('hist'), snake(21), q('music'), S.plain, S.again,
-    /* 41–48 */ q('sci'), S.safe, q('sport'), q('geo'), S.plain, q('tv'), snake(34), S.end,
+    /*  1– 8 */ S.start, q('geo'), S.plain, ladder(18), q('tv'), q('hist'), S.again, q('music'),
+    /*  9–16 */ q('sci'), q('sport'), S.safe, q('geo'), q('tv'), q('hist'), snake(3), q('music'),
+    /* 17–24 */ q('sci'), S.plain, S.plain, q('sport'), S.again, ladder(37), S.safe, q('geo'),
+    /* 25–32 */ q('tv'), snake(11), q('hist'), q('music'), q('sci'), ladder(44), q('sport'), q('geo'),
+    /* 33–40 */ snake(19), q('tv'), S.plain, q('hist'), S.safe, S.again, q('music'), snake(23),
+    /* 41–48 */ q('sci'), S.safe, q('sport'), S.plain, q('geo'), q('tv'), snake(35), S.end,
   ];
 })();
 
@@ -43,9 +44,10 @@ function snakesCell(n) {
 }
 
 class SnakesGame {
-  constructor(host) {
+  constructor(host, need = 2) {
+    this.need = need;   // pieces at the finish to win: 1 (quick) or 2 (full)
     this.h = host;
-    this.title = 'Snakes & Questions';
+    this.title = need === 1 ? 'Snakes & Questions — quick' : 'Snakes & Questions';
     this.pieces = {};    // pid -> [pos, pos]; 0 = at home, 48 = finished
     this.phase = 'intro';
     this.dice = null;
@@ -54,7 +56,7 @@ class SnakesGame {
     this.winners = [];
     this.over = false;
     this.turnPid = null;
-    Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. A one or two brings a piece out of home. Land on someone and they go back home. Get both pieces to the finish to win.`, { finish: true });
+    Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. A one or two brings a piece out of home. Land on someone and they go back home. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
     this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 4000);
   }
 
@@ -216,7 +218,7 @@ class SnakesGame {
       lines.push(`${who} sends ${names} back home!`);
     }
     if (at === SNAKES_END) {
-      const done = this.P(pid).every(p => p === SNAKES_END);
+      const done = this.P(pid).filter(p => p === SNAKES_END).length >= this.need;
       if (done) return this.finish(pid);
       this.msg = `${this.msg ? this.msg + ' ' : ''}🏁 ${who} has a piece at the finish!`;
       lines.push(`${who} has a piece at the finish!`);
@@ -240,7 +242,7 @@ class SnakesGame {
     this.over = true;
     this.winners = [pid];
     this.h.finishGame(this.winners);
-    Speech.say(`${this.name(pid)} has both pieces at the finish and wins Snakes and Questions!`);
+    Speech.say(`${this.name(pid)} ${this.need === 1 ? 'reaches the finish' : 'has both pieces at the finish'} and wins Snakes and Questions!`);
     this.h.update();
   }
 
@@ -338,12 +340,14 @@ class SnakesGame {
 
   /* Snakes and ladders drawn over the board, in units of one square. */
   overlaySvg() {
-    // Each runs straight up its column, down the right-hand side, so the squares' icons stay clear.
-    const at = n => { const { c, row } = snakesCell(n); return [c + 0.76, row + 0.5]; };
+    const at = n => { const { c, row } = snakesCell(n); return [c + 0.5, row + 0.5]; };
     let out = '';
     SNAKES_BOARD.forEach((s, n) => {
       if (!s || (s.t !== 'snake' && s.t !== 'ladder')) return;
-      const [x1, y1] = at(n), [x2, y2] = at(s.to);
+      let [x1, y1] = at(n), [x2, y2] = at(s.to);
+      // Start and end a little way in from each square's middle, so its icon stays clear.
+      const ux = (x2 - x1) / Math.hypot(x2 - x1, y2 - y1), uy = (y2 - y1) / Math.hypot(x2 - x1, y2 - y1);
+      x1 += ux * 0.3; y1 += uy * 0.3; x2 -= ux * 0.3; y2 -= uy * 0.3;
       const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
       if (s.t === 'ladder') {
         const w = 0.11;
@@ -356,11 +360,11 @@ class SnakesGame {
         out += `<g class="ladder"><line x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
           <line x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>${rungs}</g>`;
       } else {
-        const a = 0.14;
+        const a = 0.28;
         const c1 = [x1 + dx / 3 + nx * a, y1 + dy / 3 + ny * a], c2 = [x1 + 2 * dx / 3 - nx * a, y1 + 2 * dy / 3 - ny * a];
         const d = `M${x1},${y1} C${c1} ${c2} ${x2},${y2}`;
         out += `<g class="snake"><path class="body" d="${d}"/><path class="stripe" d="${d}"/>
-          <circle class="head" cx="${x1}" cy="${y1}" r="0.1"/></g>`;
+          <circle class="head" cx="${x1}" cy="${y1}" r="0.12"/></g>`;
       }
     });
     return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS} ${SNAKES_ROWS}" preserveAspectRatio="none">${out}</svg>`;
@@ -433,7 +437,7 @@ class SnakesGame {
     if (this.phase === 'over') {
       return `<div class="confetti">🐍🎉🪜</div>
         <div class="winner">${esc(this.name(this.winners[0]))} wins!</div>
-        <div class="stage-sub">Both pieces home at the finish.</div>
+        <div class="stage-sub">${this.need === 1 ? 'First to the finish.' : 'Both pieces home at the finish.'}</div>
         ${this.h.overActionsHtml()}`;
     }
     return `<div class="sl">
@@ -469,7 +473,7 @@ class SnakesGame {
     const who = this.name(this.turnPid);
     const where = this.whereText(p.pid);
     if (this.phase === 'intro') return { kind: 'message', emoji: '🐍', head: 'Snakes & Questions', text: 'Get ready to roll…' };
-    if (this.phase === 'over') return this.h.overView(this.winners, p, 'Both pieces at the finish wins.');
+    if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First piece to the finish wins.' : 'Both pieces at the finish wins.');
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       if (me) {
