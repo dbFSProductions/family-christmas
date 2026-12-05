@@ -446,3 +446,7 @@ button.qb-cat:hover { filter: brightness(1.12); transform: translateY(-1px); }
 .mb-fill { position: static; flex: none; align-self: stretch; }
 .mb-score { min-width: 0; margin-left: .35em; justify-content: flex-start; font-size: 1.35em; }
 .mb-scale { text-align: center; color: var(--muted); font-size: .8em; padding: 0 .4em; }
+
+.mood-row { display: flex; align-items: center; flex-wrap: wrap; gap: .2em .5em; }
+.mood-row .mood-l { color: var(--text); font-size: 1.15em; }
+.mood-row select { font-size: 1.1em; }

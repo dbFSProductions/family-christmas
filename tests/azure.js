@@ -37,7 +37,7 @@ function wav() {
     if (req.url().endsWith('/voices/list')) {
       return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify([
         { ShortName: 'en-GB-SoniaNeural', LocalName: 'Sonia', Locale: 'en-GB', Gender: 'Female' },
-        { ShortName: 'en-GB-RyanNeural', LocalName: 'Ryan', Locale: 'en-GB', Gender: 'Male' },
+        { ShortName: 'en-GB-RyanNeural', LocalName: 'Ryan', Locale: 'en-GB', Gender: 'Male', StyleList: ['cheerful', 'chat'] },
         { ShortName: 'en-US-JennyNeural', LocalName: 'Jenny', Locale: 'en-US', Gender: 'Female' },
         { ShortName: 'fr-FR-DeniseNeural', LocalName: 'Denise', Locale: 'fr-FR', Gender: 'Female' },
       ]) });
@@ -67,6 +67,20 @@ function wav() {
   const sent = calls.slice(before).filter(c => c.url.endsWith('/v1')).map(c => c.body);
   check(sent.length && sent.every(b => b.includes('en-GB-RyanNeural')) && sent.some(b => b.includes('This is my voice.')), 'picking a voice speaks with it through Azure');
   check(await tv.evaluate(() => window.__said.length === 0), 'the laptop voice stays quiet while Azure works');
+  // Moods: Ryan has some, so a Mood list appears.
+  check(await waitFor(() => tv.evaluate(() => document.querySelectorAll('#azureStylePick option').length === 3)), 'a voice with moods shows a Mood list (Normal, Cheerful, Chat)');
+  const b2 = calls.length;
+  await tv.selectOption('#azureStylePick', 'cheerful');
+  await sleep(500);
+  const moodSent = calls.slice(b2).filter(c => c.url.endsWith('/v1')).map(c => c.body);
+  check(moodSent.length && moodSent.every(b => b.includes('<mstts:express-as style="cheerful">') && b.includes('xmlns:mstts')), 'choosing a mood sends it to Azure');
+  await tv.click('[data-act=rate][data-val="1.2"]');
+  await sleep(500);
+  check(calls.slice(b2).some(c => c.url.endsWith('/v1') && c.body.includes('rate="+20%"')), '🎤 Game show speed is 20% faster');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-azure-mood.png` });
+  await tv.selectOption('#azureVoicePick', 'en-GB-SoniaNeural');
+  await sleep(300);
+  check(await tv.evaluate(() => !document.querySelector('#azureStylePick') && !AzureVoice.settings.style), "a voice without moods hides the list and drops the mood");
   // Reload: the key is remembered.
   await tv.reload();
   check(await waitFor(() => tv.evaluate(() => AzureVoice.ok && !!document.querySelector('#azureVoicePick'))), 'after a reload the key and voice are remembered');

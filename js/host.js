@@ -265,6 +265,12 @@ const Host = {
         e.target.blur();
         this.update();
       }
+      if (e.target.id === 'azureStylePick') {
+        AzureVoice.setStyle(e.target.value);
+        Speech.say('Welcome to the Boxing Day Games! Here comes your next question.', { force: true });
+        e.target.blur();
+        this.update();
+      }
       if (e.target.id === 'azureVoicePick') {
         AzureVoice.setVoice(e.target.value);
         Speech.say('Hello! This is my voice.', { force: true });
@@ -447,7 +453,16 @@ const Host = {
         <div class="muted voice-tip">${A.status ? esc(A.status) + ' ' : ''}From your Speech resource in the Azure portal ▸ Keys and Endpoint.
           The key is kept only in this laptop's browser.</div>`;
     }
-    const opts = A.voices.map(v => `<option value="${esc(v.name)}" ${v.name === A.settings.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    const opts = A.voices.map(v => `<option value="${esc(v.name)}" ${v.name === A.settings.voice ? 'selected' : ''}>${esc(v.label)}${v.styles.length ? ' 🎭' : ''}</option>`).join('');
+    const styles = A.styles();
+    const nice = st => st.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+    // The mood list shares a line with the status, so the menu still fits on the TV.
+    const mood = styles.length ? `
+        <label for="azureStylePick" class="mood-l">Mood</label>
+        <select id="azureStylePick" title="Try Excited or Cheerful with 🎤 Game show">
+          <option value="" ${A.settings.style ? '' : 'selected'}>Normal</option>
+          ${styles.map(st => `<option value="${esc(st)}" ${st === A.settings.style ? 'selected' : ''}>${esc(nice(st))}</option>`).join('')}
+        </select>` : '';
     return `
       <div class="row voice-row">
         <label for="azureVoicePick">Voice</label>
@@ -455,9 +470,9 @@ const Host = {
         <select id="azureVoicePick">${opts || `<option>${esc(A.settings.voice || '')}</option>`}</select>
         <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
         <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.2, '🎤 Game show')}
       </div>
-      <div class="muted voice-tip ${A.ok ? '' : 'warn'}">${esc(A.status)}
+      <div class="muted voice-tip mood-row ${A.ok ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
         <button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button></div>`;
   },
 
@@ -476,7 +491,7 @@ const Host = {
         </select>
         <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
         <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.2, '🎤 Game show')}
       </div>
       <div class="muted voice-tip">Edge has the most natural laptop voices. Mac: add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
   },

@@ -8,8 +8,8 @@
  * voice is used instead, so the game never goes silent.
  */
 const AzureVoice = {
-  settings: null,  // { region, key, voice }
-  voices: [],      // [{ name, label, locale }]
+  settings: null,  // { region, key, voice, style }
+  voices: [],      // [{ name, label, locale, styles }]
   status: '',      // shown on the TV menu
   ok: false,       // the key has worked
   cache: new Map(),
@@ -57,6 +57,16 @@ const AzureVoice = {
 
   setVoice(name) {
     this.settings.voice = name;
+    if (!this.styles().includes(this.settings.style)) this.settings.style = '';
+    store.set('bdg-azure', this.settings);
+    this.cache.clear();
+  },
+
+  /* Speaking styles ("moods") the chosen voice has, e.g. cheerful, excited.
+     Only some voices have them; the rest just have the normal style. */
+  styles() { return this.voices.find(v => v.name === this.settings?.voice)?.styles || []; },
+  setStyle(style) {
+    this.settings.style = style;
     store.set('bdg-azure', this.settings);
     this.cache.clear();
   },
@@ -72,7 +82,7 @@ const AzureVoice = {
       const list = await r.json();
       this.voices = list
         .filter(v => /^en-/.test(v.Locale) && /neural/i.test(v.ShortName))
-        .map(v => ({ name: v.ShortName, locale: v.Locale, label: `${v.LocalName || v.DisplayName} (${v.Locale}, ${v.Gender === 'Female' ? 'F' : v.Gender === 'Male' ? 'M' : '–'})` }))
+        .map(v => ({ name: v.ShortName, locale: v.Locale, styles: v.StyleList || [], label: `${v.LocalName || v.DisplayName} (${v.Locale}, ${v.Gender === 'Female' ? 'F' : v.Gender === 'Male' ? 'M' : '–'})` }))
         .sort((a, b) => (b.locale === 'en-GB') - (a.locale === 'en-GB') || a.locale.localeCompare(b.locale) || a.label.localeCompare(b.label));
       if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = (this.voices.find(v => v.locale === 'en-GB') || this.voices[0])?.name;
       this.ok = true;
@@ -92,12 +102,15 @@ const AzureVoice = {
     const v = this.settings.voice || 'en-GB-SoniaNeural';
     const lang = v.slice(0, 5);
     const rate = Math.round((Speech.rate - 1) * 100);
-    return `<speak version="1.0" xml:lang="${lang}"><voice name="${v}"><prosody rate="${rate >= 0 ? '+' : ''}${rate}%">${x(text)}</prosody></voice></speak>`;
+    let inner = `<prosody rate="${rate >= 0 ? '+' : ''}${rate}%">${x(text)}</prosody>`;
+    const style = this.settings.style;
+    if (style && this.styles().includes(style)) inner = `<mstts:express-as style="${x(style)}">${inner}</mstts:express-as>`;
+    return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${lang}"><voice name="${v}">${inner}</voice></speak>`;
   },
 
   /* Get the audio for one piece of text (remembered, so "Read again" is instant). */
   fetchAudio(text) {
-    const key = `${this.settings.voice}|${Speech.rate}|${text}`;
+    const key = `${this.settings.voice}|${this.settings.style || ''}|${Speech.rate}|${text}`;
     if (!this.cache.has(key)) {
       const p = fetch(`${this.base()}/v1`, {
         method: 'POST',
