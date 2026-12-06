@@ -13,6 +13,8 @@
  */
 const Dice3D = {
   state: 'idle',   // idle → loading → ready, or failed
+  error: '',       // why it failed, in words (shown on 3d-test.html)
+  onState: null,   // optional: called when the state changes
   get ready() { return this.state === 'ready'; },
 
   /* Fetch Three.js and build the scene once. Safe to call more than once. */
@@ -21,10 +23,11 @@ const Dice3D = {
     this.state = 'loading';
     const s = document.createElement('script');
     s.src = 'vendor/three-dice.min.js?v=29';
+    const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.state = 'failed'; this.onState?.(); };
     s.onload = () => {
-      try { this.init(); this.state = 'ready'; } catch (e) { console.warn('3D dice unavailable:', e.message); this.state = 'failed'; }
+      try { this.init(); this.state = 'ready'; this.onState?.(); } catch (e) { fail(e.message || String(e)); }
     };
-    s.onerror = () => { this.state = 'failed'; };
+    s.onerror = () => fail("couldn't download Three.js (vendor/three-dice.min.js)");
     document.head.append(s);
   },
 
