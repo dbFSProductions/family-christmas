@@ -23,7 +23,7 @@ const Dice3D = {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     const s = document.createElement('script');
-    s.src = 'vendor/three-dice.min.js?v=33';
+    s.src = 'vendor/three-dice.min.js?v=34';
     const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.state = 'failed'; this.onState?.(); };
     s.onload = () => {
       try { this.init(); this.state = 'ready'; this.onState?.(); } catch (e) { fail(e.message || String(e)); }
