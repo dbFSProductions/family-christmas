@@ -143,6 +143,9 @@ class BuzzRound {
   playersChanged() {
     if (this.done) return;
     if (this.cur && !this.g.h.player(this.cur)?.connected) { this.cur = null; this.nextTurn(); return; }
+    // Take anyone who has gone off the list of who's next, so the TV doesn't wait on them.
+    const here = new Set(this.players().map(p => p.pid));
+    this.queue = this.queue.filter(pid => here.has(pid));
     this.checkAllOut();
   }
 
@@ -158,7 +161,9 @@ class BuzzRound {
         layout: 'letters', action: 'letter',
         // The id must be unique across questions, or a phone keeps the last question's
         // (finished) timer and shows 0.
-        countdown: { id: `${this.cur}-${this.curStart}`, ms: Blind.SECONDS * 1000 },
+        // left: what's left on the TV's clock as this is sent, so a phone that only gets
+        // it a few seconds late (it was reconnecting) doesn't start a fresh 10 seconds.
+        countdown: { id: `${this.cur}-${this.curStart}`, ms: Blind.SECONDS * 1000, left: this.remaining() },
         note: 'Ignore “The” or “A”. For a person, their first or last name both count.',
         options: Blind.ALPHABET.map(L => ({ value: L, label: L })),
       };

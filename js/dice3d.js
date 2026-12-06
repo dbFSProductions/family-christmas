@@ -1,10 +1,10 @@
 /*
- * A 3D dice for Snakes & Questions on the TV, drawn with Three.js.
+ * A 3D dice for Snakes & Questions, drawn with Three.js, on the TV and the phones.
  *
- * Only the TV loads Three.js (vendor/three-dice.min.js, about 540 KB), and only
- * once a Snakes game starts, so the phones never download it. If it can't load
- * or the laptop has no WebGL, Dice3D.ready stays false and the game shows the
- * flat dice picture as before.
+ * Three.js (vendor/three-dice.min.js, about 540 KB) is only downloaded once a
+ * Snakes game starts: by the TV, and by each phone when the game's first screen
+ * reaches it. If it can't load, or the device has no WebGL 2 (or loses it), Dice3D.ready
+ * is false and the game shows the flat dice picture instead.
  *
  * The roll is scripted, not simulated: the dice is already turned to land on the
  * number the game rolled, then spun back along its path so that it tumbles in,
@@ -12,27 +12,32 @@
  * the whole screen, outside the part the host redraws, so redraws don't stop it.
  */
 const Dice3D = {
+  V: (document.currentScript?.src.match(/[?&]v=([^&]+)/) || [])[1] || '',
   state: 'idle',   // idle → loading → ready, or failed
   error: '',       // why it failed, in words (shown on 3d-test.html)
   onState: null,   // optional: called when the state changes
-  rolls: 0,        // how many rolls so far, for giving each roll its own id
   get ready() { return this.state === 'ready'; },
+  setState(st) { if (this.state !== st) { this.state = st; this.onState?.(); } },
 
   /* Fetch Three.js and build the scene once. Safe to call more than once. */
   load() {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     const s = document.createElement('script');
-    s.src = 'vendor/three-dice.min.js?v=34';
-    const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.state = 'failed'; this.onState?.(); };
-    s.onload = () => {
-      try { this.init(); this.state = 'ready'; this.onState?.(); } catch (e) { fail(e.message || String(e)); }
-    };
-    s.onerror = () => fail("couldn't download Three.js (vendor/three-dice.min.js)");
+    // The same ?v= this file was loaded with (from index.html or 3d-test.html), so a new version fetches it afresh.
+    s.src = `vendor/three-dice.min.js?v=${this.V}`;
+    const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.setState('failed'); };
     // If the file downloads but the browser can't run it, keep the browser's own error message.
     const onErr = e => { if ((e.filename || '').includes('three-dice')) this.scriptError = e.message; };
     window.addEventListener('error', onErr);
-    s.addEventListener('load', () => window.removeEventListener('error', onErr));
+    s.onload = () => {
+      window.removeEventListener('error', onErr);
+      try { this.init(); this.setState('ready'); } catch (e) { fail(e.message || String(e)); }
+    };
+    s.onerror = () => {
+      window.removeEventListener('error', onErr);
+      fail(this.scriptError ? `this browser couldn't run Three.js (${this.scriptError})` : "couldn't download Three.js (vendor/three-dice.min.js)");
+    };
     document.head.append(s);
   },
 
@@ -55,6 +60,16 @@ const Dice3D = {
     cv.setAttribute('aria-hidden', 'true');
     cv.append(renderer.domElement);
     document.body.append(cv);
+    // A phone that locks or switches apps can lose the GPU. Go back to the flat dice
+    // until it comes back (preventDefault lets it come back).
+    renderer.domElement.addEventListener('webglcontextlost', e => {
+      e.preventDefault();
+      this.stop();
+      if (this.state === 'ready') this.setState('lost');
+    });
+    renderer.domElement.addEventListener('webglcontextrestored', () => {
+      if (this.state === 'lost') this.setState('ready');
+    });
 
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(30, 1, 0.1, 100);
@@ -120,13 +135,16 @@ const Dice3D = {
 
   resize() {
     if (!this.renderer) return;
-    const w = window.innerWidth, h = window.innerHeight;
+    // The layer's own size (it fills the screen): on a phone, window.innerHeight and
+    // 100vh can differ while the browser's toolbars come and go.
+    const w = this.cv.clientWidth || window.innerWidth, h = this.cv.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Keep the dice about the same size on a tall screen as a wide one.
-    this.camera.fov = w / h < 1 ? 30 / Math.max(0.55, w / h) : 30;
+    // On a tall screen (a phone) widen the view less than the screen narrows, so the
+    // dice stays a good size: it then fills about a third of the phone's width.
+    this.camera.fov = w / h < 1 ? 30 / Math.max(0.75, w / h) : 30;
     this.camera.updateProjectionMatrix();
-    if (this.roll_) this.draw();
+    if (this.raf && this.roll_) this.draw();   // only while it's showing
   },
 
   /*
@@ -135,8 +153,9 @@ const Dice3D = {
    */
   roll(id, value, ms = 1100) {
     if (!this.ready || (this.roll_ && this.roll_.id === id)) return;
+    const face = this.FACES.indexOf(+value);
+    if (face < 0) return;
     const T = this.T, up = new T.Vector3(0, 1, 0);
-    const face = this.FACES.indexOf(value);
     // Turn the dice so that face points up, then a little about the vertical for a natural look.
     const final = new T.Quaternion().setFromUnitVectors(new T.Vector3(...this.NORMALS[face]), up);
     final.premultiply(new T.Quaternion().setFromAxisAngle(up, (Math.random() - 0.5) * 0.7));
@@ -154,6 +173,9 @@ const Dice3D = {
     this.roll_ = { id, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0 };
     this.cv.classList.remove('fade');
     this.cv.classList.add('on');
+    // While it rolls, the page hides its own flat picture of the result (see style.css).
+    document.body.classList.add('dice3d-on');
+    this.resize();                // the layer was hidden, so it may not have been measured at this size
     this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     // Whatever happens to the frames, never stay up longer than this.
     clearTimeout(this.safety);
@@ -166,6 +188,7 @@ const Dice3D = {
     if (!this.raf || !this.roll_ || this.roll_.hiding) return;
     this.roll_.hiding = true;
     this.cv.classList.add('fade');
+    document.body.classList.remove('dice3d-on');
     clearTimeout(this.safety);
     this.safety = setTimeout(() => this.stop(), 400);
   },
@@ -173,6 +196,7 @@ const Dice3D = {
   stop() {
     clearTimeout(this.safety);
     this.cv?.classList.remove('on', 'fade');
+    document.body.classList.remove('dice3d-on');
     cancelAnimationFrame(this.raf);
     this.raf = 0;
   },
@@ -180,6 +204,7 @@ const Dice3D = {
   tick() {
     this.raf = requestAnimationFrame(now => {
       const r = this.roll_;
+      if (!r) { this.raf = 0; return; }
       if (r.t < r.ms) {
         if (r.last) r.t = Math.min(r.ms, r.t + Math.min(this.STEP, now - r.last));
         r.last = now;

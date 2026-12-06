@@ -39,7 +39,8 @@ const Net = (() => {
         let pid = null;
         conn.on('data', msg => {
           if (!msg || typeof msg !== 'object') return;
-          if (msg.type === 'hello' && msg.pid) {
+          // One player per connection: a second hello with a different id is ignored.
+          if (msg.type === 'hello' && msg.pid && (!pid || pid === String(msg.pid))) {
             pid = String(msg.pid);
             const old = byPid.get(pid);
             // Point the player at the new connection first: closing the old one can fire its
@@ -100,6 +101,7 @@ const Net = (() => {
 
     let peer = null;
     let conn = null;
+    let attempt = null;   // a connection still being set up (its own 9-second timeout ends it)
     let retryTimer = null;
     let stopped = false;
 
@@ -115,38 +117,53 @@ const Net = (() => {
         return scheduleRetry(2000);
       }
       if (peer && !peer.destroyed && !peer.open) return; // still opening; 'open' will call back
-      peer = new Peer(PEER_OPTS);
-      peer.on('open', () => { if (!stopped) cb(); });
-      peer.on('disconnected', () => scheduleRetry(2000));
-      peer.on('error', err => {
-        if (stopped) return;
+      // Each handler checks this is still the current peer: a late event from one that
+      // has been replaced mustn't disturb its replacement.
+      const p = peer = new Peer(PEER_OPTS);
+      const mine = () => peer === p && !stopped;
+      p.on('open', () => { if (mine()) cb(); });
+      p.on('disconnected', () => { if (mine()) scheduleRetry(2000); });
+      p.on('error', err => {
+        if (!mine()) return;
         console.warn('Player peer error', err.type, err);
         if (err.type === 'peer-unavailable') onStatus('nohost');
         else onStatus('offline');
         if (['network', 'server-error', 'socket-error', 'socket-closed', 'browser-incompatible'].includes(err.type)) {
-          try { peer.destroy(); } catch { /* ignore */ }
           peer = null;
+          try { p.destroy(); } catch { /* ignore */ }
         }
         scheduleRetry(3000);
       });
     }
 
+    /* Drop the current connection without it counting as a new disconnection. */
+    function drop() {
+      const old = conn;
+      conn = null;
+      attempt = null;
+      if (old) { try { old.close(); } catch { /* ignore */ } }
+    }
+
     function connect() {
       if (stopped) return;
-      if (conn && conn.open) return;
+      // Already connected, or a connection is still being set up (WebRTC can take a few
+      // seconds): don't close it to start another.
+      if (conn && (conn.open || conn === attempt)) return;
       onStatus('connecting');
       ensurePeer(() => {
-        if (conn) { try { conn.close(); } catch { /* ignore */ } }
+        if (stopped || (conn && (conn.open || conn === attempt))) return;
+        drop();
         const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
-        conn = c;
+        conn = attempt = c;
         // Each handler checks it still belongs to the current connection: an older attempt
         // that opens, closes or times out late must not disturb a newer one.
         const current = () => conn === c && !stopped;
-        const openTimer = setTimeout(() => { if (current() && !c.open) { try { c.close(); } catch { /* ignore */ } scheduleRetry(500); } }, 9000);
-        c.on('open', () => { clearTimeout(openTimer); if (!current()) return; onStatus('open'); onOpen(); });
+        const settle = () => { clearTimeout(openTimer); if (attempt === c) attempt = null; };
+        const openTimer = setTimeout(() => { if (current() && !c.open) { drop(); scheduleRetry(500); } }, 9000);
+        c.on('open', () => { settle(); if (!current()) return; onStatus('open'); onOpen(); });
         c.on('data', msg => { if (current()) onMessage(msg); });
-        c.on('close', () => { clearTimeout(openTimer); if (current()) { onClose(); scheduleRetry(1500); } });
-        c.on('error', () => { clearTimeout(openTimer); if (current()) { onClose(); scheduleRetry(1500); } });
+        c.on('close', () => { settle(); if (current()) { conn = null; onClose(); scheduleRetry(1500); } });
+        c.on('error', () => { settle(); if (current()) { conn = null; onClose(); scheduleRetry(1500); } });
       });
     }
 
@@ -155,15 +172,19 @@ const Net = (() => {
     return {
       send(msg) { if (conn && conn.open) { try { conn.send(msg); } catch (e) { console.warn(e); } } },
       isOpen() { return !!(conn && conn.open); },
+      /* Start afresh (the phone woke up, or the TV stopped answering). */
       reconnect() {
         if (stopped) return;
-        if (conn) { try { conn.close(); } catch { /* ignore */ } }
-        conn = null;
+        clearTimeout(retryTimer);
+        const had = !!conn;
+        drop();
+        if (had) onClose();
         connect();
       },
       /* Leave for good (e.g. the player is changing their name or code). */
       stop() {
         stopped = true;
+        attempt = null;
         clearTimeout(retryTimer);
         if (conn) { try { conn.close(); } catch { /* ignore */ } }
         if (peer) { try { peer.destroy(); } catch { /* ignore */ } }

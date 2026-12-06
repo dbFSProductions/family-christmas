@@ -31,6 +31,13 @@ async function waitFor(fn, ms = 15000, step = 100) {
   const phones = [];
   for (const name of ['Gran', 'Ben', 'Lily']) {
     const p = await page({ width: 390, height: 760 });
+    // Lily's phone has no WebGL, so it must fall back to the flat dice.
+    if (name === 'Lily') {
+      await p.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); };
+      });
+    }
     await p.goto(`${BASE}?join=SNAK&local`);
     await p.fill('#nameIn', name);
     await p.click('.pbig[type=submit]');
@@ -57,9 +64,22 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await tv.evaluate(() => document.querySelectorAll('.sl-piece').length === 6), '…and the TV shows all 6 there');
   check(await tv.evaluate(() => !document.querySelector('.sl-side')), 'the board has the whole screen (no side panel)');
 
+  // The phones load the 3D dice when the game starts (Lily's has no WebGL).
+  check(await waitFor(() => Promise.all(phones.map(p => p.evaluate(() => Dice3D.state))).then(s => s.join() === 'ready,ready,failed'), 20000),
+    'the phones load the 3D dice, and the one without WebGL gives up');
+
   // Gran rolls a 5: piece 1 goes from 1 to 6.
   await G(() => { Host.game.nextDice = [5]; });
   await gran.click('[data-roll]');
+  const on3d = p => p.evaluate(() => !!document.querySelector('.dice3d.on'));
+  check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => a.every(Boolean)), 2000, 30), "the 3D dice rolls on Gran's and Ben's phones");
+  check(!(await on3d(lily)), "Lily's phone (no WebGL) has no 3D dice");
+  await sleep(500);
+  await shot(gran, 'snakes-phone-3d-rolling');
+  await shot(ben, 'snakes-phone-3d-rolling-other');
+  check(await waitFor(() => gran.evaluate(n => Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
+    const q = Dice3D.die.quaternion, T = Dice3D.T; return new T.Vector3(...v).applyQuaternion(q).y > 0.99; })] === n, 5), 3000, 50),
+    "the 3D dice on Gran's phone lands showing a 5");
   check(await waitFor(() => G(() => Host.game.phase === 'choose')), 'any roll lets you choose a piece');
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]:not([disabled])').length === 2));
   check(await gran.evaluate(() => document.body.innerText.includes('1 → 6')), 'the piece buttons say where it goes');
@@ -68,6 +88,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await gran.click('[data-opt="0"]');
   const gid0 = await id('Gran');
   check(await waitFor(() => G(g => Host.game.P(g)[0] === 6, gid0)), "Gran's piece 1 is on square 6");
+  check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => !a.some(Boolean)), 2000), 'once a piece moves, the phones clear the 3D dice away');
 
   // Ben's piece 1 is on 3: a 6 takes it to 9, roll again. Then a 5 takes piece 2 onto Gran on square 6.
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Ben').pid), 6000);
@@ -89,6 +110,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(lid => { Host.game.P(lid)[0] = 1; Host.game.nextDice = [1]; Host.update(); }, lid);
   await waitFor(() => lily.evaluate(() => !!document.querySelector('[data-roll]')));
   await lily.click('[data-roll]');
+  check(await waitFor(() => lily.evaluate(() => Player.view?.rolling && !!document.querySelector('.rollbtn.rolling .pdie svg circle')), 2000, 30)
+    && !(await on3d(lily)), "Lily's phone (no WebGL) rolls the flat dice instead");
   await waitFor(() => lily.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
   await lily.click('[data-opt="0"]');
   check(await waitFor(() => G(() => Host.game.phase === 'question')), 'landing on square 2 asks a Geography question');

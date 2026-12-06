@@ -46,11 +46,12 @@ const AzureVoice = {
     const prev = this.ok ? { settings: this.settings, voices: this.voices } : null;
     this.settings = { region, key, voice: this.settings?.voice || 'en-GB-SoniaNeural' };
     store.set('bdg-azure', this.settings);
-    this.clearCache();
     return this.loadVoices().then(ok => {
-      // A key that doesn't work mustn't replace one that did.
+      if (ok) this.clearCache();
+      // A key that doesn't work mustn't replace one that did (and the clips already
+      // fetched with the old one are still good).
       if (!ok && prev) {
-        Object.assign(this, { settings: prev.settings, voices: prev.voices, ok: true });
+        Object.assign(this, { settings: prev.settings, voices: prev.voices, ok: true, failedAt: 0 });
         store.set('bdg-azure', this.settings);
         this.status += ' Still using your old key.';
         Host.update?.();
@@ -60,6 +61,7 @@ const AzureVoice = {
   },
 
   forget() {
+    this.stop();   // stop reading out with the key that's being forgotten
     this.settings = null;
     this.voices = [];
     this.ok = false;
@@ -103,6 +105,8 @@ const AzureVoice = {
       this.status = `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
     } catch (e) {
       this.ok = false;
+      // Use the laptop voice for a while rather than trying (and waiting for) Azure first.
+      this.failedAt = Date.now();
       this.status = e instanceof TypeError
         ? 'Couldn’t reach Azure. Check the region name and the internet connection.'
         : e.message;

@@ -26,6 +26,9 @@ const Player = {
     this.code = (code || idStore.get('bdg-code', '') || '').toUpperCase();
     Awake.init();
     this.bindUi();
+    // Snakes: once Three.js has loaded (or the phone loses or gets back its 3D), redraw,
+    // so the dice switches between 3D and flat.
+    Dice3D.onState = () => { if (this.view?.dice3d) this.render(); };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible' && this.net && !this.removed && Date.now() - this.lastPong > 6000) this.net.reconnect();
     });
@@ -67,6 +70,7 @@ const Player = {
   /* Drop the current connection completely (changing name/code). */
   leave() {
     clearInterval(this.pinger);
+    Dice3D.stop();
     this.net?.stop?.();
     this.net = null;
     this.connected = false;
@@ -116,6 +120,7 @@ const Player = {
     else if (m.type === 'removed') {
       this.removed = true;
       this.view = null;
+      Dice3D.stop();
       this.renderMessage({ emoji: '👋', head: 'You were removed from the game', text: '', buttons: [{ label: 'Join again', action: '__hello', style: 'gold' }] }, true);
     }
   },
@@ -172,6 +177,16 @@ const Player = {
     else if (v.kind === 'message' || !v.kind) this.renderMessage(v);
     else this.renderMessage({ emoji: '🔄', head: 'Please reload this page', text: 'The TV is showing something this phone doesn’t know about yet.' });
     this.renderBanner();
+    this.dice3d(v.dice3d);
+  },
+
+  /* Snakes & Questions: the 3D dice rolls on every phone, as on the TV. Three.js is only
+     fetched once a Snakes screen arrives (the intro, a few seconds before the first roll). */
+  dice3d(d) {
+    if (!d) { Dice3D.hide(); return; }   // another game, or the menu: clear any dice away
+    Dice3D.load();
+    if (d.roll) Dice3D.roll(d.roll, d.value, 1100);
+    else if (!d.keep) Dice3D.hide();     // a piece is moving: the dice has done its job
   },
 
   renderBanner() {
@@ -236,11 +251,15 @@ const Player = {
     if (v.countdown) this.startCountdown(v.countdown);
   },
 
-  /* A 10-second countdown, timed on this phone from when the turn arrived.
-     (The TV keeps the official time; this is just so you can see it.)
-     Remembered across a reload, or a reloaded phone would get a fresh 10 seconds. */
+  /* A 10-second countdown. The TV keeps the official time and sends what's left of it
+     (c.left) each time it sends the screen; this is just so you can see it.
+     Remembered across a reload, for a TV that doesn't send c.left. */
   startCountdown(c) {
-    if (this.countId !== c.id) {
+    if (c.left != null) {
+      this.countId = c.id;
+      this.countEnd = Date.now() + c.left;
+      idStore.set('bdg-countdown', { id: c.id, end: this.countEnd });
+    } else if (this.countId !== c.id) {
       const saved = idStore.get('bdg-countdown', null);
       this.countId = c.id;
       this.countEnd = saved?.id === c.id ? saved.end : Date.now() + c.ms;
@@ -274,14 +293,15 @@ const Player = {
 
   /* Snakes & Questions: the whole screen is a dice to tap. */
   renderRoll(v) {
+    const flick = v.rolling && !Dice3D.ready;   // no 3D on this phone: flick through flat faces instead
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title" style="font-size:1.5em">${esc(v.title)}</div>` : ''}
       <button class="rollbtn ${v.rolling ? 'rolling' : ''}" data-roll ${v.rolling ? 'disabled' : ''}>
-        <span class="pdie">${dieSvg(v.rolling ? 1 + Math.floor(Math.random() * 6) : null)}</span>
+        <span class="pdie">${dieSvg(flick ? 1 + Math.floor(Math.random() * 6) : null)}</span>
         <span>${v.rolling ? 'Rolling…' : '🎲 Tap to roll'}</span></button>
       ${v.prompt ? `<div class="note">${esc(v.prompt)}</div>` : ''}`);
     this.currentButtons = [];
-    if (v.rolling) {
+    if (flick) {
       this.countTimer = setInterval(() => {
         const d = $('.rollbtn.rolling .pdie');
         if (!d) return clearInterval(this.countTimer);
@@ -392,7 +412,9 @@ const Player = {
         $('[data-roll]')?.click();
         return;
       }
-      if (v.kind === 'buzzer' && (e.key === ' ' || e.key === 'Enter' || e.key.toLowerCase() === 'b')) {
+      // Space or Enter on a focused button (Play it safe) presses that button, not the buzzer.
+      const onButton = e.target.closest('button, a') && !e.target.closest('[data-buzz]');
+      if (v.kind === 'buzzer' && (e.key.toLowerCase() === 'b' || ((e.key === ' ' || e.key === 'Enter') && !onButton))) {
         e.preventDefault();
         $('[data-buzz]')?.classList.add('pressed');
         this.send(v.action, 'buzz');

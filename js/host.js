@@ -32,7 +32,9 @@ const Host = {
     const saved = store.get('bdg-host', null);
     this.code = (PARAMS.get('code') || saved?.code || makeCode()).toUpperCase();
     this.players = (saved?.players || []).map(p => ({ ...p, connected: false, lastSeen: 0 }));
-    this.trophies = saved?.trophies || {};
+    // Keyed by name, and a player can call themselves anything (even "constructor"),
+    // so a table with no built-in keys.
+    this.trophies = Object.assign(Object.create(null), saved?.trophies);
     Speech.init();
     Speech.mode = store.get('bdg-speech', 'question');
     Speech.onVoices = () => { if (!this.game) this.update(); };
@@ -89,8 +91,10 @@ const Host = {
 
   onMessage(pid, msg) {
     // Phones make ids of letters and digits. Anything else (such as "__proto__", which
-    // would confuse the games' score tables) didn't come from a real phone.
-    if (!/^[a-z0-9-]{1,40}$/i.test(pid)) return;
+    // would confuse the games' score tables) didn't come from a real phone. Nor did a
+    // name every object already has, such as "constructor": the games would think that
+    // player had already answered.
+    if (!/^[a-z0-9-]{1,40}$/i.test(pid) || pid in Object.prototype) return;
     let p = this.player(pid);
     if (msg.type === 'hello') {
       const name = cleanName(msg.name) || 'Player';
@@ -204,7 +208,10 @@ const Host = {
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
       view = { ...view, appVersion: APP_VERSION, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
-      const json = JSON.stringify(view);
+      // A countdown's time left changes every moment: on its own it's no reason to send
+      // the screen again (and redraw the phone), but whenever the screen is sent it goes
+      // with the time left at that moment.
+      const json = JSON.stringify(view, (k, v) => (k === 'left' ? undefined : v));
       if (this.lastViews.get(p.pid) === json) continue;
       this.lastViews.set(p.pid, json);
       this.net.send(p.pid, { type: 'view', view });
@@ -259,7 +266,7 @@ const Host = {
           if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
-        case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = {}; this.save(); this.update(); } return;
+        case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = Object.create(null); this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
     });
@@ -302,7 +309,8 @@ const Host = {
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select') || document.getElementById('dialog')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || document.getElementById('installHelp')) return;
-      if (e.key === 'Enter' || e.key === ' ') {
+      // A focused button or link presses itself: don't press the main button instead.
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, a, [role=button]')) {
         const btn = $('#app [data-primary]');
         if (btn) { e.preventDefault(); btn.click(); }
       }

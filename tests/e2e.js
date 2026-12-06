@@ -9,7 +9,8 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
 
 const speechStub = () => {
   window.__said = [];
-  const fake = { speak(u) { window.__said.push(u.text); }, cancel() {}, getVoices() { return []; }, onvoiceschanged: null };
+  // Each utterance "finishes" shortly after it starts, as real speech would, so queued lines carry on.
+  const fake = { speak(u) { window.__said.push(u.text); setTimeout(() => u.onend?.(), 30); }, cancel() {}, getVoices() { return []; }, onvoiceschanged: null };
   Object.defineProperty(window, 'speechSynthesis', { value: fake, configurable: true });
 };
 
@@ -109,6 +110,7 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   await tv.click('[data-act=startGame][data-val=bluff-5]');
   for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), 'bluff moves to voting');
+  await waitFor(() => tv.evaluate(() => window.__said.some(s => /Vote now/.test(s))), 10000);
   const said = await tv.evaluate(() => window.__said.slice(-12));
   check(said.length >= 5 && said.every(s => s.length < 200), `Bluff options read as ${said.length} short pieces, longest ${Math.max(...said.map(s => s.length))} chars`);
   await tv.evaluate(() => Host.endGame());
@@ -118,6 +120,7 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   await tv2.goto(`${BASE}?host&code=${code}${PS}`); // same code as the live TV → code-busy
   check(await waitFor(() => tv2.evaluate(() => Host.net.idTakenTries() > 3), 30000), 'second TV with a taken code keeps retrying');
   await tv2.click('[data-act=newcode]');
+  await tv2.click('#dialog .btn.primary'); // "Make a new join code?" (an in-page box, not the browser's)
   check(await waitFor(() => tv2.evaluate(() => Host.netStatus === 'ready')), 'after "New code" the TV goes online');
   const statuses = [];
   for (let i = 0; i < 16; i++) { statuses.push(await tv2.evaluate(() => Host.netStatus)); await sleep(500); }

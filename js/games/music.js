@@ -186,6 +186,7 @@ class MusicGame {
 
   /* ------------------------- Audio ------------------------- */
   stopAudio() {
+    this.clipNo = (this.clipNo || 0) + 1;
     clearTimeout(this.clipTimer);
     clearInterval(this.fadeTimer);
     clearInterval(this.cutTimer);
@@ -199,22 +200,28 @@ class MusicGame {
     clearInterval(this.cutTimer);
     a.volume = 1;
     if (fromClipStart) a.currentTime = this.clipStart || 0;
-    a.play().then(() => {
-      if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
-    }).catch(e => {
-      console.warn('play failed', e);
-      if (this.dead || e.name === 'AbortError') return;
-      this.playBlocked = true;
-      this.h.update();
-    });
-    if (seconds) {
+    // The clip's length is timed from when it actually starts playing, so a song that's
+    // slow to load from the music drive still gets its full time.
+    // (A newer clip, or stopAudio, changes clipNo: then this one mustn't fade anything.)
+    const clip = this.clipNo = (this.clipNo || 0) + 1;
+    const fadeLater = () => {
+      clearTimeout(this.clipTimer);
       this.clipTimer = setTimeout(() => {
         this.fadeTimer = setInterval(() => {
           a.volume = Math.max(0, a.volume - 0.08);
           if (a.volume <= 0.01) { clearInterval(this.fadeTimer); a.pause(); a.volume = 1; }
         }, 100);
       }, seconds * 1000);
-    }
+    };
+    a.play().then(() => {
+      if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
+      if (seconds && clip === this.clipNo && !this.dead) fadeLater();
+    }).catch(e => {
+      console.warn('play failed', e);
+      if (this.dead || e.name === 'AbortError') return;
+      this.playBlocked = true;
+      this.h.update();
+    });
   }
 
   /* Play exactly `seconds` of the song from the clip start, then stop dead.
@@ -294,32 +301,50 @@ class MusicGame {
     const onplay = a.onplay, onpause = a.onpause;
     a.onplay = a.onpause = null;
     a.src = url;
-    a.play().then(() => { MusicGame.unlocked = true; a.pause(); })
+    // By the time this settles the first song may already be playing: only pause the
+    // silence, never the song, and don't undo handlers someone else has set since.
+    a.play().then(() => { MusicGame.unlocked = true; if (a.src === url) a.pause(); })
       .catch(e => console.warn('audio unlock failed', e))
-      .finally(() => { a.onplay = onplay; a.onpause = onpause; URL.revokeObjectURL(url); });
+      .finally(() => {
+        if (a.onplay === null && a.onpause === null) { a.onplay = onplay; a.onpause = onpause; }
+        URL.revokeObjectURL(url);
+      });
   }
 
-  loadAndPlay(track) {
+  /* gen: the question this song is for. If another question has started by the time
+     it has loaded (a skip, or this one timed out), it must not start playing. */
+  loadAndPlay(track, gen = this.qGen) {
     return new Promise(resolve => {
       const a = this.audio;
       if (this.url) URL.revokeObjectURL(this.url);
       this.url = URL.createObjectURL(track.file);
       let settled = false;
       let giveUp;
-      const done = ok => { if (!settled) { settled = true; clearTimeout(giveUp); resolve(ok); } };
-      a.onerror = () => done(false);
-      a.onloadedmetadata = async () => {
-        if (this.dead) return done(false);
+      const stale = () => settled || this.dead || gen !== this.qGen;
+      const onError = () => done(false);
+      const onMeta = async () => {
+        if (stale()) return done(false);
         const d = a.duration;
         if (!isFinite(d) || d < 45) return done(false); // skip interludes and jingles
-        this.clipStart = this.startAt === 'middle' ? Math.floor(d * 0.3) : 0;
-        if (this.ladder) {
-          if (this.startAt !== 'middle') this.clipStart = await this.soundStart(track.file);
-          if (this.dead) return done(false);
-          this.startLadder();
-        } else this.playClip(true);
+        const start = this.startAt === 'middle' ? Math.floor(d * 0.3) : this.ladder ? await this.soundStart(track.file) : 0;
+        if (stale()) return done(false);
+        this.clipStart = start;
+        if (this.ladder) this.startLadder();
+        else this.playClip(true);
         done(true);
       };
+      // Once settled (loaded, failed or given up), let go of the element, unless a newer
+      // song has already put its own handlers on it.
+      const done = ok => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(giveUp);
+        if (a.onloadedmetadata === onMeta) a.onloadedmetadata = null;
+        if (a.onerror === onError) a.onerror = null;
+        resolve(ok);
+      };
+      a.onerror = onError;
+      a.onloadedmetadata = onMeta;
       a.src = this.url;
       a.load();
       giveUp = setTimeout(() => done(false), 15000);
@@ -437,7 +462,7 @@ class MusicGame {
       this.answerAt = {};
       this.more = new Set();
       this.stage = 0;
-      const ok = await this.loadAndPlay(t);
+      const ok = await this.loadAndPlay(t, gen);
       // The game was left while loading. destroy() already stopped the audio, and the
       // <audio> element may now belong to a new game, so don't touch it.
       if (this.dead || this.h.game !== this || gen !== this.qGen) return;
