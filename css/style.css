@@ -648,3 +648,5 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 /* On a phone, the flat picture of the result waits for the 3D dice, and fades in as it fades out. */
 .player .pdie.huge { transition: opacity .35s ease; }
 .dice3d-on .player .pdie.huge { opacity: 0; }
+/* The 3D dice lands on the roll button's own dice (see Dice3D.AIM): hide the flat one under it. */
+.dice3d-on .player .rollbtn .pdie { opacity: 0; animation: none; }
