@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v33 · 6 Dec 2026';
+const APP_VERSION = 'v34 · 6 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -135,7 +135,7 @@ const Speech = {
         if (this.busy() && Date.now() < until) return;
         clearInterval(this.waitTimer);
         this.finishing = false;
-        this.say(text);
+        this.say(text, { finish });
       }, 200);
       return;
     }
@@ -293,7 +293,8 @@ const Dialog = {
       const done = v => { el.remove(); document.removeEventListener('keydown', key, true); resolve(v); };
       const key = e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.cancel)?.value ?? false); }
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.primary)?.value ?? true); }
+        // Enter on a focused button (e.g. Cancel) presses that button, not the main one.
+        if (e.key === 'Enter' && !e.target.closest?.('[data-dlg]')) { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.primary)?.value ?? true); }
       };
       el.addEventListener('click', e => {
         const b = e.target.closest('[data-dlg]');

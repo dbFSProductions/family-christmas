@@ -60,7 +60,7 @@ class MusicQuizGame {
       this.phase = 'blind';
       this.buzz = new BuzzRound(this, this.answerText(), {
         onRight: pid => { add(pid, 3); this.results[pid] = { correct: true, blind: true }; this.reveal(); },
-        onWrong: (pid, L) => { add(pid, -1); this.results[pid] = { correct: false, blind: true }; Speech.say(L ? 'No!' : 'Too slow!'); },
+        onWrong: (pid, L) => { add(pid, -1); this.results[pid] = { correct: false, blind: true, letter: L }; Speech.say(L ? 'No!' : 'Too slow!'); },
         onAllOut: () => this.endBlind(),
         update: () => this.h.update(),
       });
@@ -91,7 +91,8 @@ class MusicQuizGame {
     } else if (action === 'answer' && this.phase === 'question' && !p.host && this.canPick(p.pid)) {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
-    } else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read();
+    } else if (!p.host && action !== 'next') return; // the rest are TV buttons
+    else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read();
     else if (action === 'showOptions' && this.phase === 'blind') this.endBlind();
     else if (action === 'reveal' && (this.phase === 'question' || this.phase === 'blind')) this.reveal();
     else if (action === 'next' && this.phase === 'reveal') this.next();
@@ -115,8 +116,9 @@ class MusicQuizGame {
 
   maybeReveal() {
     const ps = this.optionPlayers();
+    // Cancel any countdown first: someone may have changed their mind or just joined.
+    clearTimeout(this.timer);
     if (ps.length && ps.every(p => p.pid in this.answers)) {
-      clearTimeout(this.timer);
       this.timer = setTimeout(() => this.reveal(), 1200);
     }
   }
@@ -320,7 +322,7 @@ class MusicQuizGame {
         : r.blind
           ? (r.correct
             ? { kind: 'message', mood: 'good', emoji: '🧠', head: 'You knew it!', text: `+3 points. It was ${this.answerText()}.` }
-            : { kind: 'message', mood: 'bad', emoji: '💥', head: 'Wrong letter!', text: `−1 point. It was ${this.answerText()}.` })
+            : { kind: 'message', mood: 'bad', emoji: r.letter ? '💥' : '⏰', head: r.letter ? 'Wrong letter!' : 'Too slow!', text: `−1 point. It was ${this.answerText()}.` })
         : r.correct
           ? { kind: 'message', mood: 'good', emoji: '✅', head: 'Correct!', text: `+1 point` }
           : { kind: 'message', mood: 'bad', emoji: '❌', head: 'Not this time', text: `The answer was ${ans}` };

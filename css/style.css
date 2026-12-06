@@ -165,7 +165,7 @@ input { font: inherit; }
 .bluff-options { display: flex; flex-direction: column; gap: .4em; max-width: 55em; margin: 0 auto; width: 100%; }
 .bluff-opt { display: flex; gap: .8em; align-items: center; padding: .35em 1em; border-radius: var(--radius); font-size: 1.3em; font-weight: 600; }
 .bluff-opt .num { font-size: 1.3em; font-weight: 900; width: 1.6em; height: 1.6em; border-radius: 50%; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; flex: none; }
-.bluff-opt .txt { flex: 1; }
+.bluff-opt .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bluff-opt .meta { font-size: .7em; text-align: right; }
 .bluff-opt.real { box-shadow: 0 0 0 .18em var(--gold), 0 0 1.2em .3em rgba(255,207,74,.5); }
 .bluff-opt.faded { opacity: .75; }
@@ -222,7 +222,7 @@ input { font: inherit; }
 .pbtns.grid .pbtn { flex-direction: column; }
 .pbtn .sym { font-size: 2em; line-height: 1; }
 .pbtns.grid .pbtn .sym { font-size: 2.6em; }
-.pbtn .lbl { font-size: .95em; }
+.pbtn .lbl { font-size: .95em; min-width: 0; overflow-wrap: anywhere; }
 .pbtns.list .pbtn { justify-content: flex-start; text-align: left; }
 .pbtns.list .pbtn .sym { width: 1.4em; flex: none; text-align: center; }
 .pbtn.sel { border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.5), 0 6px 0 rgba(0,0,0,.35); }

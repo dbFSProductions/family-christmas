@@ -351,8 +351,12 @@ class SnakesGame {
   }
 
   onPlayersChanged() {
-    // Someone whose phone drops off keeps their turn (the TV has Skip turn).
-    if (this.phase === 'roll' && !this.turnPid) this.startTurn(this.h.activePlayers()[0]?.pid);
+    // Someone whose phone drops off keeps their turn (the TV has Skip turn), but someone
+    // removed from the game can't take it: move on. (Mid-move, the move finishes first.)
+    if (this.turnPid && !this.h.player(this.turnPid) && ['roll', 'rolling', 'choose', 'question', 'bump'].includes(this.phase)) {
+      clearTimeout(this.timer);
+      this.nextTurn();
+    } else if (this.phase === 'roll' && !this.turnPid) this.startTurn(this.h.activePlayers()[0]?.pid);
     else this.h.update();
   }
 

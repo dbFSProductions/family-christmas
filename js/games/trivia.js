@@ -125,6 +125,7 @@ class TriviaGame {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     }
+    else if (!p.host && action !== 'next') return; // the rest are TV buttons
     else if (action === 'showOptions' && this.phase === 'blind') this.showOptions();
     else if (action === 'reveal' && (this.phase === 'question' || this.phase === 'blind')) this.reveal();
     else if (action === 'reread' && this.q) this.readQuestion();
@@ -139,8 +140,9 @@ class TriviaGame {
 
   maybeReveal() {
     const ps = this.pickers();
+    // Cancel any countdown first: someone may have changed their mind or just joined.
+    clearTimeout(this.revealTimer);
     if (ps.length && ps.every(p => p.pid in this.answers)) {
-      clearTimeout(this.revealTimer);
       this.revealTimer = setTimeout(() => this.reveal(), 1200);
     }
   }

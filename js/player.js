@@ -237,9 +237,15 @@ const Player = {
   },
 
   /* A 10-second countdown, timed on this phone from when the turn arrived.
-     (The TV keeps the official time; this is just so you can see it.) */
+     (The TV keeps the official time; this is just so you can see it.)
+     Remembered across a reload, or a reloaded phone would get a fresh 10 seconds. */
   startCountdown(c) {
-    if (this.countId !== c.id) { this.countId = c.id; this.countEnd = Date.now() + c.ms; }
+    if (this.countId !== c.id) {
+      const saved = idStore.get('bdg-countdown', null);
+      this.countId = c.id;
+      this.countEnd = saved?.id === c.id ? saved.end : Date.now() + c.ms;
+      idStore.set('bdg-countdown', { id: c.id, end: this.countEnd });
+    }
     const tick = () => {
       const left = Math.max(0, this.countEnd - Date.now());
       const fill = $('#countFill'), num = $('#countNum');
@@ -374,7 +380,11 @@ const Player = {
     });
     // Laptop keyboard shortcuts: 1–8 or A–H choose an answer; Enter presses the main button.
     document.addEventListener('keydown', e => {
-      if (e.target.matches('input, textarea')) return;
+      if (e.target.matches('input, textarea, select')) return;
+      // Leave Ctrl/Cmd/Alt shortcuts (Cmd+R…) to the browser, and don't press buttons
+      // hidden behind the Home Screen help or a dialog box.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (document.getElementById('installHelp') || document.getElementById('dialog')) return;
       const v = this.view;
       if (!v) return;
       if (v.kind === 'roll' && (e.key === ' ' || e.key === 'Enter')) {
@@ -397,7 +407,7 @@ const Player = {
         const el = idx >= 0 && document.querySelector(`[data-opt="${idx}"]`);
         if (el) { el.click(); e.preventDefault(); }
       }
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.target.matches('button')) { // a focused button presses itself
         const b = document.querySelector('[data-btn="0"]');
         if (b) { b.click(); e.preventDefault(); }
       }
