@@ -58,7 +58,7 @@ class SnakesGame {
     this.winners = [];
     this.over = false;
     this.turnPid = null;
-    this.rollNo = 0;     // counts rolls, so the TV's 3D dice knows a new one from a redraw
+    this.rollNo = 0;     // which roll this is, so the TV's 3D dice knows a new roll from a redraw
     Dice3D.load();       // fetch Three.js for the TV's 3D dice (only the TV runs games)
     Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
     this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 4000);
@@ -114,7 +114,7 @@ class SnakesGame {
     // Tests can line up rolls in this.nextDice.
     this.dice = this.nextDice?.shift() || 1 + Math.floor(Math.random() * 6);
     this.phase = 'rolling';
-    this.rollNo++;
+    this.rollNo = ++Dice3D.rolls;   // counted across games, so a new game's first roll is never mistaken for an old one
     Sfx.play('dice', 1100);
     this.h.update();
     this.later(1100, () => this.afterRoll());

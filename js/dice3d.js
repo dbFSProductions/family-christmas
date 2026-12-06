@@ -15,6 +15,7 @@ const Dice3D = {
   state: 'idle',   // idle → loading → ready, or failed
   error: '',       // why it failed, in words (shown on 3d-test.html)
   onState: null,   // optional: called when the state changes
+  rolls: 0,        // how many rolls so far, for giving each roll its own id
   get ready() { return this.state === 'ready'; },
 
   /* Fetch Three.js and build the scene once. Safe to call more than once. */
