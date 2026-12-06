@@ -39,6 +39,7 @@ const Host = {
     Speech.mode = store.get('bdg-speech', 'question');
     Speech.onVoices = () => { if (!this.game) this.update(); };
     AzureVoice.init();
+    ElevenVoice.init();
     Awake.init();
     // Full screen or a resized window: let the game re-fit its layout (e.g. the quiz board).
     let fitTimer;
@@ -260,7 +261,15 @@ const Host = {
           this.endGame(); return;
         case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
         case 'voiceStep': this.stepVoice(+val); return;
-        case 'engine': Speech.setEngine(val); this.azureEditing = val === 'azure' && !AzureVoice.configured(); this.update(); return;
+        case 'engine':
+          Speech.setEngine(val);
+          this.azureEditing = val === 'azure' && !AzureVoice.configured();
+          this.elevenEditing = val === 'eleven' && !ElevenVoice.configured();
+          this.update(); return;
+        case 'elevenEdit': this.elevenEditing = true; this.update(); return;
+        case 'elevenForget':
+          if (!(await Dialog.confirm('Forget the ElevenLabs key on this laptop?', 'Forget it'))) return;
+          ElevenVoice.forget(); this.elevenDraft = ''; this.elevenEditing = true; this.update(); return;
         case 'azureEdit': this.azureEditing = true; this.update(); return;
         case 'azureForget':
           if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
@@ -283,6 +292,18 @@ const Host = {
         e.target.blur();
         this.update();
       }
+      if (e.target.id === 'elevenMoodPick') {
+        ElevenVoice.setMood(e.target.value);
+        Speech.say('Welcome to the Barnes Family Games! Here comes your next question.', { force: true });
+        e.target.blur();
+        this.update();
+      }
+      if (e.target.id === 'elevenVoicePick') {
+        ElevenVoice.setVoice(e.target.value);
+        Speech.say('Hello! This is my voice.', { force: true });
+        e.target.blur();
+        this.update();
+      }
       if (e.target.id === 'azureVoicePick') {
         AzureVoice.setVoice(e.target.value);
         Speech.say('Hello! This is my voice.', { force: true });
@@ -294,8 +315,17 @@ const Host = {
     app.addEventListener('input', e => {
       if (e.target.id === 'azRegion') this.azureDraft = { ...this.azureDraft, region: e.target.value };
       if (e.target.id === 'azKey') this.azureDraft = { ...this.azureDraft, key: e.target.value };
+      if (e.target.id === 'elKey') this.elevenDraft = e.target.value;
     });
     app.addEventListener('submit', async e => {
+      if (e.target.id === 'elevenForm') {
+        e.preventDefault();
+        document.activeElement?.blur();
+        const ok = await ElevenVoice.save($('#elKey').value);
+        if (ok) { this.elevenEditing = false; this.elevenDraft = ''; Speech.say('Hello! I am your ElevenLabs voice.', { force: true }); }
+        this.update();
+        return;
+      }
       if (e.target.id !== 'azureForm') return;
       e.preventDefault();
       document.activeElement?.blur();
@@ -323,6 +353,12 @@ const Host = {
     if (Speech.engine === 'azure' && AzureVoice.voices.length) {
       const list = AzureVoice.voices, i = list.findIndex(v => v.name === AzureVoice.settings.voice);
       AzureVoice.setVoice(list[(i + dir + list.length) % list.length].name);
+    } else if (Speech.engine === 'eleven' && ElevenVoice.voices.length) {
+      const list = ElevenVoice.voices, i = list.findIndex(v => v.name === ElevenVoice.settings.voice);
+      ElevenVoice.setVoice(list[(i + dir + list.length) % list.length].name);
+      this.update();
+      // Its own sample clip is free; reading our sample would use up the allowance.
+      if (ElevenVoice.preview()) return;
     } else if (Speech.voices.length) {
       const list = Speech.voices, i = list.findIndex(v => v.name === (Speech.voiceName || Speech.voice?.name));
       Speech.setVoice(list[(i + dir + list.length) % list.length].name);
@@ -446,14 +482,16 @@ const Host = {
   voiceHtml() {
     const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
     if (Speech.engine === 'azure') return this.azureHtml(rateBtn);
+    if (Speech.engine === 'eleven') return this.elevenHtml(rateBtn);
     if (!('speechSynthesis' in window)) return '';
     return this.laptopVoiceHtml(rateBtn);
   },
 
-  /* Where the voices come from: this laptop, or Azure (js/azure.js). */
+  /* Where the voices come from: this laptop, Azure (js/azure.js) or ElevenLabs (js/eleven.js). */
   engineHtml() {
     const b = (v, label, title) => `<button class="btn small ${Speech.engine === v ? 'gold' : ''}" data-act="engine" data-val="${v}" title="${title}">${label}</button>`;
-    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', 'Natural voices from your Azure account');
+    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', 'Natural voices from your Azure account') +
+      b('eleven', '🎙️ ElevenLabs', 'Characterful voices from your ElevenLabs account');
   },
 
   azureHtml(rateBtn) {
@@ -491,6 +529,37 @@ const Host = {
       </div>
       <div class="muted voice-tip mood-row ${A.ok ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
         <button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button></div>`;
+  },
+
+  elevenHtml(rateBtn) {
+    const E = ElevenVoice;
+    if (this.elevenEditing || !E.configured()) {
+      return `
+        <form id="elevenForm" class="azure-form" autocomplete="off">
+          <input id="elKey" type="password" placeholder="ElevenLabs API key" value="${esc(this.elevenDraft ?? '')}" spellcheck="false">
+          <button class="btn small primary" type="submit">Save</button>
+          ${E.configured() ? '<button class="btn small" type="button" data-act="engine" data-val="eleven">Cancel</button>' : ''}
+        </form>
+        <div class="muted voice-tip">${E.status ? esc(E.status) + ' ' : ''}From elevenlabs.io ▸ Developers ▸ API Keys.
+          The key is kept only in this laptop's browser.</div>`;
+    }
+    const opts = E.voices.map(v => `<option value="${esc(v.name)}" ${v.name === E.settings.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
+    const mood = E.mood().id;
+    return `
+      <div class="row voice-row">
+        <label for="elevenVoicePick">Voice</label>
+        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice (plays its sample)">◀</button>
+        <select id="elevenVoicePick">${opts || `<option>${esc(E.settings.voice || '')}</option>`}</select>
+        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice (plays its sample)">▶</button>
+        <button class="btn small" data-act="testVoice">🔊 Test</button>
+        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
+      </div>
+      <div class="muted voice-tip mood-row ${E.ok ? '' : 'warn'}">
+        <label for="elevenMoodPick" class="mood-l">Mood</label>
+        <select id="elevenMoodPick" title="Lower is more expressive">
+          ${ELEVEN_MOODS.map(m => `<option value="${m.id}" ${m.id === mood ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
+        </select><span>${esc(E.status)}</span>
+        <button class="linkbtn small" data-act="elevenEdit">Change key</button><button class="linkbtn small" data-act="elevenForget">Forget key</button></div>`;
   },
 
   laptopVoiceHtml(rateBtn) {

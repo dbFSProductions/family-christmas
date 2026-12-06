@@ -7,37 +7,130 @@
  * plays the audio it gets back. If Azure can't be reached, the laptop's own
  * voice is used instead, so the game never goes silent.
  */
-const AzureVoice = {
-  settings: null,  // { region, key, voice, style }
-  voices: [],      // [{ name, label, locale, styles }]
-  status: '',      // shown on the TV menu
-  ok: false,       // the key has worked
-  cache: new Map(),
-  queue: [],
-  gen: 0,
-  audio: null,
-  playing: false,  // reading something out (or fetching it to read)
 
-  init() {
-    this.settings = store.get('bdg-azure', null);
-    this.audio = new Audio();
-    // Safari only lets a page play sound from an element that first played during a click.
-    document.addEventListener('click', () => this.unlock(), { once: true, capture: true });
-    if (this.configured()) this.loadVoices();
-  },
+/* What every cloud voice (Azure here, ElevenLabs in js/eleven.js) shares: playing the
+   clips in order, remembering them, and handing over to the laptop voice on failure.
+   Each call makes a fresh object, so the two never share a cache or an audio player. */
+function cloudVoice(title, engine, own) {
+  return Object.assign({
+    title,           // shown in messages, e.g. "Azure stopped working"
+    engine,          // Speech.engine value that turns it on
+    settings: null,
+    voices: [],
+    status: '',      // shown on the TV menu
+    ok: false,       // the key has worked
+    cache: new Map(),
+    gen: 0,
+    audio: null,
+    playing: false,  // reading something out (or fetching it to read)
+    waiting: false,
+    failedAt: 0,
+
+    init() {
+      this.settings = store.get(this.storeKey, null);
+      this.audio = new Audio();
+      // Safari only lets a page play sound from an element that first played during a click.
+      document.addEventListener('click', () => this.unlock(), { once: true, capture: true });
+      if (this.configured()) this.loadVoices();
+    },
+
+    // After it fails, use the laptop voice for a minute rather than trying (and waiting
+    // for) the cloud before every line; then give it another go, in case it was a blip.
+    active() { return Speech.engine === this.engine && this.configured() && !(Date.now() - this.failedAt < 60000); },
+
+    unlock() {
+      const a = this.audio;
+      a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+      a.play().then(() => a.pause()).catch(() => { /* fine: Chrome doesn't need it */ });
+    },
+
+    /* Free the memory a cached clip holds. Later, not now: it might be playing. */
+    release(p) { p?.then(url => setTimeout(() => URL.revokeObjectURL(url), 60000), () => {}); },
+    clearCache() { for (const p of this.cache.values()) this.release(p); this.cache.clear(); },
+
+    /* The audio for one piece of text, remembered (so "Read again" is instant).
+       request(signal) returns a fetch(); it gets 8 seconds before we give up, so a
+       request that never answers can't leave the game silent. */
+    cached(key, request, errorFor) {
+      if (!this.cache.has(key)) {
+        const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctl && setTimeout(() => ctl.abort(), 8000);
+        const p = request(ctl?.signal).then(async r => {
+          if (!r.ok) throw new Error(await errorFor(r));
+          return r.blob();
+        }).then(b => { clearTimeout(timer); return URL.createObjectURL(b); },
+          e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error(`${this.title} took too long to answer.`) : e; });
+        p.catch(() => this.cache.delete(key));
+        this.cache.set(key, p);
+        if (this.cache.size > 300) {
+          const oldest = this.cache.keys().next().value;
+          this.release(this.cache.get(oldest));
+          this.cache.delete(oldest);
+        }
+      }
+      return this.cache.get(key);
+    },
+
+    /* Speak the pieces in order; if the cloud fails, fallback() gets what's left. */
+    say(chunks, fallback) {
+      this.stop();
+      const gen = this.gen;
+      this.playing = true;
+      const parts = chunks.map(c => ({ text: c, url: this.fetchAudio(c) })); // fetch them all at once
+      const playNext = async i => {
+        if (gen !== this.gen) return;
+        if (i >= parts.length) { this.playing = false; return; }
+        let url;
+        this.waiting = true;
+        try { url = await parts[i].url; } catch (e) {
+          this.waiting = false;
+          console.warn(`${this.title} speech failed, using the laptop voice`, e);
+          if (gen !== this.gen) return;
+          this.status = `${this.title} stopped working: using the laptop’s voice. ` + (e.message || '');
+          this.ok = false;
+          this.failedAt = Date.now();
+          Host.update?.();
+          this.playing = false;
+          return fallback(parts.slice(i).map(p => p.text));
+        }
+        this.waiting = false;
+        if (gen !== this.gen) return;
+        this.play(url, () => playNext(i + 1), e => {
+          console.warn(`${this.title} audio blocked`, e);
+          if (gen === this.gen) { this.playing = false; fallback(parts.slice(i).map(p => p.text)); }
+        });
+      };
+      playNext(0);
+    },
+
+    play(url, next, blocked) {
+      const a = this.audio;
+      a.onended = next;
+      a.onerror = next;
+      a.src = url;
+      a.play().catch(blocked);
+    },
+
+    /* Reading out right now (or fetching the audio to)? Checks the audio itself, so
+       it can't get stuck on "yes" if a browser never says the audio ended. */
+    busy() {
+      return this.playing && (this.waiting || (!!this.audio && !this.audio.paused && !this.audio.ended));
+    },
+
+    stop() {
+      this.gen++;
+      this.playing = false;
+      this.waiting = false;
+      if (this.audio) { this.audio.onended = this.audio.onerror = null; try { this.audio.pause(); } catch { /* ignore */ } }
+    },
+  }, own);
+}
+
+const AzureVoice = cloudVoice('Azure', 'azure', {
+  storeKey: 'bdg-azure', // settings: { region, key, voice, style }; voices: [{ name, label, locale, styles }]
 
   configured() { return !!(this.settings?.key && this.settings?.region); },
-  // After Azure fails, use the laptop voice for a minute rather than trying (and waiting
-  // for) Azure before every line; then give it another go, in case it was a blip.
-  active() { return Speech.engine === 'azure' && this.configured() && !(Date.now() - this.failedAt < 60000); },
-  failedAt: 0,
   base() { return `https://${encodeURIComponent(this.settings.region)}.tts.speech.microsoft.com/cognitiveservices`; },
-
-  unlock() {
-    const a = this.audio;
-    a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-    a.play().then(() => a.pause()).catch(() => { /* fine: Chrome doesn't need it */ });
-  },
 
   save(region, key) {
     region = String(region || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -126,85 +219,21 @@ const AzureVoice = {
     return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${lang}"><voice name="${v}">${inner}</voice></speak>`;
   },
 
-  /* Free the memory a cached clip holds. Later, not now: it might be playing. */
-  release(p) { p?.then(url => setTimeout(() => URL.revokeObjectURL(url), 60000), () => {}); },
-  clearCache() { for (const p of this.cache.values()) this.release(p); this.cache.clear(); },
-
-  /* Get the audio for one piece of text (remembered, so "Read again" is instant). */
+  /* Get the audio for one piece of text. */
   fetchAudio(text) {
     const key = `${this.settings.voice}|${this.settings.style || ''}|${Speech.rate}|${text}`;
-    if (!this.cache.has(key)) {
-      // Give up after 8 seconds, so a request that never answers can't leave the game silent.
-      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timer = ctl && setTimeout(() => ctl.abort(), 8000);
-      const p = fetch(`${this.base()}/v1`, {
-        signal: ctl?.signal,
-        method: 'POST',
-        headers: {
-          'Ocp-Apim-Subscription-Key': this.settings.key,
-          'Content-Type': 'application/ssml+xml',
-          'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
-        },
-        body: this.ssml(text),
-      }).then(r => {
-        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');
-        return r.blob();
-      }).then(b => { clearTimeout(timer); return URL.createObjectURL(b); },
-        e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error('Azure took too long to answer.') : e; });
-      p.catch(() => this.cache.delete(key));
-      this.cache.set(key, p);
-      if (this.cache.size > 300) {
-        const oldest = this.cache.keys().next().value;
-        this.release(this.cache.get(oldest));
-        this.cache.delete(oldest);
-      }
-    }
-    return this.cache.get(key);
+    return this.cached(key, signal => fetch(`${this.base()}/v1`, {
+      signal,
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': this.settings.key,
+        'Content-Type': 'application/ssml+xml',
+        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
+      },
+      body: this.ssml(text),
+    }), r => r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');
   },
+});
 
-  /* Speak the pieces in order. Returns false straight away if Azure can't be used. */
-  say(chunks, fallback) {
-    this.stop();
-    const gen = this.gen;
-    this.playing = true;
-    const parts = chunks.map(c => ({ text: c, url: this.fetchAudio(c) })); // fetch them all at once
-    const playNext = async i => {
-      if (gen !== this.gen) return;
-      if (i >= parts.length) { this.playing = false; return; }
-      let url;
-      this.waiting = true;
-      try { url = await parts[i].url; } catch (e) {
-        this.waiting = false;
-        console.warn('Azure speech failed, using the laptop voice', e);
-        if (gen !== this.gen) return;
-        this.status = 'Azure stopped working: using the laptop’s voice. ' + (e.message || '');
-        this.ok = false;
-        this.failedAt = Date.now();
-        Host.update?.();
-        this.playing = false;
-        return fallback(parts.slice(i).map(p => p.text));
-      }
-      this.waiting = false;
-      if (gen !== this.gen) return;
-      const a = this.audio;
-      a.onended = () => playNext(i + 1);
-      a.onerror = () => playNext(i + 1);
-      a.src = url;
-      a.play().catch(e => { console.warn('Azure audio blocked', e); if (gen === this.gen) { this.playing = false; fallback(parts.slice(i).map(p => p.text)); } });
-    };
-    playNext(0);
-  },
-
-  /* Reading out right now (or fetching the audio to)? Checks the audio itself, so
-     it can't get stuck on "yes" if a browser never says the audio ended. */
-  busy() {
-    return this.playing && (this.waiting || (!!this.audio && !this.audio.paused && !this.audio.ended));
-  },
-
-  stop() {
-    this.gen++;
-    this.playing = false;
-    this.waiting = false;
-    if (this.audio) { this.audio.onended = this.audio.onerror = null; try { this.audio.pause(); } catch { /* ignore */ } }
-  },
-};
+/* The cloud voices, for Speech (js/common.js) to pick from. */
+const CLOUD_VOICES = [AzureVoice];

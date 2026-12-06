@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v35 · 6 Dec 2026';
+const APP_VERSION = 'v36 · 6 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -83,7 +83,7 @@ const Speech = {
   voices: [],
   voiceName: '',    // the chosen voice, saved by name ('' = pick automatically)
   rate: 0.92,
-  engine: 'browser', // 'browser' (the laptop's own voices) | 'azure' (see js/azure.js)
+  engine: 'browser', // 'browser' (the laptop's own voices) | 'azure' (js/azure.js) | 'eleven' (js/eleven.js)
   init() {
     this.engine = store.get('bdg-engine', 'browser');
     if (!('speechSynthesis' in window)) { this.mode = 'off'; return; }
@@ -118,7 +118,7 @@ const Speech = {
      speechSynthesis.speaking, which some browsers leave stuck on "true". */
   busy() {
     const browser = this.talking > 0 && Date.now() < this.talkUntil;
-    return !!(browser || (typeof AzureVoice !== 'undefined' && AzureVoice.busy()));
+    return !!(browser || this.clouds().some(c => c.busy()));
   },
   talking: 0,
   talkUntil: 0,
@@ -142,13 +142,14 @@ const Speech = {
     this.finishing = finish;
     const chunks = this.chunks(text);
     this.cancelBrowser();
-    if (typeof AzureVoice !== 'undefined' && AzureVoice.active()) {
-      // Azure has no length limit, so send it in one go (fewer requests, which
-      // matters on Azure's free tier: 20 a minute).
-      AzureVoice.say([chunks.join(' ... ')], rest => this.browserSay(this.chunks(rest.join(' ... '))));
+    const cloud = this.clouds().find(c => c.active());
+    for (const c of this.clouds()) if (c !== cloud) c.stop();
+    if (cloud) {
+      // The cloud voices have no length limit, so send it in one go (fewer requests,
+      // which matters on the free tiers: Azure allows 20 a minute).
+      cloud.say([chunks.join(' ... ')], rest => this.browserSay(this.chunks(rest.join(' ... '))));
       return;
     }
-    if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
     this.browserSay(chunks);
   },
   /* Stop the laptop voice. Anything still waiting to be spoken is dropped. */
@@ -196,8 +197,10 @@ const Speech = {
     clearInterval(this.waitTimer);
     this.finishing = false;
     this.cancelBrowser();
-    if (typeof AzureVoice !== 'undefined') AzureVoice.stop();
+    for (const c of this.clouds()) c.stop();
   },
+  /* The cloud voices (Azure, ElevenLabs), on the TV page that loads them. */
+  clouds() { return typeof CLOUD_VOICES !== 'undefined' ? CLOUD_VOICES : []; },
   /* Read a question, plus the options if the mode says so. */
   question(text, options, labels) {
     if (this.mode === 'off') return;

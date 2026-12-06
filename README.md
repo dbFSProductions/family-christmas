@@ -25,6 +25,11 @@ There are **no countdown timers**. Each question waits until everyone has answer
   - **Where the text goes:** the TV laptop sends each bit of text it reads out to Azure.
   - **If Azure fails:** the game switches to the laptop's own voice and says so on the TV menu.
   - **Cost:** a day of games is well inside Azure's free allowance.
+- **🎙️ ElevenLabs voices (optional, just for fun):** on the TV menu press **🎙️ ElevenLabs**. Paste an **API key** from *elevenlabs.io ▸ Developers ▸ API Keys* (if you restrict the key, allow **Text to Speech** and **Voices: Read**) and press **Save**. Then choose a voice: **◀ ▶** plays each voice's own sample clip, which uses none of your allowance, and **🔊 Test** reads a line in it. **Mood** goes from *Calm* to *Over the top* (less steady, more dramatic). ElevenLabs' speeds only go from 0.7× to 1.2×, so **🎤 Game show** is 1.2× here.
+  - **Where the key lives:** only in that laptop's browser, the same as the Azure key.
+  - **Where the text goes:** the TV laptop sends each bit of text it reads out to ElevenLabs.
+  - **If ElevenLabs fails** (including when the month's allowance runs out), the game switches to the laptop's own voice and says why on the TV menu.
+  - **Cost:** the free plan has a small monthly allowance (about 10,000 credits when this was written; check your account page). The game uses the cheaper *Flash* model, but a whole day of questions may still use it up, so keep Azure or the laptop voice as the backup. Free accounts can use ElevenLabs' standard voices, not the Voice Library ones.
 - On a laptop you can answer with the keyboard: keys **1–4** (or **A–D**). **Enter** presses the big button.
 - Phones are kept awake during the game. If one drops off the Wi-Fi it reconnects by itself and carries on.
 - 🏆 The TV keeps count of who has won the most games over the day.
