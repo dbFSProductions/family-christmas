@@ -9,9 +9,10 @@
  * takes over, so the game never goes silent.
  */
 const ELEVEN_API = 'https://api.elevenlabs.io/v1';
-// Flash costs half as much of the allowance per character as the higher-quality
-// models, and answers quickest, which suits a quiz.
-const ELEVEN_MODEL = 'eleven_flash_v2_5';
+// Multilingual v2: the cheaper Flash model reads numbers badly (ElevenLabs' own
+// example: "one thousand thousand dollars"), and the quiz is full of years.
+// Flash ('eleven_flash_v2_5') would make the allowance go twice as far.
+const ELEVEN_MODEL = 'eleven_multilingual_v2';
 // "Mood" here is how steady the voice is: lower is more expressive (and more unhinged).
 const ELEVEN_MOODS = [
   { id: 'calm', label: 'Calm', stability: 0.75 },
@@ -69,7 +70,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     let why = '';
     try { const j = await r.clone().json(); why = j?.detail?.status || ''; } catch { /* not JSON */ }
     if (why === 'quota_exceeded') return 'This month’s ElevenLabs allowance has run out.';
-    if (why === 'missing_permissions') return 'That key isn’t allowed to do this: in ElevenLabs, give it Text to Speech and Voices (Read) access.';
+    if (why === 'missing_permissions') return 'That key isn’t allowed to do this: in ElevenLabs, let it use Text to Speech and read Voices.';
     if (why === 'detected_unusual_activity') return 'ElevenLabs has paused free use on this account.';
     if (r.status === 401 || r.status === 403) return 'ElevenLabs didn’t accept that key.';
     if (r.status === 429) return 'Too many requests at once.';

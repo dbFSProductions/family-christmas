@@ -540,7 +540,7 @@ const Host = {
           <button class="btn small primary" type="submit">Save</button>
           ${E.configured() ? '<button class="btn small" type="button" data-act="engine" data-val="eleven">Cancel</button>' : ''}
         </form>
-        <div class="muted voice-tip">${E.status ? esc(E.status) + ' ' : ''}From elevenlabs.io ▸ Developers ▸ API Keys.
+        <div class="muted voice-tip">${E.status ? esc(E.status) + ' ' : ''}From the API Keys page of your ElevenLabs account.
           The key is kept only in this laptop's browser.</div>`;
     }
     const opts = E.voices.map(v => `<option value="${esc(v.name)}" ${v.name === E.settings.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('');

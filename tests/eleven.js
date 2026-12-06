@@ -69,7 +69,7 @@ function wav() {
   await sleep(500);
   let sent = ttsCalls(before);
   check(sent.length && sent.every(c => c.url.endsWith('/text-to-speech/gb1')) && sent.some(c => c.body.includes('This is my voice.')), 'picking a voice speaks with it through ElevenLabs');
-  check(JSON.parse(sent[0].body).model_id === 'eleven_flash_v2_5', 'it uses the cheaper Flash model');
+  check(JSON.parse(sent[0].body).model_id === 'eleven_multilingual_v2', 'it uses the Multilingual v2 model (reads years properly)');
   check(await tv.evaluate(() => window.__said.length === 0), 'the laptop voice stays quiet while ElevenLabs works');
 
   // ▶ plays the next voice's free sample, not a paid one.
@@ -104,6 +104,8 @@ function wav() {
   await tv.evaluate(() => Speech.say('Question one. What is the capital of France?'));
   check(await waitFor(() => tv.evaluate(() => window.__said.join(' ').includes('capital of France'))), 'if ElevenLabs fails, the laptop voice reads it instead');
   check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('allowance has run out'))), 'the TV menu says the allowance has run out');
+  check(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'the TV menu still fits with that long message');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-eleven-quota.png` });
 
   // Switching engines back and forth keeps each one's settings.
   await tv.click('[data-act=engine][data-val=browser]');
