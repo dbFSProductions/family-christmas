@@ -120,6 +120,11 @@ input { font: inherit; }
   border: 3px solid transparent; font-size: 1em;
 }
 .gamecard:hover { border-color: var(--gold); }
+.gamecard.pair { cursor: default; }
+.gamecard.pair { display: flex; align-items: center; gap: .5em; }
+.gamecard.pair .pair-txt { flex: 1; min-width: 0; }
+.gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: column; gap: .25em; }
+.gamecard.pair .pair-btns .btn { padding: .12em .7em; font-size: .85em; }
 .gamecard .t { font-weight: 800; font-size: 1.2em; }
 .gamecard .d { color: var(--muted); font-size: .85em; margin-top: .1em; }
 .section-h { font-size: 1em; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: .3em 0; }
@@ -193,6 +198,44 @@ input { font: inherit; }
 .opt-group .btn.on { background: var(--gold); color: #222; }
 .progress { height: .8em; background: rgba(255,255,255,.12); border-radius: 99px; overflow: hidden; }
 .progress > div { height: 100%; background: var(--gold); width: 0; transition: width .2s; }
+
+/* =========================================================
+   TRIV PURS — THE BOARD GAME (the village board)
+   ========================================================= */
+.cb { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 1em; }
+.cb-side { flex: none; width: 15em; display: flex; flex-direction: column; gap: .45em; overflow: auto; }
+.cb-row { display: flex; align-items: center; gap: .5em; padding: .45em .6em; border-radius: 14px; background: rgba(255,255,255,.06);
+  border: 2px solid transparent; flex-wrap: wrap; }
+.cb-row .nm { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-row.turn { border-color: var(--gold); background: rgba(255,207,74,.12); }
+.cb-row.off { opacity: .5; }
+.cb-row .cb-cherries { flex-basis: 100%; justify-content: flex-start; padding-left: .2em; }
+.cb-need { color: var(--muted); font-size: .85em; margin-top: .3em; line-height: 1.3; }
+.cb-cherries { display: inline-flex; gap: .3em; align-items: center; }
+.cb-cherries i { width: 1em; height: 1em; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); background: rgba(0,0,0,.25);
+  font-style: normal; display: inline-flex; align-items: center; justify-content: center; font-size: .9em; }
+.cb-cherries i.on { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 12%, transparent 14%), var(--c);
+  border-color: rgba(0,0,0,.35); box-shadow: 0 0 .5em var(--c); }
+.stage-sub .cb-cherries { font-size: 1.8em; }
+.cb-stage { position: relative; flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; background: #102638;
+  box-shadow: 0 1.1em 2.6em rgba(0,0,0,.48), inset 0 0 0 2px rgba(255,255,255,.12); }
+.cb-stage .board3d { position: absolute; inset: 0; }
+.cb-stage .board3d canvas { width: 100% !important; height: 100% !important; display: block; }
+.cb-flat { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cb-over { position: absolute; left: 16em; right: 0; top: .7em; display: flex; justify-content: center; pointer-events: none; z-index: 3; }
+.cb-callout { max-width: 90%; text-align: center; padding: .45em 1.2em; border-radius: 26px; font-size: 1.45em; font-weight: 900;
+  background: rgba(13,27,42,.92); color: var(--text); border: 3px solid var(--c, var(--gold));
+  box-shadow: 0 8px 24px rgba(0,0,0,.55); animation: slcallout .28s cubic-bezier(.2,.8,.3,1.2); }
+.cb-callout small, .cb-big small { display: block; font-size: .6em; font-weight: 600; color: var(--muted); margin-top: .15em; }
+.cb-callout.good { border-color: #6ee7b7; color: #ecfdf5; }
+.cb-callout.bad { border-color: #fb7185; color: #fff1f2; }
+.cb-big { margin-top: 3em; background: linear-gradient(160deg, rgba(20,38,60,.96), rgba(11,22,36,.96)); border: 2px solid rgba(255,207,74,.6);
+  border-radius: var(--radius); padding: .65em 1.3em; font-size: 2.6em; font-weight: 900; text-align: center; color: var(--gold);
+  box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+/* On the phone: the slices I've won, under my name. */
+.player .pslices { display: flex; align-items: center; justify-content: center; gap: .7em; padding: .35em 16px; background: rgba(0,0,0,.18); font-weight: 700; }
+.cb-cherries.big i { width: 1.45em; height: 1.45em; font-size: .8em; }
+.cb-cherries.big i:not(.on) { filter: grayscale(.7); opacity: .65; }
 
 /* =========================================================
    PLAYER (phone / laptop / iPad)

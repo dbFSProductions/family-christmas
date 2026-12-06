@@ -163,7 +163,14 @@ const Player = {
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
            <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span></div>`
       : '';
-    return `<div class="player">${bar}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
+    return `<div class="player">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
+  },
+
+  /* Triv Purs, the board game: the cake slices I've won, as the cherries on my piece. */
+  slicesHtml(sl) {
+    if (!sl) return '';
+    const cells = sl.cats.map((c, i) => `<i class="${sl.have.includes(i) ? 'on' : ''}" style="--c:${c.color}" title="${esc(c.name)}">${c.icon}</i>`).join('');
+    return `<div class="pslices"><span>🍰 ${sl.have.length} of ${sl.need}</span><span class="cb-cherries big">${cells}</span></div>`;
   },
 
   render() {
