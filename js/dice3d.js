@@ -22,7 +22,7 @@ const Dice3D = {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     const s = document.createElement('script');
-    s.src = 'vendor/three-dice.min.js?v=31';
+    s.src = 'vendor/three-dice.min.js?v=32';
     const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.state = 'failed'; this.onState?.(); };
     s.onload = () => {
       try { this.init(); this.state = 'ready'; this.onState?.(); } catch (e) { fail(e.message || String(e)); }
@@ -81,6 +81,9 @@ const Dice3D = {
     Object.assign(this, { T, renderer, scene, camera, die, cv });
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // Prepare the shaders now, so the first roll doesn't stall while the GPU gets ready.
+    renderer.compile(scene, camera);
+    renderer.render(scene, camera);
   },
 
   /* A dice face as a texture: matches the flat dice picture (dieSvg in common.js). */
@@ -118,7 +121,7 @@ const Dice3D = {
     // Keep the dice about the same size on a tall screen as a wide one.
     this.camera.fov = w / h < 1 ? 30 / Math.max(0.55, w / h) : 30;
     this.camera.updateProjectionMatrix();
-    if (this.roll_) this.draw(performance.now());
+    if (this.roll_) this.draw();
   },
 
   /*
@@ -139,13 +142,13 @@ const Dice3D = {
     const axis = new T.Vector3().crossVectors(up, dir)
       .add(new T.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.5)).normalize();
     const turns = start.length() / (this.SIZE * 0.5) + Math.PI * (1 + Math.random());
-    this.roll_ = { id, t0: performance.now(), ms, final, start, axis, turns };
+    // t is the roll's own clock. It only moves on when a frame is drawn, and by at most
+    // 40 ms a frame, so if the computer stalls (an old laptop redrawing the board) the
+    // dice slows down for a moment rather than skipping ahead to where it has landed.
+    this.roll_ = { id, t: 0, last: 0, ms, final, start, axis, turns };
     this.cv.classList.remove('fade');
     this.cv.classList.add('on');
-    clearTimeout(this.fadeTimer);
-    clearTimeout(this.hideTimer);
-    this.fadeTimer = setTimeout(() => this.cv.classList.add('fade'), ms + this.HOLD);
-    this.hideTimer = setTimeout(() => this.stop(), ms + this.HOLD + 400);
+    this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     if (!this.raf) this.tick();
   },
 
@@ -156,14 +159,21 @@ const Dice3D = {
   },
 
   tick() {
-    this.raf = requestAnimationFrame(() => this.tick());
-    this.draw(performance.now());
+    this.raf = requestAnimationFrame(now => {
+      const r = this.roll_;
+      if (r.last) r.t += Math.min(40, now - r.last);
+      r.last = now;
+      if (r.t > r.ms + this.HOLD) this.cv.classList.add('fade');
+      if (r.t > r.ms + this.HOLD + 400) return this.stop();
+      this.draw();
+      this.tick();
+    });
   },
 
-  draw(now) {
-    const r = this.roll_, T = this.T, s = this.SIZE;
+  draw() {
+    const r = this.roll_, s = this.SIZE;
     const land = r.ms * this.LAND;
-    const p = Math.min(1, (now - r.t0) / land);
+    const p = Math.min(1, r.t / land);
     const e = 1 - Math.pow(1 - p, 3);                 // ease out: fast, then slowing
     const d = this.die;
     d.position.copy(r.start).multiplyScalar(1 - e);
@@ -171,9 +181,10 @@ const Dice3D = {
     d.position.y = s / 2 + 3.2 * Math.abs(Math.cos(p * Math.PI * 2.5)) * Math.pow(1 - p, 2.2);
     d.quaternion.setFromAxisAngle(r.axis, r.turns * (1 - e)).multiply(r.final);
     // A little squash when it lands, then a pop to show the result.
-    const after = (now - r.t0 - land) / 260;
+    const after = (r.t - land) / 260;
     const k = after > 0 && after < 1 ? Math.sin(after * Math.PI) : 0;
     d.scale.set(1 + 0.1 * k, 1 + 0.1 * k, 1 + 0.1 * k);
+    d.visible = true;
     this.renderer.render(this.scene, this.camera);
   },
 };
