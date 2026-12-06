@@ -530,11 +530,22 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-over .ladder .rung-shadow { stroke: rgba(0,0,0,.45); stroke-width: 5.5; }
 .sl-over .ladder .rung { stroke: url(#slRung); stroke-width: 3.8; }
 .sl-over .ladder .peg { fill: #4a260c; stroke: #ffe6a8; stroke-width: .006; vector-effect: none; }
-.sl-over .snake .shadow { stroke: rgba(0,0,0,.48); stroke-width: 24; }
+.sl-over .snake .shadow { stroke: rgba(0,0,0,.35); stroke-width: 22; }
 .sl-over .snake .outline { stroke-width: 19; }
 .sl-over .snake .body { stroke-width: 14.5; }
 .sl-over .snake .belly { stroke-width: 5.5; opacity: .94; }
-.sl-over .snake .gloss { stroke: rgba(255,255,255,.32); stroke-width: 3.2; transform: translate(-.02px, -.02px); }
+.sl-over .snake .under { stroke: rgba(0,0,0,.22); stroke-width: 8; }
+.sl-over .snake .hi { stroke: rgba(255,255,255,.26); stroke-width: 6; }
+.sl-over .snake .gloss { stroke: rgba(255,255,255,.55); stroke-width: 2.2; }
+/* Shadows cast on the board (no blur filter: it's slow in Safari and the board is redrawn on every hop). */
+.sl-over .cast path { stroke: rgba(0,0,0,.16); }
+.sl-over .cast ellipse { fill: rgba(0,0,0,.2); stroke: none; }
+.sl-over .cast ellipse.soft { fill: rgba(0,0,0,.12); }
+.sl-over .snake-cast .soft { stroke-width: 30; }
+.sl-over .snake-cast .core { stroke-width: 18; }
+.sl-over .ladder-cast .soft { stroke-width: 13; }
+.sl-over .ladder-cast .rails { stroke-width: 7; }
+.sl-over .ladder-cast .rungs { stroke-width: 4; }
 .sl-over .snake-tail * { vector-effect: none; }
 .sl-over .snake-head .face { stroke-width: .048; stroke-linejoin: round; filter: drop-shadow(0 .04em .03em rgba(0,0,0,.5)); }
 .sl-over .snake-head .brow { fill: none; stroke-width: .036; stroke-linecap: round; }
@@ -549,21 +560,33 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 @keyframes slpulse { 50% { box-shadow: 0 0 0 4px var(--gold), 0 0 4px 1px rgba(255,207,74,.3); } }
 .sl-mark { position: absolute; top: -.4em; right: -.3em; display: flex; gap: .15em; }
 .sl-mark b { background: var(--gold); color: #222; border-radius: 99px; min-width: 1.4em; text-align: center; font-size: .85em; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
-.sl-stack { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 2cqmin; max-width: 100%; --pc: 62cqmin; }
-.sl-stack.n2 { --pc: 46cqmin; }
-.sl-stack.n3, .sl-stack.n4 { --pc: 44cqmin; }
-.sl-stack.n5, .sl-stack.n6 { --pc: 31cqmin; }
-.sl-stack.n7, .sl-stack.n8, .sl-stack.n9 { --pc: 23cqmin; gap: 1cqmin; }
-.sl-piece { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 1.75em; height: 1.75em;
-  border-radius: 50%; font-size: 1em; border: 2px solid #fff;
-  background-image: radial-gradient(circle at 32% 28%, rgba(255,255,255,.45), transparent 55%);
-  box-shadow: inset 0 -4px 0 rgba(0,0,0,.28), inset 0 2px 0 rgba(255,255,255,.35), 0 3px 6px rgba(0,0,0,.65); line-height: 1; }
-.sl-stack .sl-piece { width: var(--pc); height: var(--pc); font-size: calc(var(--pc) * .55); border-width: max(2px, calc(var(--pc) * .07));
-  box-shadow: inset 0 -.12em 0 rgba(0,0,0,.28), 0 .1em .24em rgba(0,0,0,.75); }
-.sl-piece b { position: absolute; bottom: -.3em; right: -.3em; background: #111; color: #fff; border-radius: 99px; font-size: .5em;
+.sl-mark { z-index: 6; }
+/* Pieces are sized from --cell, a square's shorter side in px (set by snakes.js): Safari 15 has no container units.
+   One or two on a square are big; a crowd (the start square) gets smaller so it fits. */
+.sl-stack { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: calc(var(--cell, 90px) * .02); max-width: 100%; --pc: calc(var(--cell, 90px) * .9); }
+.sl-stack.n2 { --pc: calc(var(--cell, 90px) * .6); gap: 0; flex-wrap: nowrap; }
+/* Two on a square overlap like a pair of counters: one up and to the left, one down and to the right. */
+.sl-stack.n2 .sl-piece:first-child { margin: 0 calc(var(--pc) * -.22) calc(var(--pc) * .3) 0; }
+.sl-stack.n2 .sl-piece + .sl-piece { margin-top: calc(var(--pc) * .3); }
+.sl-stack.n2 .sl-piece:first-child .sl-token b { right: auto; left: -.28em; }   /* not hidden under the other one */
+.sl-stack.n3, .sl-stack.n4 { --pc: calc(var(--cell, 90px) * .47); }
+.sl-stack.n5, .sl-stack.n6 { --pc: calc(var(--cell, 90px) * .31); }
+.sl-stack.n7, .sl-stack.n8, .sl-stack.n9 { --pc: calc(var(--cell, 90px) * .23); gap: calc(var(--cell, 90px) * .01); }
+/* A piece: a coloured counter (.sl-token) standing on its shadow (.sl-shadow). */
+.sl-piece { position: relative; display: inline-block; flex: none; width: 1.75em; height: 1.75em; font-size: 1em; line-height: 1; }
+.sl-stack .sl-piece { width: var(--pc); height: var(--pc); font-size: calc(var(--pc) * .55); }
+.sl-shadow { position: absolute; left: 10%; right: -6%; top: 70%; height: 46%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,.32) 55%, rgba(0,0,0,0)); }
+.sl-token { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  border: max(2px, .12em) solid #fff;
+  background-image: radial-gradient(circle at 34% 28%, rgba(255,255,255,.6), rgba(255,255,255,0) 50%), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 58%, rgba(0,0,0,.28));
+  /* The counter's thickness: a darker rim below it. */
+  box-shadow: inset 0 -.1em 0 rgba(0,0,0,.25), inset 0 .07em 0 rgba(255,255,255,.4), 0 .1em 0 rgba(0,0,0,.45); }
+.sl-token b { position: absolute; bottom: -.28em; right: -.28em; background: #111; color: #fff; border-radius: 99px; font-size: .45em;
   min-width: 1.3em; height: 1.3em; display: flex; align-items: center; justify-content: center; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
-.sl-piece.turn { border-color: var(--gold); box-shadow: inset 0 -.12em 0 rgba(0,0,0,.28), 0 0 10px 2px rgba(255,207,74,.65); }
-.sl-piece.moving { z-index: 4; box-shadow: 0 0 16px 4px var(--gold), 0 6px 12px rgba(0,0,0,.6); }
+.sl-piece.turn .sl-token { border-color: var(--gold); box-shadow: inset 0 -.1em 0 rgba(0,0,0,.25), 0 .1em 0 rgba(0,0,0,.45), 0 0 .35em .06em rgba(255,207,74,.75); }
+.sl-piece.moving { z-index: 4; }
+.sl-piece.moving .sl-token { box-shadow: 0 .1em 0 rgba(0,0,0,.45), 0 0 .5em .12em var(--gold); }
 .sl-piece.small { width: 1.4em; height: 1.4em; font-size: .85em; }
 .sl-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .6em; }
 .sl-turn { display: flex; align-items: center; gap: .4em; font-size: 1.5em; font-weight: 900; color: var(--gold); }
@@ -616,6 +639,7 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-pa { background: rgba(60,207,122,.18); border: 2px solid var(--good); border-radius: 14px; padding: .4em .6em; color: var(--text); margin: .4em 0 .6em; font-size: 1.15em; }
 
 /* The TV's 3D dice (js/dice3d.js): a layer over the whole screen, only while rolling. */
+.dice3d canvas { width: 100% !important; height: 100% !important; }
 .dice3d { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; display: none; opacity: 1; transition: opacity .35s ease; }
 .dice3d.on { display: block; }
 .dice3d.fade { opacity: 0; }

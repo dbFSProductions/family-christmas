@@ -20,6 +20,7 @@
     button { font: inherit; font-weight: 700; padding: .5em 1em; margin: .2em; border: 0; border-radius: .6em;
       background: #ffd166; color: #2a1d00; cursor: pointer; }
     button:disabled { opacity: .4; cursor: default; }
+    .dice3d canvas { width: 100% !important; height: 100% !important; }
     .dice3d { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; display: none; opacity: 1; transition: opacity .35s ease; }
     .dice3d.on { display: block; }
     .dice3d.fade { opacity: 0; }
@@ -37,7 +38,7 @@
   </div>
   <p><small id="ua"></small></p>
 </main>
-<script src="js/dice3d.js?v=32"></script>
+<script src="js/dice3d.js?v=33"></script>
 <script>
   const $ = s => document.querySelector(s);
   const line = (cls, text) => `<li class="${cls}">${cls === 'ok' ? '✅' : cls === 'bad' ? '❌' : '⏳'} ${text}</li>`;

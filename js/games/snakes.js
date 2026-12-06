@@ -365,7 +365,8 @@ class SnakesGame {
     const t = TOKENS[p.token % TOKENS.length];
     const turn = pid === this.turnPid && this.phase !== 'over';
     const moving = turn && this.move && this.move.i === i && ['moving', 'slide'].includes(this.phase);
-    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" style="--pc-col:${t.color};background:${t.color}" title="${esc(p.name)} ${i + 1}">${t.emoji}<b>${i + 1}</b></span>`;
+    // A counter standing on the board: its shadow, and the token itself, which lifts off when it jumps.
+    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" title="${esc(p.name)} ${i + 1}"><span class="sl-shadow"></span><span class="sl-token" style="background-color:${t.color}">${t.emoji}<b>${i + 1}</b></span></span>`;
   }
 
   tileSvg(type) {
@@ -427,7 +428,10 @@ class SnakesGame {
     let defs = `
       <linearGradient id="slLadder" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffe7ad"/><stop offset=".45" stop-color="#c97d32"/><stop offset="1" stop-color="#703e19"/></linearGradient>
       <linearGradient id="slRung" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff0c2"/><stop offset=".55" stop-color="#d68b3c"/><stop offset="1" stop-color="#874c1d"/></linearGradient>`;
-    let out = '';
+    // Light comes from the top left (as on the 3D dice), so everything casts a soft shadow
+    // down and to the right. The shadows are all drawn first, so none falls on a snake or ladder.
+    const SH = 'translate(.05 .09)';
+    let out = '', shadows = '';
     SNAKES_BOARD.forEach((s, n) => {
       if (!s || (s.t !== 'snake' && s.t !== 'ladder')) return;
       if (s.t === 'ladder') {
@@ -444,6 +448,13 @@ class SnakesGame {
             <line class="rung" x1="${cx + nx * w}" y1="${cy + ny * w}" x2="${cx - nx * w}" y2="${cy - ny * w}"/>`;
           pegs += `<circle class="peg" cx="${cx + nx * w}" cy="${cy + ny * w}" r=".022"/><circle class="peg" cx="${cx - nx * w}" cy="${cy - ny * w}" r=".022"/>`;
         }
+        const rails = [1, -1].map(sg => `M${x1 + sg * nx * w},${y1 + sg * ny * w} L${x2 + sg * nx * w},${y2 + sg * ny * w}`).join(' ');
+        let rungPath = '';
+        for (let j = 1; j < count; j++) {
+          const t = j / count, cx = x1 + dx * t, cy = y1 + dy * t;
+          rungPath += `M${cx + nx * w},${cy + ny * w} L${cx - nx * w},${cy - ny * w} `;
+        }
+        shadows += `<g class="ladder-cast" transform="${SH}"><path class="soft" d="${rails}"/><path class="rails" d="${rails}"/><path class="rungs" d="${rungPath}"/></g>`;
         out += `<g class="ladder">
           <line class="rail-shadow" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
           <line class="rail-shadow" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>
@@ -462,12 +473,17 @@ class SnakesGame {
         const d = `M${g.x1},${g.y1} C${g.c1x},${g.c1y} ${g.c2x},${g.c2y} ${g.x2},${g.y2}`;
         const headAngle = Math.atan2(g.c1y - g.y1, g.c1x - g.x1) * 180 / Math.PI;
         const tailAngle = Math.atan2(g.y2 - g.c2y, g.x2 - g.c2x) * 180 / Math.PI;
+        shadows += `<g class="snake-cast" transform="${SH}"><path class="soft" d="${d}"/><path class="core" d="${d}"/>
+          <ellipse cx="${g.x1}" cy="${g.y1}" rx=".15" ry=".13"/><ellipse class="soft" cx="${g.x1}" cy="${g.y1}" rx=".19" ry=".17"/></g>`;
+        // A round body: a dark outline, the colours, darker underneath, then highlights on top.
         out += `<g class="snake">
           <path class="shadow" d="${d}"/>
           <path class="outline" d="${d}" style="stroke:${pal.stroke}"/>
           <path class="body" d="${d}" style="stroke:url(#${gId})"/>
+          <path class="under" d="${d}" transform="translate(.012 .022)"/>
           <path class="belly" d="${d}" style="stroke:${pal.belly};stroke-dasharray:${pal.dash}"/>
-          <path class="gloss" d="${d}"/>
+          <path class="hi" d="${d}" transform="translate(-.01 -.022)"/>
+          <path class="gloss" d="${d}" transform="translate(-.016 -.034)"/>
           <g class="snake-tail" transform="translate(${g.x2} ${g.y2}) rotate(${tailAngle}) scale(.22)">
             <path d="M-.12 -.26 L.48 0 L-.12 .26 Z" fill="${pal.body[2]}" stroke="${pal.stroke}" stroke-width=".07" stroke-linejoin="round"/>
           </g>
@@ -482,7 +498,7 @@ class SnakesGame {
           </g></g>`;
       }
     });
-    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs>${out}</svg>`;
+    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs><g class="cast">${shadows}</g>${out}</svg>`;
   }
 
   /* The pieces on the board, and markers where the dice would take them. */
@@ -542,7 +558,7 @@ class SnakesGame {
       ? `<div class="sl-pop sl-callout-wrap"><div class="sl-callout ${this.sq(this.move?.to)?.t === 'snake' ? 'bad' : 'good'}">${esc(this.msg)}</div></div>`
       : '';
     return `<div class="sl">
-      <div class="sl-board">
+      <div class="sl-board"${this.cellPx ? ` style="--cell:${this.cellPx}px"` : ''}>
         <div class="sl-grid">${SNAKES_BOARD.map((s, n) => n ? this.squareHtml(n) : '').join('')}</div>
         ${this.overlaySvg()}
         <div class="sl-grid sl-layer">${this.piecesLayerHtml()}</div>
@@ -564,14 +580,23 @@ class SnakesGame {
     const cw = b.clientWidth / SNAKES_COLS, ch = b.clientHeight / SNAKES_ROWS;
     const cellCenter = sq => { const { c, row } = snakesCell(sq); return [(c + 0.5) * cw, (row + 0.5) * ch]; };
     const [fx, fy] = cellCenter(a.from), [tx, ty] = cellCenter(a.to);
+    // The piece moves over the board; the token lifts off it, and its shadow shrinks and fades as it rises.
+    const tok = el.querySelector('.sl-token'), sh = el.querySelector('.sl-shadow');
+    const lifted = (lift, grow = 1.12) => [
+      { transform: `translateY(${-lift}px) scale(${grow})` },
+      { transform: `scale(${Math.max(0.45, 1 - lift / ch)})`, opacity: Math.max(0.3, 1 - lift / (ch * 1.2)) },
+    ];
+    const both = (frames, opts) => {   // frames: [[lift, grow], …] at even spacing
+      tok?.animate(frames.map(([l, g]) => lifted(l, g)[0]), opts);
+      sh?.animate(frames.map(([l, g]) => lifted(l, g)[1]), opts);
+    };
     if (a.kind === 'hop' || a.kind === 'bump') {
       const dx = fx - tx, dy = fy - ty;
-      const lift = a.kind === 'bump' ? Math.max(40, ch * 0.9) : Math.max(16, ch * 0.34);
-      el.animate([
-        { transform: `translate(${dx}px, ${dy}px) scale(1.12)`, offset: 0 },
-        { transform: `translate(${dx * 0.5}px, ${dy * 0.5 - lift}px) scale(${a.kind === 'bump' ? 1.38 : 1.28})`, offset: 0.48 },
-        { transform: 'translate(0, 0) scale(1)', offset: 1 },
-      ], { duration: a.duration, easing: 'cubic-bezier(.22, .68, .35, 1.15)' });
+      const lift = a.kind === 'bump' ? Math.max(50, ch * 1.1) : Math.max(24, ch * 0.6);
+      const opts = { duration: a.duration, easing: 'ease-in-out' };
+      el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], opts);
+      const top = a.kind === 'bump' ? 1.38 : 1.2;
+      both([[0, 1], [lift * 0.72, top - 0.06], [lift, top], [lift * 0.72, top - 0.06], [0, 1]], { duration: a.duration, easing: 'linear' });
     } else if (a.kind === 'snake') {
       const k = this.cellAspect || (cw / ch);
       const g = this.snakeCurve(a.from, a.to, k);
@@ -584,19 +609,26 @@ class SnakesGame {
       };
       const frames = [];
       for (let s = 0; s <= 14; s++) {
-        const t = s / 14;
-        const [sx, sy] = cubic(t);
-        frames.push({ transform: `translate(${sx * ch - fx}px, ${sy * ch - fy}px) scale(${1.22 - 0.1 * Math.sin(t * Math.PI)})` });
+        const [sx, sy] = cubic(s / 14);
+        frames.push({ transform: `translate(${sx * ch - fx}px, ${sy * ch - fy}px)` });
       }
-      el.animate(frames, { duration: a.duration, easing: 'ease-in-out', fill: 'forwards' });
+      const opts = { duration: a.duration, easing: 'ease-in-out', fill: 'forwards' };
+      el.animate(frames, opts);
+      // Riding the snake, a little off the board.
+      const r = ch * 0.12;
+      both([[0, 1], [r, 1.15], [r, 1.15], [r, 1.12], [0, 1.05]], opts);
     } else if (a.kind === 'ladder') {
       const dx = tx - fx, dy = ty - fy;
+      const opts = { duration: a.duration, easing: 'ease-in-out', fill: 'forwards' };
       el.animate([
-        { transform: 'translate(0, 0) scale(1.15)', offset: 0 },
-        { transform: `translate(${dx * 0.33}px, ${dy * 0.33 - 6}px) scale(1.22)`, offset: 0.33 },
-        { transform: `translate(${dx * 0.66}px, ${dy * 0.66 - 6}px) scale(1.22)`, offset: 0.66 },
-        { transform: `translate(${dx}px, ${dy}px) scale(1.12)`, offset: 1 },
-      ], { duration: a.duration, easing: 'ease-in-out', fill: 'forwards' });
+        { transform: 'translate(0, 0)' },
+        { transform: `translate(${dx * 0.33}px, ${dy * 0.33}px)` },
+        { transform: `translate(${dx * 0.66}px, ${dy * 0.66}px)` },
+        { transform: `translate(${dx}px, ${dy}px)` },
+      ], opts);
+      // Up a rung at a time: a little lift on each step.
+      const r = ch * 0.16;
+      both([[0, 1.1], [r, 1.18], [r * 0.4, 1.15], [r, 1.18], [r * 0.4, 1.15], [r, 1.18], [0, 1.1]], opts);
     }
   }
 
@@ -606,10 +638,16 @@ class SnakesGame {
     const b = document.querySelector('.sl-board');
     if (b && b.clientHeight) {
       const k = (b.clientWidth / SNAKES_COLS) / (b.clientHeight / SNAKES_ROWS);
-      if (Math.abs(k - (this.cellAspect || 0)) > 0.02) { this.cellAspect = k; this.h.update(); return; }
+      // A square's shorter side in pixels: the pieces are sized from it (Safari 15 has no container units).
+      const sq = b.querySelector('.sl-sq');
+      const px = Math.round(sq ? Math.min(sq.clientWidth, sq.clientHeight) : 0);
+      if (Math.abs(k - (this.cellAspect || 0)) > 0.02 || Math.abs(px - (this.cellPx || 0)) > 1) {
+        this.cellAspect = k; this.cellPx = px; this.h.update(); return;
+      }
     }
     this.playPieceAnim();
     if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollNo, this.dice, 1100);
+    else if (!['choose', 'nomove'].includes(this.phase)) Dice3D.hide();   // a piece is moving: clear the dice away
     clearInterval(this.dieTimer);
     const el = document.querySelector('.sl-die.rolling');
     if (!el) return;
