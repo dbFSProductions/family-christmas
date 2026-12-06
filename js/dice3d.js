@@ -45,6 +45,10 @@ const Dice3D = {
   LAND: 0.82,      // landing point, as a share of the roll's length
   HOLD: 900,       // ms to keep showing the result after the roll's length
   STEP: 50,        // the most the tumble moves on in one frame, in ms (see tick)
+  // On a phone the dice lands on the page's own picture of it (the dice in the roll
+  // button, then the big result dice), not in the middle of the screen over the
+  // buttons. The TV has neither, so there it lands in the middle.
+  AIM: '.player .pdie.huge, .player .rollbtn .pdie',
 
   init() {
     const T = window.THREE;
@@ -143,8 +147,27 @@ const Dice3D = {
     // On a tall screen (a phone) widen the view less than the screen narrows, so the
     // dice stays a good size: it then fills about a third of the phone's width.
     this.camera.fov = w / h < 1 ? 30 / Math.max(0.75, w / h) : 30;
+    // Where the dice lands on the screen with the view straight on, so aim() can shift it.
+    this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
+    const v = new this.T.Vector3(0, this.SIZE / 2, 0).project(this.camera);
+    Object.assign(this, { w, h, cx: (v.x + 1) / 2 * w, cy: (1 - v.y) / 2 * h });
+    this.aim(true);
     if (this.raf && this.roll_) this.draw();   // only while it's showing
+  },
+
+  /* Shift the view so the landing spot is over the page's picture of the dice (AIM),
+     gliding there if the picture moves (the result screen arrives mid-roll). */
+  aim(snap) {
+    if (!this.camera) return;
+    let tx = 0, ty = 0;
+    const b = document.querySelector(this.AIM)?.getBoundingClientRect();
+    if (b?.width) { tx = b.left + b.width / 2 - this.cx; ty = b.top + b.height / 2 - this.cy; }
+    if (snap || this.ox == null) { this.ox = tx; this.oy = ty; }
+    else { this.ox += (tx - this.ox) * 0.2; this.oy += (ty - this.oy) * 0.2; }
+    if (Math.abs(this.ox) < 0.5 && Math.abs(this.oy) < 0.5) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(this.w, this.h, -this.ox, -this.oy, this.w, this.h);
+    this.camera.updateProjectionMatrix();
   },
 
   /*
@@ -159,13 +182,17 @@ const Dice3D = {
     // Turn the dice so that face points up, then a little about the vertical for a natural look.
     const final = new T.Quaternion().setFromUnitVectors(new T.Vector3(...this.NORMALS[face]), up);
     final.premultiply(new T.Quaternion().setFromAxisAngle(up, (Math.random() - 0.5) * 0.7));
-    // Come in from the bottom left or bottom right, rolling towards the middle.
+    // On the TV, come in from the bottom left or bottom right, rolling towards the middle.
+    // On a phone (it has a dice picture to aim at), spin and bounce on the spot instead.
+    const inPlace = !!document.querySelector(this.AIM);
     const side = Math.random() < 0.5 ? -1 : 1;
-    const start = new T.Vector3(side * (6.5 + Math.random()), 0, 2.2 + Math.random() * 1.2);
-    const dir = start.clone().negate().normalize();
+    const start = inPlace ? new T.Vector3()
+      : new T.Vector3(side * (6.5 + Math.random()), 0, 2.2 + Math.random() * 1.2);
+    const dir = inPlace ? new T.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
+      : start.clone().negate().normalize();
     const axis = new T.Vector3().crossVectors(up, dir)
       .add(new T.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.5)).normalize();
-    const turns = start.length() / (this.SIZE * 0.5) + Math.PI * (1 + Math.random());
+    const turns = start.length() / (this.SIZE * 0.5) + Math.PI * (inPlace ? 3 + Math.random() : 1 + Math.random());
     // t is the tumble's own clock. It only moves on when a frame is drawn, and by at
     // most STEP ms a frame, so if the computer stalls (an old laptop redrawing the
     // board) the dice slows down for a moment rather than skipping to where it lands.
@@ -175,7 +202,7 @@ const Dice3D = {
     this.cv.classList.add('on');
     // While it rolls, the page hides its own flat picture of the result (see style.css).
     document.body.classList.add('dice3d-on');
-    this.resize();                // the layer was hidden, so it may not have been measured at this size
+    this.resize();                // the layer was hidden, so it may not have been measured at this size (also aims it)
     this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     // Whatever happens to the frames, never stay up longer than this.
     clearTimeout(this.safety);
@@ -230,6 +257,7 @@ const Dice3D = {
     const k = after > 0 && after < 1 ? Math.sin(after * Math.PI) : 0;
     d.scale.set(1 + 0.1 * k, 1 + 0.1 * k, 1 + 0.1 * k);
     d.visible = true;
+    this.aim();
     this.renderer.render(this.scene, this.camera);
   },
 };
