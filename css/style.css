@@ -614,3 +614,8 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .rollbtn.rolling .pdie { animation: slshake .25s linear infinite; }
 .sl-pq { font-size: 1.25em; font-weight: 700; color: var(--text); margin: .3em 0; }
 .sl-pa { background: rgba(60,207,122,.18); border: 2px solid var(--good); border-radius: 14px; padding: .4em .6em; color: var(--text); margin: .4em 0 .6em; font-size: 1.15em; }
+
+/* The TV's 3D dice (js/dice3d.js): a layer over the whole screen, only while rolling. */
+.dice3d { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; display: none; opacity: 1; transition: opacity .35s ease; }
+.dice3d.on { display: block; }
+.dice3d.fade { opacity: 0; }

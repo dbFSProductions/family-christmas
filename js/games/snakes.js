@@ -58,6 +58,8 @@ class SnakesGame {
     this.winners = [];
     this.over = false;
     this.turnPid = null;
+    this.rollNo = 0;     // counts rolls, so the TV's 3D dice knows a new one from a redraw
+    Dice3D.load();       // fetch Three.js for the TV's 3D dice (only the TV runs games)
     Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
     this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 4000);
   }
@@ -112,6 +114,7 @@ class SnakesGame {
     // Tests can line up rolls in this.nextDice.
     this.dice = this.nextDice?.shift() || 1 + Math.floor(Math.random() * 6);
     this.phase = 'rolling';
+    this.rollNo++;
     Sfx.play('dice', 1100);
     this.h.update();
     this.later(1100, () => this.afterRoll());
@@ -544,7 +547,7 @@ class SnakesGame {
         ${this.overlaySvg()}
         <div class="sl-grid sl-layer">${this.piecesLayerHtml()}</div>
       </div>
-      ${this.phase === 'rolling' ? `<div class="sl-pop"><div class="sl-die rolling">${dieSvg(this.dice)}</div></div>` : ''}
+      ${this.phase === 'rolling' && !Dice3D.ready ? `<div class="sl-pop"><div class="sl-die rolling">${dieSvg(this.dice)}</div></div>` : ''}
       ${callout}
       ${this.phase === 'intro' ? '<div class="sl-pop"><div class="sl-big">🐍 Snakes &amp; Questions<small>Get ready to roll…</small></div></div>' : ''}
     </div>`;
@@ -597,7 +600,7 @@ class SnakesGame {
     }
   }
 
-  /* While the dice rolls, flick through faces on the TV. */
+  /* While the dice rolls, roll the 3D dice on the TV, or flick through flat faces if there's no 3D. */
   afterRender() {
     // Draw the snakes and ladders to the board's real shape (squares are wider than tall).
     const b = document.querySelector('.sl-board');
@@ -606,6 +609,7 @@ class SnakesGame {
       if (Math.abs(k - (this.cellAspect || 0)) > 0.02) { this.cellAspect = k; this.h.update(); return; }
     }
     this.playPieceAnim();
+    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollNo, this.dice, 1100);
     clearInterval(this.dieTimer);
     const el = document.querySelector('.sl-die.rolling');
     if (!el) return;
