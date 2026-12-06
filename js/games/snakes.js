@@ -718,12 +718,17 @@ class SnakesGame {
     if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First piece to the finish wins.' : 'Both pieces at the finish wins.');
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
+      const tvReads = Speech.mode !== 'off';   // the TV reads the question out (see ask)
       if (me) {
-        return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, text: 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.' };
+        return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, text: tvReads
+          ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
+          : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.' };
       }
       return {
-        kind: 'message', emoji: c.icon, head: `Read this out to ${who}:`, html: true,
-        text: `<div class="sl-pq">${esc(this.q.q)}</div><div class="sl-pa">Answer: <b>${esc(this.q.answer)}</b></div>Then press whether ${esc(who)} got it right.`,
+        kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read this out to ${who}:`, html: true,
+        text: `<div class="sl-pq">${esc(this.q.q)}</div><div class="sl-pa">Answer: <b>${esc(this.q.answer)}</b></div>${tvReads
+          ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
+          : `Then press whether ${esc(who)} got it right.`}`,
         buttons: [{ label: '✅ Correct', action: 'judge', value: 'right', style: 'good' }, { label: '❌ Wrong', action: 'judge', value: 'wrong', style: 'bad' }],
       };
     }
