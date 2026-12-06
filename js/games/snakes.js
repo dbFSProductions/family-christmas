@@ -143,7 +143,7 @@ class SnakesGame {
       return;
     }
     this.phase = 'choose';
-    Speech.say(`${who} rolled a ${this.dice}. Which piece?`);
+    Speech.say(`${who} rolled a ${this.dice}. Which piece do you want to move?`);
     this.h.update();
   }
 
@@ -731,7 +731,7 @@ class SnakesGame {
     if (me && this.phase === 'rolling') return { kind: 'roll', title: 'Rolling…', rolling: true, action: 'roll' };
     if (me && this.phase === 'choose') {
       return {
-        kind: 'choice', die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Which piece?', layout: 'list', action: 'piece',
+        kind: 'choice', die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Which piece do you want to move?', layout: 'list', action: 'piece',
         options: this.moves.map(m => ({
           value: m.i, disabled: !m.ok, color: TOKENS[p.token % TOKENS.length].color, sym: String(m.i + 1),
           label: m.ok ? `Piece ${m.i + 1}: ${m.from} → ${m.to}` : `Piece ${m.i + 1}`, note: m.note,
