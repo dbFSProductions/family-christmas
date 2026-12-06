@@ -22,12 +22,16 @@ const Dice3D = {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     const s = document.createElement('script');
-    s.src = 'vendor/three-dice.min.js?v=29';
+    s.src = 'vendor/three-dice.min.js?v=31';
     const fail = why => { this.error = why; console.warn('3D dice unavailable:', why); this.state = 'failed'; this.onState?.(); };
     s.onload = () => {
       try { this.init(); this.state = 'ready'; this.onState?.(); } catch (e) { fail(e.message || String(e)); }
     };
     s.onerror = () => fail("couldn't download Three.js (vendor/three-dice.min.js)");
+    // If the file downloads but the browser can't run it, keep the browser's own error message.
+    const onErr = e => { if ((e.filename || '').includes('three-dice')) this.scriptError = e.message; };
+    window.addEventListener('error', onErr);
+    s.addEventListener('load', () => window.removeEventListener('error', onErr));
     document.head.append(s);
   },
 
@@ -37,7 +41,7 @@ const Dice3D = {
 
   init() {
     const T = window.THREE;
-    if (!T) throw new Error('three.js did not load');
+    if (!T) throw new Error(`this browser couldn't run Three.js${this.scriptError ? ` (${this.scriptError})` : ' (it may be too old)'}`);
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });   // throws without WebGL
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = true;
