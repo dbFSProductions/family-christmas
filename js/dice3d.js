@@ -182,13 +182,17 @@ const Dice3D = {
     // Turn the dice so that face points up, then a little about the vertical for a natural look.
     const final = new T.Quaternion().setFromUnitVectors(new T.Vector3(...this.NORMALS[face]), up);
     final.premultiply(new T.Quaternion().setFromAxisAngle(up, (Math.random() - 0.5) * 0.7));
-    // Come in from the bottom left or bottom right, rolling towards the middle.
+    // On the TV, come in from the bottom left or bottom right, rolling towards the middle.
+    // On a phone (it has a dice picture to aim at), spin and bounce on the spot instead.
+    const inPlace = !!document.querySelector(this.AIM);
     const side = Math.random() < 0.5 ? -1 : 1;
-    const start = new T.Vector3(side * (6.5 + Math.random()), 0, 2.2 + Math.random() * 1.2);
-    const dir = start.clone().negate().normalize();
+    const start = inPlace ? new T.Vector3()
+      : new T.Vector3(side * (6.5 + Math.random()), 0, 2.2 + Math.random() * 1.2);
+    const dir = inPlace ? new T.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).normalize()
+      : start.clone().negate().normalize();
     const axis = new T.Vector3().crossVectors(up, dir)
       .add(new T.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.5)).normalize();
-    const turns = start.length() / (this.SIZE * 0.5) + Math.PI * (1 + Math.random());
+    const turns = start.length() / (this.SIZE * 0.5) + Math.PI * (inPlace ? 3 + Math.random() : 1 + Math.random());
     // t is the tumble's own clock. It only moves on when a frame is drawn, and by at
     // most STEP ms a frame, so if the computer stalls (an old laptop redrawing the
     // board) the dice slows down for a moment rather than skipping to where it lands.
