@@ -427,7 +427,7 @@ class CakeGame {
 
   /* Everyone's slices, in a panel down the side of the board. */
   standingsHtml() {
-    return `<div class="cb-side">${this.h.players.map(p => `
+    return `<div class="cb-side ${this.h.players.length > 4 ? 'many' : ''}">${this.h.players.map(p => `
       <div class="cb-row ${p.pid === this.turnPid ? 'turn' : ''} ${p.connected ? '' : 'off'}">
         ${tokenHtml(p)}<span class="nm">${esc(p.name)}</span>${this.cherriesHtml(p.pid)}</div>`).join('')}
       <div class="cb-need">${this.need === 6 ? 'Win all 6 slices' : 'Win 3 slices'}, then the final question in the middle</div></div>`;
@@ -602,15 +602,15 @@ const BoardFlat = {
     const byNode = {};
     for (const p of st.pieces) (byNode[p.node] = byNode[p.node] || []).push(p);
     for (const [node, ps] of Object.entries(byNode)) {
-      const s = sq[node], spread = node === 'hub' ? 1.4 : ps.length > 1 ? 0.5 : 0;
+      const s = sq[node], spread = node === 'hub' ? 1.9 : ps.length > 1 ? 0.55 : 0, r = node !== 'hub' && ps.length > 2 ? 0.48 : 0.62;
       ps.forEach((p, i) => {
         const a = i / ps.length * Math.PI * 2 - Math.PI / 2, x = s.x + Math.cos(a) * spread, z = s.z + Math.sin(a) * spread;
-        out += `<g class="cb-fp ${p.turn ? 'turn' : ''}"><circle cx="${x}" cy="${z}" r=".62" fill="${p.color}" stroke="${p.turn ? '#fff' : 'rgba(0,0,0,.4)'}" stroke-width="${p.turn ? 0.16 : 0.07}"/>`;
+        out += `<g class="cb-fp ${p.turn ? 'turn' : ''}"><circle cx="${x}" cy="${z}" r="${r}" fill="${p.color}" stroke="${p.turn ? '#fff' : 'rgba(0,0,0,.4)'}" stroke-width="${p.turn ? 0.16 : 0.07}"/>`;
         TRIVIA_CATEGORIES.forEach((c, k) => {
           const b = k / 6 * Math.PI * 2 - Math.PI / 2;
-          if (p.won.includes(k)) out += `<circle cx="${x + Math.cos(b) * 0.62}" cy="${z + Math.sin(b) * 0.62}" r=".2" fill="${c.color}" stroke="#fff" stroke-width=".05"/>`;
+          if (p.won.includes(k)) out += `<circle cx="${x + Math.cos(b) * r}" cy="${z + Math.sin(b) * r}" r="${r / 3}" fill="${c.color}" stroke="#fff" stroke-width=".05"/>`;
         });
-        out += `<text x="${x}" y="${z + 0.04}" font-size=".72" text-anchor="middle" dominant-baseline="central">${p.emoji}</text></g>`;
+        out += `<text x="${x}" y="${z + 0.04}" font-size="${r * 1.16}" text-anchor="middle" dominant-baseline="central">${p.emoji}</text></g>`;
       });
     }
     const v = R + 5.8;

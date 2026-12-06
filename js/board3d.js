@@ -286,7 +286,7 @@ const Board3D = {
       const a = i / Math.max(n, 1) * Math.PI * 2 + Math.PI / 2;
       return new T.Vector3(Math.cos(a) * 2.05, s.top, Math.sin(a) * 2.05);
     }
-    const off = n > 1 ? 0.48 : 0, a = i / Math.max(n, 1) * Math.PI * 2;
+    const off = n > 1 ? 0.62 : 0, a = i / Math.max(n, 1) * Math.PI * 2 + Math.PI / 4;
     return new T.Vector3(s.x + Math.cos(a) * off, s.top, s.z + Math.sin(a) * off);
   },
 
@@ -305,7 +305,7 @@ const Board3D = {
     // The next game starts with fresh pieces.
     for (const pc of this.pieces?.values() || []) this.scene.remove(pc.g);
     this.pieces?.clear();
-    this.markers?.clear();
+    if (this.markers) this.clearMarkers();
     this.markerKey = '';
     this.focusKey = '';
     if (this.renderer) { const o = this.overview(); this.cam = { pos: o.pos.clone(), look: o.look.clone() }; this.fly = null; }
@@ -352,7 +352,7 @@ const Board3D = {
         if (on && !ch.visible) ch.pop = performance.now();
         ch.visible = on;
       });
-      pc.g.scale.setScalar(p.off ? 0.9 : 1.15);
+      pc.g.scale.setScalar((p.node !== 'hub' && g.length > 1 ? 0.85 : 1.15) * (p.off ? 0.85 : 1));
     }
     for (const [pid, pc] of this.pieces) if (!seen.has(pid)) { this.scene.remove(pc.g); this.pieces.delete(pid); }
 
@@ -360,7 +360,7 @@ const Board3D = {
     const mk = JSON.stringify([st.markers, st.turnColor]);
     if (mk !== this.markerKey) {
       this.markerKey = mk;
-      this.markers.clear();
+      this.clearMarkers();
       const color = st.turnColor, sq = CAKE_BOARD.sq;
       st.markers.forEach((m, i) => {
         const s = sq[m.node];
@@ -389,6 +389,12 @@ const Board3D = {
       const to = st.focus.kind === 'overview' ? this.overview() : this.frame(st.focus.nodes, st.focus.kind === 'close');
       this.flyTo(to.pos, to.look, st.focus.kind === 'overview' ? 1100 : 1300);
     }
+  },
+
+  /* A full game is hundreds of rolls: free each roll's rings and dots (the letters' pictures are kept for next time). */
+  clearMarkers() {
+    for (const m of this.markers.children) { m.geometry?.dispose(); m.material.dispose(); }
+    this.markers.clear();
   },
 
   letterTex(letter, color) {

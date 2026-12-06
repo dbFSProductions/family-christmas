@@ -97,12 +97,22 @@ const noWebGL = () => {
   check(await waitFor(() => gran.evaluate(() => /1 of 3/.test(document.querySelector('.pslices')?.innerText || ''))), "Gran's phone shows 1 of 3");
   check(await tv.evaluate(() => document.querySelectorAll('.cb-row.turn .cb-cherries i.on').length === 1), 'the TV shows her cherry');
 
-  // A wrong answer ends the turn.
+  // A 🎲 square: roll again.
   await G(() => { Host.game.nextDice = [3]; });
   await gran.click('[data-roll]');
   await waitFor(() => G(() => Host.game.phase === 'choose'));
+  const i3 = await G(() => Host.game.opts.findIndex(o => o.node === 'r3'));
+  check(i3 >= 0, 'a 3 from the cake square can reach the 🎲 square r3');
+  await G(i => Host.onAction(HOST_ACTOR, 'go', String(i)), i3);
+  check(await waitFor(() => G(id => Host.game.phase === 'roll' && Host.game.again && Host.game.turnPid === id && Host.game.at(id) === 'r3', granId), 8000), '🎲 square: Gran rolls again');
+  check(await waitFor(() => gran.evaluate(() => /Roll again/.test(document.body.innerText))), "…and her phone says so");
+
+  // A wrong answer ends the turn.
+  await G(() => { Host.game.nextDice = [6]; });
+  await gran.click('[data-roll]');
+  await waitFor(() => G(() => Host.game.phase === 'choose'));
   const i39 = await G(() => Host.game.opts.findIndex(o => o.node === 'r39'));
-  check(i39 >= 0, 'a 3 from the cake square can go back round the road');
+  check(i39 >= 0, 'a 6 from r3 can go back round the road to r39');
   await G(i => Host.onAction(HOST_ACTOR, 'go', String(i)), i39);
   check(await waitFor(() => G(() => Host.game.phase === 'question'), 8000), '…to a question square');
   await waitFor(() => lily.evaluate(() => !!document.querySelector('.pbig.bad')));
@@ -146,14 +156,36 @@ const noWebGL = () => {
   await shot(tv, 'cake-tv-over');
   check(await tv.evaluate(() => /Gran wins/.test(document.body.innerText)), 'the TV says Gran wins');
 
+  // Play again: the same 3D board, fresh pieces.
+  await tv.click('[data-act=again]');
+  check(await waitFor(() => G(() => Host.game.phase === 'roll' && !Host.game.over), 10000), 'Play again starts a new game');
+  await sleep(300);
+  check(await tv.evaluate(() => !!document.querySelector('#cbStage .board3d canvas')), '…on the 3D board');
+  check(await G(() => Board3D.pieces.size === Host.players.length && [...Board3D.pieces.values()].every(pc => pc.node === 'hub')), '…with one piece each, all in the market square');
+  check(await G(() => [...Board3D.pieces.values()].every(pc => pc.cherries.every(c => !c.visible)) && Board3D.markers.children.length === 0), '…and no cherries or letters left over');
+
+  // Three pieces sharing a square, side by side.
+  await G(() => { const g = Host.game; for (const p of Host.players) g.pos[p.pid] = 'r10'; g.phase = 'question'; g.q = { cat: 1, q: 'Test?', answer: 'Yes', kind: 'q' }; g.rollNo++; Host.update(); });
+  await sleep(1600);
+  await shot(tv, 'cake-tv-shared');
+  const gap = await G(() => { const ps = [...Board3D.pieces.values()].map(pc => pc.anim ? pc.anim.to : pc.g.position); let m = 99; ps.forEach((a, i) => ps.forEach((b, j) => { if (i < j) m = Math.min(m, Math.hypot(a.x - b.x, a.z - b.z)); })); return m; });
+  check(gap > 0.9, `pieces sharing a square stand apart (${gap.toFixed(2)} apart)`);
+
+  // The TV's graphics are lost (and come back): the flat board stands in.
+  await G(() => { window.__lose = Board3D.renderer.getContext().getExtension('WEBGL_lose_context'); window.__lose.loseContext(); });
+  check(await waitFor(() => tv.evaluate(() => Board3D.state === 'lost' && !!document.querySelector('.cb-flat'))), '3D lost: the flat board appears');
+  await G(() => window.__lose.restoreContext());
+  check(await waitFor(() => tv.evaluate(() => Board3D.state === 'ready' && !!document.querySelector('#cbStage .board3d canvas') && !document.querySelector('.cb-flat'))), '…and the 3D board comes back');
+  await G(() => Host.onAction(HOST_ACTOR, 'menu'));
+
   // A TV without WebGL draws the flat board instead.
   const ctx2 = await newCtx();
   await ctx2.addInitScript(noWebGL);
   const tv2 = await page(ctx2);
   await tv2.goto(`${BASE}?host&local&code=FLAT`);
   await waitFor(() => tv2.evaluate(() => Host.netStatus === 'ready'));
-  await join(ctx2, 'FLAT', ['Ann', 'Bob']);
-  await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 2));
+  await join(ctx2, 'FLAT', ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fred', 'Gail', 'Huw']);
+  await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 8));
   await tv2.click('[data-act=startGame][data-val=cake]');
   check(await waitFor(() => tv2.evaluate(() => Board3D.state === 'failed'), 20000), 'no WebGL: the 3D board gives up');
   check(await waitFor(() => tv2.evaluate(() => !!document.querySelector('.cb-flat'))), '…and the flat board is drawn instead');
@@ -162,6 +194,33 @@ const noWebGL = () => {
   await tv2.evaluate(() => Host.onAction(HOST_ACTOR, 'roll'));
   check(await waitFor(() => tv2.evaluate(() => Host.game.phase === 'choose' && document.querySelectorAll('.cb-flat text.cb-letter').length === 6)), '…with the letters on it');
   await shot(tv2, 'cake-tv-flat');
+  for (const [w, h] of [[1366, 768], [1280, 720], [1920, 1080]]) {
+    await tv2.setViewportSize({ width: w, height: h });
+    await sleep(200);
+    const fit = await tv2.evaluate(() => { const s = document.querySelector('.cb-side'), m = document.querySelector('.host main'); return s.scrollHeight <= s.clientHeight + 1 && m.scrollHeight <= m.clientHeight + 2; });
+    check(fit, `8 players, ${w}×${h}: the side panel and board fit`);
+    await shot(tv2, `cake-tv-8-${w}`);
+  }
+
+  // Questions read aloud (the TV's usual setting).
+  const ctx3 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx3.addInitScript(() => { localStorage.setItem('bdg-speech', '"question"'); });
+  const tv3 = await page(ctx3);
+  await tv3.goto(`${BASE}?host&local&code=TALK`);
+  await waitFor(() => tv3.evaluate(() => Host.netStatus === 'ready'));
+  await tv3.evaluate(() => { window.__said = []; Speech.say = t => window.__said.push(t); });
+  const [ann, bob] = await join(ctx3, 'TALK', ['Ann', 'Bob']);
+  await waitFor(() => tv3.evaluate(() => Host.activePlayers().length === 2));
+  await tv3.click('[data-act=startGame][data-val=cake-quick]');
+  check(await tv3.evaluate(() => Host.game.phase === 'intro' && /board game/.test(window.__said.join(' '))), 'speech on: the TV explains the game');
+  check(await waitFor(() => tv3.evaluate(() => Host.game.phase === 'roll'), 9000), '…then the first turn starts');
+  await tv3.evaluate(() => { Host.game.nextDice = [6]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await waitFor(() => tv3.evaluate(() => Host.game.phase === 'choose'));
+  await tv3.evaluate(() => Host.onAction(HOST_ACTOR, 'go', String(Host.game.opts.findIndex(o => o.node === 'r0'))));
+  check(await waitFor(() => tv3.evaluate(() => Host.game.phase === 'question'), 8000), '…a cake question comes up');
+  check(await tv3.evaluate(() => window.__said.some(t => t.includes(Host.game.q.q))), '…and the TV reads it out');
+  check(await waitFor(() => bob.evaluate(() => /The TV is reading it out/.test(document.body.innerText))), "…the other phone says the TV is reading it");
+  check(await ann.evaluate(() => /Listen to the TV/.test(document.body.innerText)), "…and Ann's says to listen to the TV");
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();
