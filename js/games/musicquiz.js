@@ -153,7 +153,8 @@ class MusicQuizGame {
       const ps = this.h.players.map(p => p.pid);
       const top = topScorers(this.scores, ps);
       const n = this.scores[top[0]] || 0;
-      if (top.length === 1) s += ` ${name(top[0])} leads with ${n} point${n === 1 ? '' : 's'}.`;
+      if (n <= 0) { /* nobody's ahead yet: say nothing */ }
+      else if (top.length === 1) s += ` ${name(top[0])} leads with ${n} point${n === 1 ? '' : 's'}.`;
       else if (top.length > 1 && top.length < ps.length) s += ` ${listNames(top.map(name))} are tied on ${n}.`;
     }
     return s;

@@ -345,7 +345,8 @@ class MusicGame {
       const artists = [];
       for (const x of shuffle(Hits.list.filter(x => Math.abs(x.year - h.year) <= 4))) {
         if (artists.length >= 3) break;
-        if (overlaps(x) || artists.includes(x.artist)) continue;
+        // Not another recording of this same song (e.g. Band Aid II for Band Aid).
+        if (overlaps(x) || artists.includes(x.artist) || x.titleKey === h.titleKey) continue;
         if (artists.some(a => Hits.byArtist(a)[0] && [...Hits.byArtist(a)[0].artistParts].some(v => x.artistParts.has(v)))) continue;
         artists.push(x.artist);
       }
@@ -484,6 +485,9 @@ class MusicGame {
     clearTimeout(this.stageTimer);
     if (!ps.length) return;
     if (allAnswered) return this.maybeReveal();
+    // While the browser is blocking sound, longer clips would play silently and cost points:
+    // wait for the TV's "Click to play".
+    if (this.playBlocked) return;
     if (ps.every(p => p.pid in this.answers || this.more.has(p.pid))) {
       this.stageTimer = setTimeout(() => { if (this.phase === 'play' && !this.dead) this.nextStage(); }, 700);
     }

@@ -87,6 +87,7 @@ class SnakesGame {
     if (!pid || !this.h.player(pid)?.connected) pid = this.nextPid(pid);
     if (!pid) { this.phase = 'roll'; this.turnPid = null; this.h.update(); return; }
     this.turnPid = pid;
+    this.turnIdx = this.h.players.findIndex(p => p.pid === pid);
     this.again = again;
     this.phase = 'roll';
     this.dice = null;
@@ -99,7 +100,9 @@ class SnakesGame {
   /* The next connected player after pid, in joining order. */
   nextPid(pid) {
     const ps = this.h.players;
-    const i = ps.findIndex(p => p.pid === pid);
+    let i = ps.findIndex(p => p.pid === pid);
+    // The player whose turn it was has been removed: carry on from their place in the order.
+    if (i < 0 && pid && pid === this.turnPid && this.turnIdx >= 0) i = this.turnIdx - 1;
     for (let k = 1; k <= ps.length; k++) {
       const p = ps[(i + k + ps.length) % ps.length];
       if (p.connected) return p.pid;
