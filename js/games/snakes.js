@@ -143,6 +143,16 @@ class SnakesGame {
       return;
     }
     this.phase = 'choose';
+    // Nothing to choose when only one piece can move, or both are on the same square:
+    // show the roll for a moment, then move it.
+    const same = ok.length === 2 && ok[0].from === ok[1].from;
+    this.auto = ok.length === 1 || same ? ok[0].i : null;
+    if (this.auto != null) {
+      Speech.say(`${who} rolled a ${this.dice}.`);
+      this.h.update();
+      this.later(1600, () => this.choose(this.auto));
+      return;
+    }
     Speech.say(`${who} rolled a ${this.dice}. Which piece do you want to move?`);
     this.h.update();
   }
@@ -188,6 +198,7 @@ class SnakesGame {
     const m = this.moves[+i];
     if (!m?.ok) return;
     this.phase = 'moving';
+    this.auto = null;
     this.move = m;
     this.msg = '';
     this.hop(this.turnPid, m.i, m.path, () => this.land());
@@ -551,6 +562,7 @@ class SnakesGame {
       text = this.msg ? esc(this.msg) : 'tap 🎲 Roll on your phone';
       btns = `<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>`;
     } else if (this.phase === 'rolling') text = 'rolling…';
+    else if (this.phase === 'choose' && this.auto != null) text = `moving to square ${this.moves[this.auto].to}…`;
     else if (this.phase === 'choose') {
       text = 'choose a piece';
       btns = this.moves.filter(m => m.ok).map(m => `<button class="btn small" data-act="piece" data-val="${m.i}">Move ${m.i + 1}</button>`).join('')
@@ -734,6 +746,11 @@ class SnakesGame {
     }
     if (me && this.phase === 'roll') return { kind: 'roll', title: this.again ? 'Roll again!' : 'Your turn!', prompt: where, action: 'roll' };
     if (me && this.phase === 'rolling') return { kind: 'roll', title: 'Rolling…', rolling: true, action: 'roll' };
+    if (me && this.phase === 'choose' && this.auto != null) {
+      const m = this.moves[this.auto];
+      return { kind: 'message', die: this.dice, head: `You rolled a ${this.dice}!`,
+        text: `Moving to square ${m.to}${m.note && m.note !== `Square ${m.to}` ? `\n${m.note}` : ''}` };
+    }
     if (me && this.phase === 'choose') {
       return {
         kind: 'choice', die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Which piece do you want to move?', layout: 'list', action: 'piece',
@@ -759,7 +776,7 @@ class SnakesGame {
     const head = me ? '' : this.turnPid ? `${who}'s turn` : 'Waiting…';
     let text = this.msg || '';
     if (!me && this.phase === 'rolling') text = `${who} is rolling…`;
-    if (!me && this.phase === 'choose') text = `${who} rolled a ${this.dice} and is choosing a piece.`;
+    if (!me && this.phase === 'choose') text = `${who} rolled a ${this.dice}${this.auto != null ? '.' : ' and is choosing a piece.'}`;
     return { kind: 'message', emoji: me ? '🎲' : '🐍', die: ['choose', 'nomove'].includes(this.phase) ? this.dice : null, head: head || (this.phase === 'nomove' ? 'No move' : 'Moving…'), text: `${text}${text ? '\n\n' : ''}You: ${where}` };
   }
 }
