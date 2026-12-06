@@ -19,7 +19,7 @@ const Blind = {
      "The", "A" and "An" at the start are ignored, as is anything in brackets. */
   letters(answer) {
     const clean = String(answer)
-      .normalize('NFD').replace(/[̀-ͯ]/g, '')  // é -> e
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')  // é -> e
       .replace(/\(.*?\)/g, ' ')
       .replace(/["“”‘’'.,!?]/g, '')
       .replace(/^\s*(the|a|an)\s+/i, '')

@@ -61,7 +61,8 @@ class BluffGame {
       } else return;
       this.h.update();
       this.maybeAdvance();
-    } else if (this.phase === 'write' && action === 'toVote') this.toVote();
+    } else if (!p.host && action !== 'vote' && action !== 'next') return; // the rest are TV buttons
+    else if (this.phase === 'write' && action === 'toVote') this.toVote();
     else if (this.phase === 'vote' && action === 'vote' && !p.host) {
       const i = +value;
       const opt = this.options[i];
@@ -77,8 +78,9 @@ class BluffGame {
 
   maybeAdvance() {
     const ps = this.h.activePlayers();
+    // Cancel any countdown first: someone may have changed their mind or just joined.
+    clearTimeout(this.timer);
     if (ps.length && ps.every(p => this.subs[p.pid])) {
-      clearTimeout(this.timer);
       this.timer = setTimeout(() => this.toVote(), 1200);
     }
   }
@@ -120,8 +122,9 @@ class BluffGame {
 
   maybeReveal() {
     const ps = this.h.activePlayers().filter(p => this.canVote(p.pid));
+    // Cancel any countdown first: someone may have changed their mind or just joined.
+    clearTimeout(this.timer);
     if (ps.length && ps.every(p => p.pid in this.votes)) {
-      clearTimeout(this.timer);
       this.timer = setTimeout(() => this.reveal(), 1200);
     }
   }

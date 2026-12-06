@@ -42,8 +42,10 @@ const Net = (() => {
           if (msg.type === 'hello' && msg.pid) {
             pid = String(msg.pid);
             const old = byPid.get(pid);
-            if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
+            // Point the player at the new connection first: closing the old one can fire its
+            // 'close' straight away, and that must not look like the player leaving.
             byPid.set(pid, conn);
+            if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
           }
           if (pid) onMessage(pid, msg);
         });
@@ -137,11 +139,14 @@ const Net = (() => {
         if (conn) { try { conn.close(); } catch { /* ignore */ } }
         const c = peer.connect(PREFIX + code, { reliable: true, serialization: 'json' });
         conn = c;
-        const openTimer = setTimeout(() => { if (!c.open) { try { c.close(); } catch { /* ignore */ } scheduleRetry(500); } }, 9000);
-        c.on('open', () => { clearTimeout(openTimer); if (stopped) return; onStatus('open'); onOpen(); });
-        c.on('data', msg => { if (!stopped) onMessage(msg); });
-        c.on('close', () => { if (conn === c && !stopped) { onClose(); scheduleRetry(1500); } });
-        c.on('error', () => { if (conn === c && !stopped) { onClose(); scheduleRetry(1500); } });
+        // Each handler checks it still belongs to the current connection: an older attempt
+        // that opens, closes or times out late must not disturb a newer one.
+        const current = () => conn === c && !stopped;
+        const openTimer = setTimeout(() => { if (current() && !c.open) { try { c.close(); } catch { /* ignore */ } scheduleRetry(500); } }, 9000);
+        c.on('open', () => { clearTimeout(openTimer); if (!current()) return; onStatus('open'); onOpen(); });
+        c.on('data', msg => { if (current()) onMessage(msg); });
+        c.on('close', () => { clearTimeout(openTimer); if (current()) { onClose(); scheduleRetry(1500); } });
+        c.on('error', () => { clearTimeout(openTimer); if (current()) { onClose(); scheduleRetry(1500); } });
       });
     }
 

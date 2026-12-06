@@ -88,6 +88,9 @@ const Host = {
   },
 
   onMessage(pid, msg) {
+    // Phones make ids of letters and digits. Anything else (such as "__proto__", which
+    // would confuse the games' score tables) didn't come from a real phone.
+    if (!/^[a-z0-9-]{1,40}$/i.test(pid)) return;
     let p = this.player(pid);
     if (msg.type === 'hello') {
       const name = cleanName(msg.name) || 'Player';
@@ -298,6 +301,7 @@ const Host = {
     app.addEventListener('focusout', () => { if (this._deferRender) setTimeout(() => this.update(), 300); });
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select') || document.getElementById('dialog')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || document.getElementById('installHelp')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         const btn = $('#app [data-primary]');
         if (btn) { e.preventDefault(); btn.click(); }
@@ -331,8 +335,11 @@ const Host = {
   render() {
     const app = $('#app');
     const el = document.activeElement;
-    this._deferRender = !!(el && /^(SELECT|INPUT)$/.test(el.tagName) && el.closest('.speechbox'));
+    // Don't redraw under someone using a voice setting, unless a game has started or
+    // ended meanwhile (a phone can start one): then the screen has to change.
+    this._deferRender = !!(el && /^(SELECT|INPUT)$/.test(el.tagName) && el.closest('.speechbox')) && this._drawnGame === this.game;
     if (this._deferRender) return;
+    this._drawnGame = this.game;
     const main = this.game ? this.game.renderHost() : this.renderLobby();
     app.innerHTML = `
       <div class="host">
@@ -548,7 +555,7 @@ const Host = {
       kind: 'message',
       mood: iWon ? 'good' : '',
       emoji: iWon ? '🏆' : '🎉',
-      head: iWon ? (winners.length > 1 ? 'You tied for the win!' : 'You won!') : `${listNames(names)} won!`,
+      head: iWon ? (winners.length > 1 ? 'You tied for the win!' : 'You won!') : names.length ? `${listNames(names)} won!` : 'Game over!',
       text: extraText,
       buttons: [
         { label: '🔁 Play again', action: 'again', style: 'gold' },
@@ -558,9 +565,12 @@ const Host = {
   },
 };
 
-/* Pick winners: highest score, ignoring nobody-scored. */
+/* Pick winners: highest score, even a negative one (games with minus points).
+   Nobody wins if everyone is level on zero or less: nobody scored. */
 function topScorers(scores, pids) {
-  const max = Math.max(0, ...pids.map(pid => scores[pid] || 0));
-  if (max === 0) return [];
+  const all = pids.map(pid => scores[pid] || 0);
+  if (!all.length) return [];
+  const max = Math.max(...all);
+  if (max <= 0 && all.every(s => s === max)) return [];
   return pids.filter(pid => (scores[pid] || 0) === max);
 }

@@ -135,7 +135,7 @@ const Speech = {
         if (this.busy() && Date.now() < until) return;
         clearInterval(this.waitTimer);
         this.finishing = false;
-        this.say(text);
+        this.say(text, { finish });
       }, 200);
       return;
     }
@@ -293,7 +293,8 @@ const Dialog = {
       const done = v => { el.remove(); document.removeEventListener('keydown', key, true); resolve(v); };
       const key = e => {
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.cancel)?.value ?? false); }
-        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.primary)?.value ?? true); }
+        // Enter on a focused button (e.g. Cancel) presses that button, not the main one.
+        if (e.key === 'Enter' && !e.target.closest?.('[data-dlg]')) { e.preventDefault(); e.stopPropagation(); done(buttons.find(b => b.primary)?.value ?? true); }
       };
       el.addEventListener('click', e => {
         const b = e.target.closest('[data-dlg]');
