@@ -185,8 +185,10 @@ const Player = {
   dice3d(d) {
     if (!d) { Dice3D.hide(); return; }   // another game, or the menu: clear any dice away
     Dice3D.load();
-    if (d.roll) Dice3D.roll(d.roll, d.value, 1100);
-    else if (!d.keep) Dice3D.hide();     // a piece is moving: the dice has done its job
+    if (d.roll) Dice3D.roll(d.roll, d.value, 1100, { hold: true });
+    else if (d.show) Dice3D.show(d.show);    // the result: keep showing it in 3D
+    else if (d.idle) Dice3D.show(null);      // your turn: the dice waits to be tapped
+    else Dice3D.hide();                      // a piece is moving: the dice has done its job
   },
 
   renderBanner() {

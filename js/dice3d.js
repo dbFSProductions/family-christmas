@@ -105,6 +105,8 @@ const Dice3D = {
     Object.assign(this, { T, renderer, scene, camera, die, cv });
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // A phone page that scrolls moves the dice picture: follow it.
+    window.addEventListener('scroll', () => { if (this.showing()) this.kick(); }, { passive: true });
     // Prepare the shaders now, so the first roll doesn't stall while the GPU gets ready.
     renderer.compile(scene, camera);
     renderer.render(scene, camera);
@@ -147,41 +149,74 @@ const Dice3D = {
     // On a tall screen (a phone) widen the view less than the screen narrows, so the
     // dice stays a good size: it then fills about a third of the phone's width.
     this.camera.fov = w / h < 1 ? 30 / Math.max(0.75, w / h) : 30;
-    // Where the dice lands on the screen with the view straight on, so aim() can shift it.
+    // Where the dice lands on the screen, and how wide it looks there, with the view
+    // straight on and not zoomed, so aim() can move and size it.
+    this.camera.zoom = 1;
     this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
-    const v = new this.T.Vector3(0, this.SIZE / 2, 0).project(this.camera);
-    Object.assign(this, { w, h, cx: (v.x + 1) / 2 * w, cy: (1 - v.y) / 2 * h });
+    const T = this.T, s = this.SIZE, px = v => [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h];
+    const [cx, cy] = px(new T.Vector3(0, s / 2, 0).project(this.camera));
+    const [x1] = px(new T.Vector3(-s / 2, s, s / 2).project(this.camera));
+    const [x2] = px(new T.Vector3(s / 2, s, s / 2).project(this.camera));
+    Object.assign(this, { w, h, cx, cy, dpx: Math.abs(x2 - x1) || 1 });
     this.aim(true);
-    if (this.raf && this.roll_) this.draw();   // only while it's showing
+    if (this.showing()) this.draw();
   },
 
-  /* Shift the view so the landing spot is over the page's picture of the dice (AIM),
-     gliding there if the picture moves (the result screen arrives mid-roll). */
+  showing() { return !!this.roll_ && !!this.cv?.classList.contains('on'); },
+
+  /* On a phone, move and size the view so the dice sits over the page's own picture
+     of it (AIM), gliding there when the picture moves (the result screen arrives
+     mid-roll). With no picture (the TV) it lands in the middle at its own size.
+     Returns true once it has got there. */
   aim(snap) {
-    if (!this.camera) return;
-    let tx = 0, ty = 0;
+    if (!this.camera || !this.w) return true;
+    let tx = this.cx, ty = this.cy, tz = 1;
     const b = document.querySelector(this.AIM)?.getBoundingClientRect();
-    if (b?.width) { tx = b.left + b.width / 2 - this.cx; ty = b.top + b.height / 2 - this.cy; }
-    if (snap || this.ox == null) { this.ox = tx; this.oy = ty; }
-    else { this.ox += (tx - this.ox) * 0.2; this.oy += (ty - this.oy) * 0.2; }
-    if (Math.abs(this.ox) < 0.5 && Math.abs(this.oy) < 0.5) this.camera.clearViewOffset();
-    else this.camera.setViewOffset(this.w, this.h, -this.ox, -this.oy, this.w, this.h);
+    if (b?.width) {
+      tx = b.left + b.width / 2; ty = b.top + b.height / 2;
+      tz = Math.min(3, Math.max(0.5, b.width * 0.62 / this.dpx));   // its sides show too, so a little smaller than the picture
+    }
+    if (snap || this.ax == null) Object.assign(this, { ax: tx, ay: ty, az: tz });
+    else { this.ax += (tx - this.ax) * 0.2; this.ay += (ty - this.ay) * 0.2; this.az += (tz - this.az) * 0.2; }
+    const there = Math.abs(tx - this.ax) < 0.5 && Math.abs(ty - this.ay) < 0.5 && Math.abs(tz - this.az) < 0.005;
+    if (there) Object.assign(this, { ax: tx, ay: ty, az: tz });
+    // Zoom scales the picture about the middle of the screen; then shift it onto the target.
+    const z = this.az, ox = this.w / 2 + (this.cx - this.w / 2) * z - this.ax, oy = this.h / 2 + (this.cy - this.h / 2) * z - this.ay;
+    this.camera.zoom = z;
+    if (Math.abs(ox) < 0.5 && Math.abs(oy) < 0.5) this.camera.clearViewOffset();
+    else this.camera.setViewOffset(this.w, this.h, ox, oy, this.w, this.h);
     this.camera.updateProjectionMatrix();
+    return there;
+  },
+
+  /* The quaternion that turns face value to the top, a little turned about the vertical. */
+  facing(value) {
+    const T = this.T, up = new T.Vector3(0, 1, 0);
+    const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(...this.NORMALS[this.FACES.indexOf(+value)]), up);
+    return q.premultiply(new T.Quaternion().setFromAxisAngle(up, (Math.random() - 0.5) * 0.7));
+  },
+
+  /* Put the layer up (the page hides its own flat picture of the dice: see style.css). */
+  open() {
+    clearTimeout(this.safety);
+    this.cv.classList.remove('fade');
+    this.cv.classList.add('on');
+    document.body.classList.add('dice3d-on');
+    this.resize();                // the layer was hidden, so it may not have been measured at this size (also aims it)
   },
 
   /*
    * Roll to land on value. id says which roll this is: asking again with the same
    * id (the TV redraws several times during a roll) carries on rather than restarting.
+   * hold: stay up once it has landed (a phone, until show() or hide() says otherwise);
+   * without it, the dice fades out by itself a moment after landing (the TV).
    */
-  roll(id, value, ms = 1100) {
+  roll(id, value, ms = 1100, { hold = false } = {}) {
     if (!this.ready || (this.roll_ && this.roll_.id === id)) return;
-    const face = this.FACES.indexOf(+value);
-    if (face < 0) return;
+    if (this.FACES.indexOf(+value) < 0) return;
     const T = this.T, up = new T.Vector3(0, 1, 0);
-    // Turn the dice so that face points up, then a little about the vertical for a natural look.
-    const final = new T.Quaternion().setFromUnitVectors(new T.Vector3(...this.NORMALS[face]), up);
-    final.premultiply(new T.Quaternion().setFromAxisAngle(up, (Math.random() - 0.5) * 0.7));
+    const final = this.facing(value);
     // On the TV, come in from the bottom left or bottom right, rolling towards the middle.
     // On a phone (it has a dice picture to aim at), spin and bounce on the spot instead.
     const inPlace = !!document.querySelector(this.AIM);
@@ -197,27 +232,51 @@ const Dice3D = {
     // most STEP ms a frame, so if the computer stalls (an old laptop redrawing the
     // board) the dice slows down for a moment rather than skipping to where it lands.
     // Once it has landed, the pause and fade-out go by the real clock.
-    this.roll_ = { id, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0 };
-    this.cv.classList.remove('fade');
-    this.cv.classList.add('on');
-    // While it rolls, the page hides its own flat picture of the result (see style.css).
-    document.body.classList.add('dice3d-on');
-    this.resize();                // the layer was hidden, so it may not have been measured at this size (also aims it)
+    this.roll_ = { id, value: +value, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0, hold };
+    this.open();
     this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     // Whatever happens to the frames, never stay up longer than this.
-    clearTimeout(this.safety);
-    this.safety = setTimeout(() => this.stop(), ms * 3 + this.HOLD + 400);
-    if (!this.raf) this.tick();
+    if (!hold) this.safety = setTimeout(() => this.stop(), ms * 3 + this.HOLD + 400);
+    this.kick();
   },
+
+  /*
+   * A phone: show the dice still, value on top, over the page's picture of it, and
+   * leave it there. value null: the dice waiting to be rolled, turning slowly.
+   * If a roll to that value is under way or has landed, let it be and keep it up.
+   */
+  show(value) {
+    if (!this.ready) return;
+    const r = this.roll_, idle = value == null;
+    if (r && !r.hiding && this.showing() && (idle ? r.idle : !r.idle && r.value === +value)) {
+      r.hold = true;
+      clearTimeout(this.safety);
+      this.kick();               // the page was redrawn: aim at the picture again
+      return;
+    }
+    if (!idle && this.FACES.indexOf(+value) < 0) return;
+    const T = this.T;
+    // The waiting dice leans towards you, so three faces show.
+    // (vendor/three-dice.min.js is a cut-down Three.js: no Euler, so two turns about axes.)
+    const final = idle ? new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 0.62)
+      .multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), 0.78)) : this.facing(value);
+    this.roll_ = { id: idle ? 'idle' : `show-${value}`, idle, value: idle ? null : +value, t: 1000, ms: 1000, doneAt: 0,
+      final, start: new T.Vector3(), axis: new T.Vector3(0, 1, 0), turns: 0, hold: true, born: performance.now() };
+    this.open();
+    this.kick();
+  },
+
+  kick() { if (!this.raf) this.tick(); },
 
   /* Fade the dice out now (the game has moved on). */
   hide() {
-    if (!this.raf || !this.roll_ || this.roll_.hiding) return;
+    if (!this.showing() || this.roll_.hiding) return;
     this.roll_.hiding = true;
     this.cv.classList.add('fade');
     document.body.classList.remove('dice3d-on');
     clearTimeout(this.safety);
     this.safety = setTimeout(() => this.stop(), 400);
+    this.kick();
   },
 
   stop() {
@@ -230,19 +289,22 @@ const Dice3D = {
 
   tick() {
     this.raf = requestAnimationFrame(now => {
+      this.raf = 0;
       const r = this.roll_;
-      if (!r) { this.raf = 0; return; }
+      if (!r || !this.showing()) return;
       if (r.t < r.ms) {
         if (r.last) r.t = Math.min(r.ms, r.t + Math.min(this.STEP, now - r.last));
         r.last = now;
         if (r.t >= r.ms) r.doneAt = now;
-      } else if (!r.hiding && now - r.doneAt > this.HOLD) this.hide();
-      this.draw();
-      this.tick();
+      } else if (!r.hiding && !r.hold && now - r.doneAt > this.HOLD) this.hide();
+      const there = this.draw(now);
+      // A dice that has landed and is held still needs no more frames until something
+      // changes (show() and resize draw again). The waiting dice keeps turning.
+      if (r.idle || r.hiding || !r.hold || r.t < r.ms || !there) this.tick();
     });
   },
 
-  draw() {
+  draw(now = performance.now()) {
     const r = this.roll_, s = this.SIZE;
     const land = r.ms * this.LAND;
     const p = Math.min(1, r.t / land);
@@ -252,12 +314,19 @@ const Dice3D = {
     // Dropped in from above, with bounces that get smaller.
     d.position.y = s / 2 + 3.2 * Math.abs(Math.cos(p * Math.PI * 2.5)) * Math.pow(1 - p, 2.2);
     d.quaternion.setFromAxisAngle(r.axis, r.turns * (1 - e)).multiply(r.final);
+    // The waiting dice turns slowly about the vertical, and bobs a little.
+    if (r.idle) {
+      const t = (now - r.born) / 1000;
+      d.quaternion.premultiply(new this.T.Quaternion().setFromAxisAngle(new this.T.Vector3(0, 1, 0), t * 0.6));
+      d.position.y += 0.08 * Math.sin(t * 2.2);
+    }
     // A little squash when it lands, then a pop to show the result.
     const after = (r.t - land) / 180;
     const k = after > 0 && after < 1 ? Math.sin(after * Math.PI) : 0;
     d.scale.set(1 + 0.1 * k, 1 + 0.1 * k, 1 + 0.1 * k);
     d.visible = true;
-    this.aim();
+    const there = this.aim();
     this.renderer.render(this.scene, this.camera);
+    return there;
   },
 };

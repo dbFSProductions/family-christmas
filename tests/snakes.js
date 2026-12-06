@@ -67,9 +67,22 @@ async function waitFor(fn, ms = 15000, step = 100) {
   // The phones load the 3D dice when the game starts (Lily's has no WebGL).
   check(await waitFor(() => Promise.all(phones.map(p => p.evaluate(() => Dice3D.state))).then(s => s.join() === 'ready,ready,failed'), 20000),
     'the phones load the 3D dice, and the one without WebGL gives up');
+  check(await waitFor(() => gran.evaluate(() => Dice3D.showing() && Dice3D.roll_.idle)), "Gran's turn: a 3D dice waits on her phone to be rolled");
+  check(!(await ben.evaluate(() => Dice3D.showing())), "…but not on Ben's");
 
   // Gran rolls a 5: piece 1 goes from 1 to 6.
   await G(() => { Host.game.nextDice = [5]; });
+  // Watch Gran's phone for the whole roll: the screens go by faster than the checks below.
+  await gran.evaluate(() => {
+    window.__seen = { moving: false, buttons: false };
+    new MutationObserver(() => {
+      if (/Moving to square 6/.test(document.body.innerText)) window.__seen.moving = true;
+      if (document.querySelector('[data-opt]')) window.__seen.buttons = true;
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  // …and note whether the 3D dice stays up showing the result (it goes by quickly).
+  await gran.evaluate(() => { window.__held = false; setInterval(() => {
+    if (Player.view?.dice3d?.show === 5 && Dice3D.showing() && Dice3D.roll_.value === 5 && !Dice3D.roll_.hiding) window.__held = true; }, 30); });
   await gran.click('[data-roll]');
   const on3d = p => p.evaluate(() => !!document.querySelector('.dice3d.on'));
   check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => a.every(Boolean)), 2000, 30), "the 3D dice rolls on Gran's and Ben's phones");
@@ -80,15 +93,15 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => gran.evaluate(n => Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
     const q = Dice3D.die.quaternion, T = Dice3D.T; return new T.Vector3(...v).applyQuaternion(q).y > 0.99; })] === n, 5), 3000, 50),
     "the 3D dice on Gran's phone lands showing a 5");
-  check(await waitFor(() => G(() => Host.game.phase === 'choose')), 'any roll lets you choose a piece');
-  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]:not([disabled])').length === 2));
-  check(await gran.evaluate(() => document.body.innerText.includes('1 → 6')), 'the piece buttons say where it goes');
-  await shot(gran, 'snakes-phone-choose');
-  await shot(tv, 'snakes-tv-choose');
-  await gran.click('[data-opt="0"]');
+  check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
+    '…and stays up showing the 5 on the result screen, instead of the flat dice');
+  // Both of Gran's pieces are on square 1, so there's nothing to choose: it just moves.
+  check(await waitFor(() => gran.evaluate(() => window.__seen.moving)), "both pieces on one square: Gran's phone says where it's moving");
+  check(!(await gran.evaluate(() => window.__seen.buttons)), '…with no piece buttons to choose from');
   const gid0 = await id('Gran');
   check(await waitFor(() => G(g => Host.game.P(g)[0] === 6, gid0)), "Gran's piece 1 is on square 6");
-  check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => !a.some(Boolean)), 2000), 'once a piece moves, the phones clear the 3D dice away');
+  // (Ben's phone then shows the dice waiting for his turn, so only Gran's is checked.)
+  check(await waitFor(() => on3d(gran).then(x => !x), 2000), 'once a piece moves, the phone clears the 3D dice away');
 
   // Ben's piece 1 is on 3: a 6 takes it to 9, roll again. Then a 5 takes piece 2 onto Gran on square 6.
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Ben').pid), 6000);
@@ -112,8 +125,6 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await lily.click('[data-roll]');
   check(await waitFor(() => lily.evaluate(() => Player.view?.rolling && !!document.querySelector('.rollbtn.rolling .pdie svg circle')), 2000, 30)
     && !(await on3d(lily)), "Lily's phone (no WebGL) rolls the flat dice instead");
-  await waitFor(() => lily.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
-  await lily.click('[data-opt="0"]');
   check(await waitFor(() => G(() => Host.game.phase === 'question')), 'landing on square 2 asks a Geography question');
   const ans = await G(() => Host.game.q.answer);
   check(await waitFor(() => gran.evaluate(a => document.body.innerText.includes(a) && document.querySelectorAll('[data-btn]').length === 2, ans)), "Gran's phone shows the question, its answer, and Correct / Wrong");
@@ -130,17 +141,20 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
-  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
+  await G(([gid, bid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(gid)[1] = 30; g.P(bid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
   check(await gran.evaluate(() => document.body.innerText.includes('Sends Ben back to the start')), 'the button warns that it sends Ben back');
+  check(await gran.evaluate(() => document.body.innerText.includes('1 → 6')), 'the piece buttons say where it goes');
+  await shot(gran, 'snakes-phone-choose');
+  await shot(tv, 'snakes-tv-choose');
   await gran.click('[data-opt="0"]');
   check(await waitFor(() => G(bid => Host.game.P(bid)[1] === 1, bid), 6000), "Gran lands on Ben's square and Ben's piece goes back to the start");
 
   // Two players' pieces on square 6: Gran chooses who goes back (Lily), and only one goes.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid, bid, lid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(bid)[0] = 6; g.P(lid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid, lid]);
+  await G(([gid, bid, lid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 1; g.P(gid)[1] = 30; g.P(bid)[0] = 6; g.P(lid)[1] = 6; g.nextDice = [5]; g.phase = 'roll'; Host.update(); }, [gid, bid, lid]);
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]')));
   await gran.click('[data-roll]');
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 2));
