@@ -611,16 +611,27 @@ class SnakesGame {
     };
     if (a.kind === 'hop' || a.kind === 'bump') {
       const dx = fx - tx, dy = fy - ty;
+      const top = a.kind === 'bump' ? 1.38 : 1.2;
+      const shape = [[0, 1], [0.72, top - 0.06], [1, top], [0.72, top - 0.06], [0, 1]];   // [share of the lift, size] at even steps
       let lift = a.kind === 'bump' ? Math.max(50, ch * 1.1) : Math.max(24, ch * 0.6);
-      // On the top row there isn't much room above the piece before the screen's main
-      // area cuts it off: keep the top of the arc (halfway along) on screen.
-      const clip = b.closest('main') || document.body;
-      const room = el.getBoundingClientRect().top - clip.getBoundingClientRect().top + dy / 2 - el.offsetHeight * 0.25;
-      lift = Math.max(10, Math.min(lift, room));
+      // Near the top row there isn't much room above the piece before the screen's main
+      // area cuts it off. Check the whole arc (the piece rises from the start, while its
+      // move across only gets going gently) and lower the jump until it all fits.
+      if (tok) {
+        const room = tok.getBoundingClientRect().top - (b.closest('main') || document.body).getBoundingClientRect().top - 4;
+        const ease = f => (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(2 - 2 * f, 3) / 2);   // a little slower to start than ease-in-out
+        for (let f = 0.05; f < 1; f += 0.05) {
+          const k = f * 4, j = Math.min(3, Math.floor(k)), u = k - j;
+          const share = shape[j][0] + (shape[j + 1][0] - shape[j][0]) * u;
+          const size = shape[j][1] + (shape[j + 1][1] - shape[j][1]) * u;
+          const above = room + dy * (1 - ease(f)) - (size - 1) * tok.offsetHeight / 2;
+          if (share > 0) lift = Math.min(lift, above / share);
+        }
+        lift = Math.max(8, lift);
+      }
       const opts = { duration: a.duration, easing: 'ease-in-out' };
       el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], opts);
-      const top = a.kind === 'bump' ? 1.38 : 1.2;
-      both([[0, 1], [lift * 0.72, top - 0.06], [lift, top], [lift * 0.72, top - 0.06], [0, 1]], { duration: a.duration, easing: 'linear' });
+      both(shape.map(([sh, sz]) => [lift * sh, sz]), { duration: a.duration, easing: 'linear' });
     } else if (a.kind === 'snake') {
       const k = this.cellAspect || (cw / ch);
       const g = this.snakeCurve(a.from, a.to, k);

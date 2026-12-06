@@ -132,6 +132,9 @@ const Net = (() => {
           peer = null;
           try { p.destroy(); } catch { /* ignore */ }
         }
+        // A connection still being set up won't get anywhere now (e.g. the TV isn't there
+        // yet): let the retry start a new one rather than wait for it to time out.
+        if (conn && !conn.open) drop();
         scheduleRetry(3000);
       });
     }
