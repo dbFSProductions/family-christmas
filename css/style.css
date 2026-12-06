@@ -165,7 +165,7 @@ input { font: inherit; }
 .bluff-options { display: flex; flex-direction: column; gap: .4em; max-width: 55em; margin: 0 auto; width: 100%; }
 .bluff-opt { display: flex; gap: .8em; align-items: center; padding: .35em 1em; border-radius: var(--radius); font-size: 1.3em; font-weight: 600; }
 .bluff-opt .num { font-size: 1.3em; font-weight: 900; width: 1.6em; height: 1.6em; border-radius: 50%; background: rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; flex: none; }
-.bluff-opt .txt { flex: 1; }
+.bluff-opt .txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .bluff-opt .meta { font-size: .7em; text-align: right; }
 .bluff-opt.real { box-shadow: 0 0 0 .18em var(--gold), 0 0 1.2em .3em rgba(255,207,74,.5); }
 .bluff-opt.faded { opacity: .75; }
@@ -222,7 +222,7 @@ input { font: inherit; }
 .pbtns.grid .pbtn { flex-direction: column; }
 .pbtn .sym { font-size: 2em; line-height: 1; }
 .pbtns.grid .pbtn .sym { font-size: 2.6em; }
-.pbtn .lbl { font-size: .95em; }
+.pbtn .lbl { font-size: .95em; min-width: 0; overflow-wrap: anywhere; }
 .pbtns.list .pbtn { justify-content: flex-start; text-align: left; }
 .pbtns.list .pbtn .sym { width: 1.4em; flex: none; text-align: center; }
 .pbtn.sel { border-color: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.5), 0 6px 0 rgba(0,0,0,.35); }
@@ -478,7 +478,8 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
    SNAKES & QUESTIONS
    ========================================================= */
 .sl { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; }
-.sl-board { position: relative; flex: 1; min-width: 0; padding: .24em; border-radius: 22px; overflow: hidden;
+/* Not overflow: hidden, so a piece hopping or bumped off the top row can rise above the board. */
+.sl-board { position: relative; flex: 1; min-width: 0; padding: .24em; border-radius: 22px;
   background: linear-gradient(155deg, #4b2f1d 0%, #2b190e 52%, #1d1008 100%);
   box-shadow: 0 1.1em 2.6em rgba(0,0,0,.48), inset 0 0 0 2px rgba(255,215,120,.45), inset 0 0 0 5px rgba(25,13,6,.65); }
 .sl-pop { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 3; }
@@ -556,7 +557,7 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-over .snake-head .tongue { fill: none; stroke: #ff5b73; stroke-width: .046; stroke-linecap: round; stroke-linejoin: round; }
 .sl-over .snake-head * { vector-effect: none; }
 .sl-layer { pointer-events: none; }
-.sl-cell { position: relative; display: flex; align-items: center; justify-content: center; container-type: size; }
+.sl-cell { position: relative; display: flex; align-items: center; justify-content: center; }
 .sl-cell.target { border-radius: 9px; box-shadow: 0 0 0 4px #fff3a4, 0 0 18px 4px rgba(255,207,74,.85); animation: slpulse 1s ease-in-out infinite; }
 @keyframes slpulse { 50% { box-shadow: 0 0 0 4px var(--gold), 0 0 4px 1px rgba(255,207,74,.3); } }
 .sl-mark { position: absolute; top: -.4em; right: -.3em; display: flex; gap: .15em; }
@@ -639,8 +640,11 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-pq { font-size: 1.25em; font-weight: 700; color: var(--text); margin: .3em 0; }
 .sl-pa { background: rgba(60,207,122,.18); border: 2px solid var(--good); border-radius: 14px; padding: .4em .6em; color: var(--text); margin: .4em 0 .6em; font-size: 1.15em; }
 
-/* The TV's 3D dice (js/dice3d.js): a layer over the whole screen, only while rolling. */
+/* The 3D dice on the TV and phones (js/dice3d.js): a layer over the whole screen, only while rolling. */
 .dice3d canvas { width: 100% !important; height: 100% !important; }
 .dice3d { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 25; display: none; opacity: 1; transition: opacity .35s ease; }
 .dice3d.on { display: block; }
 .dice3d.fade { opacity: 0; }
+/* On a phone, the flat picture of the result waits for the 3D dice, and fades in as it fades out. */
+.player .pdie.huge { transition: opacity .35s ease; }
+.dice3d-on .player .pdie.huge { opacity: 0; }

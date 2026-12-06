@@ -72,6 +72,7 @@ const MusicLibrary = {
      Step 2: open only the files whose names *might* be a hit (e.g. tracks on compilations). */
   async findHits() {
     this.hitMap = new Map();
+    this.hitTracks = []; // or a second folder shows the first one's count while it's scanned
     this.phase = 'matching';
     this.done = 0;
     this.total = this.files.length;
@@ -185,6 +186,7 @@ class MusicGame {
 
   /* ------------------------- Audio ------------------------- */
   stopAudio() {
+    this.clipNo = (this.clipNo || 0) + 1;
     clearTimeout(this.clipTimer);
     clearInterval(this.fadeTimer);
     clearInterval(this.cutTimer);
@@ -198,22 +200,28 @@ class MusicGame {
     clearInterval(this.cutTimer);
     a.volume = 1;
     if (fromClipStart) a.currentTime = this.clipStart || 0;
-    a.play().then(() => {
-      if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
-    }).catch(e => {
-      console.warn('play failed', e);
-      if (this.dead || e.name === 'AbortError') return;
-      this.playBlocked = true;
-      this.h.update();
-    });
-    if (seconds) {
+    // The clip's length is timed from when it actually starts playing, so a song that's
+    // slow to load from the music drive still gets its full time.
+    // (A newer clip, or stopAudio, changes clipNo: then this one mustn't fade anything.)
+    const clip = this.clipNo = (this.clipNo || 0) + 1;
+    const fadeLater = () => {
+      clearTimeout(this.clipTimer);
       this.clipTimer = setTimeout(() => {
         this.fadeTimer = setInterval(() => {
           a.volume = Math.max(0, a.volume - 0.08);
           if (a.volume <= 0.01) { clearInterval(this.fadeTimer); a.pause(); a.volume = 1; }
         }, 100);
       }, seconds * 1000);
-    }
+    };
+    a.play().then(() => {
+      if (this.playBlocked) { this.playBlocked = false; this.h.update(); }
+      if (seconds && clip === this.clipNo && !this.dead) fadeLater();
+    }).catch(e => {
+      console.warn('play failed', e);
+      if (this.dead || e.name === 'AbortError') return;
+      this.playBlocked = true;
+      this.h.update();
+    });
   }
 
   /* Play exactly `seconds` of the song from the clip start, then stop dead.
@@ -243,6 +251,8 @@ class MusicGame {
       if (e.name === 'AbortError') return; // replaced by a newer clip, whose timer carries on
       clearInterval(timer);
       if (this.dead) return;
+      // The clip never started, so it will never finish: don't leave the ladder waiting for it.
+      if (this.cutTimer === timer) this.stagePlaying = false;
       this.playBlocked = true;
       this.h.update();
     });
@@ -291,34 +301,53 @@ class MusicGame {
     const onplay = a.onplay, onpause = a.onpause;
     a.onplay = a.onpause = null;
     a.src = url;
-    a.play().then(() => { MusicGame.unlocked = true; a.pause(); })
+    // By the time this settles the first song may already be playing: only pause the
+    // silence, never the song, and don't undo handlers someone else has set since.
+    a.play().then(() => { MusicGame.unlocked = true; if (a.src === url) a.pause(); })
       .catch(e => console.warn('audio unlock failed', e))
-      .finally(() => { a.onplay = onplay; a.onpause = onpause; URL.revokeObjectURL(url); });
+      .finally(() => {
+        if (a.onplay === null && a.onpause === null) { a.onplay = onplay; a.onpause = onpause; }
+        URL.revokeObjectURL(url);
+      });
   }
 
-  loadAndPlay(track) {
+  /* gen: the question this song is for. If another question has started by the time
+     it has loaded (a skip, or this one timed out), it must not start playing. */
+  loadAndPlay(track, gen = this.qGen) {
     return new Promise(resolve => {
       const a = this.audio;
       if (this.url) URL.revokeObjectURL(this.url);
       this.url = URL.createObjectURL(track.file);
       let settled = false;
-      const done = ok => { if (!settled) { settled = true; resolve(ok); } };
-      a.onerror = () => done(false);
-      a.onloadedmetadata = async () => {
-        if (this.dead) return done(false);
+      let giveUp;
+      const stale = () => settled || this.dead || gen !== this.qGen;
+      const onError = () => done(false);
+      const onMeta = async () => {
+        if (stale()) return done(false);
         const d = a.duration;
         if (!isFinite(d) || d < 45) return done(false); // skip interludes and jingles
-        this.clipStart = this.startAt === 'middle' ? Math.floor(d * 0.3) : 0;
-        if (this.ladder) {
-          if (this.startAt !== 'middle') this.clipStart = await this.soundStart(track.file);
-          if (this.dead) return done(false);
-          this.startLadder();
-        } else this.playClip(true);
+        const start = this.startAt === 'middle' ? Math.floor(d * 0.3) : this.ladder ? await this.soundStart(track.file) : 0;
+        if (stale()) return done(false);
+        this.clipStart = start;
+        if (this.ladder) this.startLadder();
+        else this.playClip(true);
         done(true);
       };
+      // Once settled (loaded, failed or given up), let go of the element, unless a newer
+      // song has already put its own handlers on it.
+      const done = ok => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(giveUp);
+        if (a.onloadedmetadata === onMeta) a.onloadedmetadata = null;
+        if (a.onerror === onError) a.onerror = null;
+        resolve(ok);
+      };
+      a.onerror = onError;
+      a.onloadedmetadata = onMeta;
       a.src = this.url;
       a.load();
-      setTimeout(() => done(false), 15000);
+      giveUp = setTimeout(() => done(false), 15000);
     });
   }
 
@@ -341,7 +370,8 @@ class MusicGame {
       const artists = [];
       for (const x of shuffle(Hits.list.filter(x => Math.abs(x.year - h.year) <= 4))) {
         if (artists.length >= 3) break;
-        if (overlaps(x) || artists.includes(x.artist)) continue;
+        // Not another recording of this same song (e.g. Band Aid II for Band Aid).
+        if (overlaps(x) || artists.includes(x.artist) || x.titleKey === h.titleKey) continue;
         if (artists.some(a => Hits.byArtist(a)[0] && [...Hits.byArtist(a)[0].artistParts].some(v => x.artistParts.has(v)))) continue;
         artists.push(x.artist);
       }
@@ -403,6 +433,12 @@ class MusicGame {
   }
 
   async newQuestion() {
+    // Skip can start a new song while the old one's timers are still waiting:
+    // they must not reveal the new song or move it on to a longer clip.
+    clearTimeout(this.revealTimer);
+    clearTimeout(this.stageTimer);
+    this.stagePlaying = false;
+    const gen = this.qGen = (this.qGen || 0) + 1;
     this.phase = 'loading';
     this.h.update();
     const pool = MusicLibrary.eligible(this.mode, this.decades);
@@ -426,10 +462,10 @@ class MusicGame {
       this.answerAt = {};
       this.more = new Set();
       this.stage = 0;
-      const ok = await this.loadAndPlay(t);
+      const ok = await this.loadAndPlay(t, gen);
       // The game was left while loading. destroy() already stopped the audio, and the
       // <audio> element may now belong to a new game, so don't touch it.
-      if (this.dead || this.h.game !== this) return;
+      if (this.dead || this.h.game !== this || gen !== this.qGen) return;
       if (!ok) continue;
       this.usedArtists.push(t.artist);
       this.phase = 'play';
@@ -466,12 +502,18 @@ class MusicGame {
 
   /* After a clip: once everyone has answered or asked for more, play the next, longer bit. */
   checkStage() {
-    if (this.phase !== 'play' || !this.ladder || this.stagePlaying) return;
+    if (this.phase !== 'play' || !this.ladder) return;
     const ps = this.h.activePlayers();
+    const allAnswered = ps.length && ps.every(p => p.pid in this.answers);
+    if (!allAnswered) clearTimeout(this.revealTimer); // e.g. someone new just joined
+    if (this.stagePlaying) return;
+    clearTimeout(this.stageTimer);
     if (!ps.length) return;
-    if (ps.every(p => p.pid in this.answers)) return this.maybeReveal();
+    if (allAnswered) return this.maybeReveal();
+    // While the browser is blocking sound, longer clips would play silently and cost points:
+    // wait for the TV's "Click to play".
+    if (this.playBlocked) return;
     if (ps.every(p => p.pid in this.answers || this.more.has(p.pid))) {
-      clearTimeout(this.stageTimer);
       this.stageTimer = setTimeout(() => { if (this.phase === 'play' && !this.dead) this.nextStage(); }, 700);
     }
   }
@@ -534,8 +576,14 @@ class MusicGame {
         this.h.update();
         this.checkStage();
       } else if (action === 'more' && !p.host) { this.more.add(p.pid); this.h.update(); this.checkStage(); }
+      else if (!p.host) return; // the rest are TV buttons
       else if (action === 'nextStage') { if (!this.stagePlaying) this.nextStage(); }
-      else if (action === 'replay') { this.stagePlaying = true; this.playExactly(this.steps[this.stage], () => { this.stagePlaying = false; this.h.update(); this.checkStage(); }); }
+      else if (action === 'replay') {
+        clearTimeout(this.stageTimer);
+        this.stagePlaying = true;
+        this.playExactly(this.steps[this.stage], () => { this.stagePlaying = false; this.h.update(); this.checkStage(); });
+        this.h.update();
+      }
       else if (action === 'reveal') this.reveal();
       else if (action === 'skip' && p.host) { this.stopAudio(); this.newQuestion(); }
       else if (action === 'unblock' && p.host) this.playStage();
@@ -545,7 +593,8 @@ class MusicGame {
       if (action === 'answer' && !p.host) {
         const v = +value;
         if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
-      } else if (action === 'replay') this.playClip(true);
+      } else if (!p.host) return; // the rest are TV buttons
+      else if (action === 'replay') this.playClip(true);
       else if (action === 'more') this.playClip(false, 15);
       else if (action === 'stop') this.stopAudio();
       else if (action === 'reveal') this.reveal();
@@ -555,6 +604,7 @@ class MusicGame {
     }
     if (this.phase === 'reveal') {
       if (action === 'next') this.next();
+      else if (!p.host) return;
       else if (action === 'more') this.playClip(false, 0);
       else if (action === 'stop') this.stopAudio();
     }
@@ -567,8 +617,9 @@ class MusicGame {
 
   maybeReveal() {
     const ps = this.h.activePlayers();
+    // Cancel any countdown first: someone may have changed their mind or just joined.
+    clearTimeout(this.revealTimer);
     if (ps.length && ps.every(p => p.pid in this.answers)) {
-      clearTimeout(this.revealTimer);
       this.revealTimer = setTimeout(() => this.reveal(), 1200);
     }
   }
@@ -842,7 +893,8 @@ class MusicGame {
         buttons: [{ label: 'Next ▶', action: 'next' }],
       };
     }
-    return this.h.overView(this.winners, p, `You got ${this.scores[p.pid] || 0} right.`);
+    const s = this.scores[p.pid] || 0;
+    return this.h.overView(this.winners, p, this.ladder ? `You scored ${s} point${s === 1 || s === -1 ? '' : 's'}.` : `You got ${s} right.`);
   }
 }
 

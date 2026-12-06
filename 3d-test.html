@@ -38,7 +38,7 @@
   </div>
   <p><small id="ua"></small></p>
 </main>
-<script src="js/dice3d.js?v=34"></script>
+<script src="js/dice3d.js?v=35"></script>
 <script>
   const $ = s => document.querySelector(s);
   const line = (cls, text) => `<li class="${cls}">${cls === 'ok' ? '✅' : cls === 'bad' ? '❌' : '⏳'} ${text}</li>`;
@@ -52,7 +52,11 @@
         if (gl) {
           const dbg = gl.getExtension('WEBGL_debug_renderer_info');
           const gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-          return { ok: true, text: `WebGL works (${kind === 'webgl2' ? 'WebGL 2' : 'WebGL 1'}) <small>· ${gpu}</small>` };
+          const name = String(gpu).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+          // The dice's Three.js needs WebGL 2: WebGL 1 on its own isn't enough.
+          return kind === 'webgl2'
+            ? { ok: true, v2: true, text: `WebGL 2 works <small>· ${name}</small>` }
+            : { ok: false, v1: true, text: `Only WebGL 1 works, and the dice needs WebGL 2 <small>· ${name}</small>` };
         }
       } catch (e) { /* try the next kind */ }
     }
@@ -65,12 +69,14 @@
     $('#checks').innerHTML =
       line(g.ok ? 'ok' : 'bad', g.text) +
       (s === 'ready' ? line('ok', 'Three.js loaded and the dice is ready')
-        : s === 'failed' ? line('bad', `Three.js couldn't start: ${Dice3D.error}`)
+        : s === 'failed' ? line('bad', `Three.js couldn't start: ${Dice3D.error.replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch])}`)
+        : s === 'lost' ? line('bad', 'The graphics card stopped (WebGL context lost): waiting for it to come back')
         : line('wait', 'Loading Three.js…'));
     $('#verdict').innerHTML = s === 'ready'
       ? '<b class="ok">Yes!</b> Press <b>Roll</b>: a dice should tumble in and land in the middle.'
       : s === 'failed'
         ? (g.ok ? '<b class="bad">No.</b> WebGL works, so something else stopped it: send Claude the red line above.'
+          : g.v1 ? '<b class="bad">No.</b> This browser or graphics card only has WebGL 1. Try updating the browser, or another browser (Chrome, Edge or Firefox). The game will use the flat dice.'
           : '<b class="bad">No.</b> Turn on hardware acceleration in the browser settings (Firefox: Settings → General → Performance), restart the browser and try again.')
         : '';
     document.querySelectorAll('button').forEach(b => { b.disabled = s !== 'ready'; });

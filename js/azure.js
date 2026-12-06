@@ -27,7 +27,10 @@ const AzureVoice = {
   },
 
   configured() { return !!(this.settings?.key && this.settings?.region); },
-  active() { return Speech.engine === 'azure' && this.configured(); },
+  // After Azure fails, use the laptop voice for a minute rather than trying (and waiting
+  // for) Azure before every line; then give it another go, in case it was a blip.
+  active() { return Speech.engine === 'azure' && this.configured() && !(Date.now() - this.failedAt < 60000); },
+  failedAt: 0,
   base() { return `https://${encodeURIComponent(this.settings.region)}.tts.speech.microsoft.com/cognitiveservices`; },
 
   unlock() {
@@ -40,18 +43,30 @@ const AzureVoice = {
     region = String(region || '').trim().toLowerCase().replace(/\s+/g, '');
     key = String(key || '').trim();
     if (!region || !key) { this.status = 'Enter both the key and the region.'; return Promise.resolve(false); }
+    const prev = this.ok ? { settings: this.settings, voices: this.voices } : null;
     this.settings = { region, key, voice: this.settings?.voice || 'en-GB-SoniaNeural' };
     store.set('bdg-azure', this.settings);
-    this.cache.clear();
-    return this.loadVoices();
+    return this.loadVoices().then(ok => {
+      if (ok) this.clearCache();
+      // A key that doesn't work mustn't replace one that did (and the clips already
+      // fetched with the old one are still good).
+      if (!ok && prev) {
+        Object.assign(this, { settings: prev.settings, voices: prev.voices, ok: true, failedAt: 0 });
+        store.set('bdg-azure', this.settings);
+        this.status += ' Still using your old key.';
+        Host.update?.();
+      }
+      return ok;
+    });
   },
 
   forget() {
+    this.stop();   // stop reading out with the key that's being forgotten
     this.settings = null;
     this.voices = [];
     this.ok = false;
     this.status = '';
-    this.cache.clear();
+    this.clearCache();
     try { localStorage.removeItem('bdg-azure'); } catch { /* ignore */ }
   },
 
@@ -59,7 +74,7 @@ const AzureVoice = {
     this.settings.voice = name;
     if (!this.styles().includes(this.settings.style)) this.settings.style = '';
     store.set('bdg-azure', this.settings);
-    this.cache.clear();
+    this.clearCache();
   },
 
   /* Speaking styles ("moods") the chosen voice has, e.g. cheerful, excited.
@@ -68,7 +83,7 @@ const AzureVoice = {
   setStyle(style) {
     this.settings.style = style;
     store.set('bdg-azure', this.settings);
-    this.cache.clear();
+    this.clearCache();
   },
 
   /* Fetch the list of voices. This also checks the key and region work. */
@@ -86,9 +101,12 @@ const AzureVoice = {
         .sort((a, b) => (b.locale === 'en-GB') - (a.locale === 'en-GB') || a.locale.localeCompare(b.locale) || a.label.localeCompare(b.label));
       if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = (this.voices.find(v => v.locale === 'en-GB') || this.voices[0])?.name;
       this.ok = true;
+      this.failedAt = 0;
       this.status = `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
     } catch (e) {
       this.ok = false;
+      // Use the laptop voice for a while rather than trying (and waiting for) Azure first.
+      this.failedAt = Date.now();
       this.status = e instanceof TypeError
         ? 'Couldn’t reach Azure. Check the region name and the internet connection.'
         : e.message;
@@ -107,6 +125,10 @@ const AzureVoice = {
     if (style && this.styles().includes(style)) inner = `<mstts:express-as style="${x(style)}">${inner}</mstts:express-as>`;
     return `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${lang}"><voice name="${v}">${inner}</voice></speak>`;
   },
+
+  /* Free the memory a cached clip holds. Later, not now: it might be playing. */
+  release(p) { p?.then(url => setTimeout(() => URL.revokeObjectURL(url), 60000), () => {}); },
+  clearCache() { for (const p of this.cache.values()) this.release(p); this.cache.clear(); },
 
   /* Get the audio for one piece of text (remembered, so "Read again" is instant). */
   fetchAudio(text) {
@@ -131,7 +153,11 @@ const AzureVoice = {
         e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error('Azure took too long to answer.') : e; });
       p.catch(() => this.cache.delete(key));
       this.cache.set(key, p);
-      if (this.cache.size > 300) this.cache.delete(this.cache.keys().next().value);
+      if (this.cache.size > 300) {
+        const oldest = this.cache.keys().next().value;
+        this.release(this.cache.get(oldest));
+        this.cache.delete(oldest);
+      }
     }
     return this.cache.get(key);
   },
@@ -153,6 +179,7 @@ const AzureVoice = {
         if (gen !== this.gen) return;
         this.status = 'Azure stopped working: using the laptop’s voice. ' + (e.message || '');
         this.ok = false;
+        this.failedAt = Date.now();
         Host.update?.();
         this.playing = false;
         return fallback(parts.slice(i).map(p => p.text));

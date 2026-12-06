@@ -58,13 +58,18 @@ class SnakesGame {
     this.winners = [];
     this.over = false;
     this.turnPid = null;
-    this.rollNo = 0;     // which roll this is, so the TV's 3D dice knows a new roll from a redraw
-    Dice3D.load();       // fetch Three.js for the TV's 3D dice (only the TV runs games)
+    this.rollNo = 0;     // which roll this is, so the 3D dice knows a new roll from a redraw
+    // Roll ids start with this, so a phone left open while the TV reloads never takes
+    // the new game's roll 1 for a roll it has already shown.
+    this.gameId = makeId(6);
+    Dice3D.load();       // fetch Three.js for the TV's 3D dice (each phone loads its own)
+    // If the TV loses (or gets back) its 3D, switch between it and the flat dice.
+    Dice3D.onState = () => { if (this.h.game === this) this.h.update(); };
     Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
     this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 4000);
   }
 
-  destroy() { clearTimeout(this.timer); clearInterval(this.dieTimer); }
+  destroy() { clearTimeout(this.timer); clearInterval(this.dieTimer); Dice3D.stop(); Dice3D.onState = null; }
 
   P(pid) { return this.pieces[pid] || (this.pieces[pid] = [1, 1]); }
   name(pid) { return this.h.player(pid)?.name || 'Someone'; }
@@ -84,9 +89,12 @@ class SnakesGame {
 
   /* ------------------------- Turns ------------------------- */
   startTurn(pid, again = false) {
-    if (!pid || !this.h.player(pid)?.connected) pid = this.nextPid(pid);
+    // "Roll again" was earned by pid: whoever takes over from them just rolls.
+    if (!pid || !this.h.player(pid)?.connected) { pid = this.nextPid(pid); again = false; }
+    this.pending = null;
     if (!pid) { this.phase = 'roll'; this.turnPid = null; this.h.update(); return; }
     this.turnPid = pid;
+    this.turnIdx = this.h.players.findIndex(p => p.pid === pid);
     this.again = again;
     this.phase = 'roll';
     this.dice = null;
@@ -99,7 +107,9 @@ class SnakesGame {
   /* The next connected player after pid, in joining order. */
   nextPid(pid) {
     const ps = this.h.players;
-    const i = ps.findIndex(p => p.pid === pid);
+    let i = ps.findIndex(p => p.pid === pid);
+    // The player whose turn it was has been removed: carry on from their place in the order.
+    if (i < 0 && pid && pid === this.turnPid && this.turnIdx >= 0) i = this.turnIdx - 1;
     for (let k = 1; k <= ps.length; k++) {
       const p = ps[(i + k + ps.length) % ps.length];
       if (p.connected) return p.pid;
@@ -114,7 +124,7 @@ class SnakesGame {
     // Tests can line up rolls in this.nextDice.
     this.dice = this.nextDice?.shift() || 1 + Math.floor(Math.random() * 6);
     this.phase = 'rolling';
-    this.rollNo = ++Dice3D.rolls;   // counted across games, so a new game's first roll is never mistaken for an old one
+    this.rollNo++;
     Sfx.play('dice', 1100);
     this.h.update();
     this.later(1100, () => this.afterRoll());
@@ -280,6 +290,7 @@ class SnakesGame {
   }
 
   finish(pid) {
+    if (!this.h.player(pid)) return this.nextTurn();   // removed just as they got there
     this.phase = 'over';
     this.over = true;
     this.winners = [pid];
@@ -351,8 +362,16 @@ class SnakesGame {
   }
 
   onPlayersChanged() {
-    // Someone whose phone drops off keeps their turn (the TV has Skip turn).
-    if (this.phase === 'roll' && !this.turnPid) this.startTurn(this.h.activePlayers()[0]?.pid);
+    // Someone whose phone drops off keeps their turn (the TV has Skip turn), but someone
+    // removed from the game can't take it: move on, stopping their move if it's under way.
+    // (In 'pause' their move is over and the next turn is already on its way.)
+    const i = this.h.players.findIndex(p => p.pid === this.turnPid);
+    if (i >= 0) this.turnIdx = i;   // players before them may have gone: keep their place right
+    if (this.turnPid && i < 0 && ['roll', 'rolling', 'choose', 'question', 'bump', 'moving', 'slide'].includes(this.phase)) {
+      clearTimeout(this.timer);
+      this._anim = null;
+      this.nextTurn();
+    } else if (this.phase === 'roll' && !this.turnPid) this.startTurn(this.h.activePlayers()[0]?.pid);
     else this.h.update();
   }
 
@@ -592,11 +611,27 @@ class SnakesGame {
     };
     if (a.kind === 'hop' || a.kind === 'bump') {
       const dx = fx - tx, dy = fy - ty;
-      const lift = a.kind === 'bump' ? Math.max(50, ch * 1.1) : Math.max(24, ch * 0.6);
+      const top = a.kind === 'bump' ? 1.38 : 1.2;
+      const shape = [[0, 1], [0.72, top - 0.06], [1, top], [0.72, top - 0.06], [0, 1]];   // [share of the lift, size] at even steps
+      let lift = a.kind === 'bump' ? Math.max(50, ch * 1.1) : Math.max(24, ch * 0.6);
+      // Near the top row there isn't much room above the piece before the screen's main
+      // area cuts it off. Check the whole arc (the piece rises from the start, while its
+      // move across only gets going gently) and lower the jump until it all fits.
+      if (tok) {
+        const room = tok.getBoundingClientRect().top - (b.closest('main') || document.body).getBoundingClientRect().top - 4;
+        const ease = f => (f < 0.5 ? 4 * f * f * f : 1 - Math.pow(2 - 2 * f, 3) / 2);   // a little slower to start than ease-in-out
+        for (let f = 0.05; f < 1; f += 0.05) {
+          const k = f * 4, j = Math.min(3, Math.floor(k)), u = k - j;
+          const share = shape[j][0] + (shape[j + 1][0] - shape[j][0]) * u;
+          const size = shape[j][1] + (shape[j + 1][1] - shape[j][1]) * u;
+          const above = room + dy * (1 - ease(f)) - (size - 1) * tok.offsetHeight / 2;
+          if (share > 0) lift = Math.min(lift, above / share);
+        }
+        lift = Math.max(8, lift);
+      }
       const opts = { duration: a.duration, easing: 'ease-in-out' };
       el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], opts);
-      const top = a.kind === 'bump' ? 1.38 : 1.2;
-      both([[0, 1], [lift * 0.72, top - 0.06], [lift, top], [lift * 0.72, top - 0.06], [0, 1]], { duration: a.duration, easing: 'linear' });
+      both(shape.map(([sh, sz]) => [lift * sh, sz]), { duration: a.duration, easing: 'linear' });
     } else if (a.kind === 'snake') {
       const k = this.cellAspect || (cw / ch);
       const g = this.snakeCurve(a.from, a.to, k);
@@ -646,7 +681,7 @@ class SnakesGame {
       }
     }
     this.playPieceAnim();
-    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollNo, this.dice, 1100);
+    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100);
     else if (!['choose', 'nomove'].includes(this.phase)) Dice3D.hide();   // a piece is moving: clear the dice away
     clearInterval(this.dieTimer);
     const el = document.querySelector('.sl-die.rolling');
@@ -658,13 +693,24 @@ class SnakesGame {
     }, 90);
   }
 
+  rollId() { return `${this.gameId}-${this.rollNo}`; }
+
   /* ------------------------- Phones ------------------------- */
+  /* Every phone shows the 3D dice too. roll: the roll to show while it's rolling;
+     keep: the dice has landed, so leave it until it fades by itself. */
+  dice3dFor() {
+    if (this.phase === 'rolling') return { roll: this.rollId(), value: this.dice };
+    return { keep: ['choose', 'nomove'].includes(this.phase) };
+  }
+
   whereText(pid) {
     const ps = this.P(pid);
     return ps.map((pos, i) => `Piece ${i + 1}: ${pos === SNAKES_END ? 'finished 🏁' : `square ${pos}`}`).join(' · ');
   }
 
-  viewFor(p) {
+  viewFor(p) { return { ...this.phoneView(p), dice3d: this.dice3dFor() }; }
+
+  phoneView(p) {
     const me = p.pid === this.turnPid;
     const who = this.name(this.turnPid);
     const where = this.whereText(p.pid);

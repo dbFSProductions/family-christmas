@@ -32,7 +32,9 @@ const Host = {
     const saved = store.get('bdg-host', null);
     this.code = (PARAMS.get('code') || saved?.code || makeCode()).toUpperCase();
     this.players = (saved?.players || []).map(p => ({ ...p, connected: false, lastSeen: 0 }));
-    this.trophies = saved?.trophies || {};
+    // Keyed by name, and a player can call themselves anything (even "constructor"),
+    // so a table with no built-in keys.
+    this.trophies = Object.assign(Object.create(null), saved?.trophies);
     Speech.init();
     Speech.mode = store.get('bdg-speech', 'question');
     Speech.onVoices = () => { if (!this.game) this.update(); };
@@ -88,6 +90,11 @@ const Host = {
   },
 
   onMessage(pid, msg) {
+    // Phones make ids of letters and digits. Anything else (such as "__proto__", which
+    // would confuse the games' score tables) didn't come from a real phone. Nor did a
+    // name every object already has, such as "constructor": the games would think that
+    // player had already answered.
+    if (!/^[a-z0-9-]{1,40}$/i.test(pid) || pid in Object.prototype) return;
     let p = this.player(pid);
     if (msg.type === 'hello') {
       const name = cleanName(msg.name) || 'Player';
@@ -201,7 +208,10 @@ const Host = {
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
       view = { ...view, appVersion: APP_VERSION, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
-      const json = JSON.stringify(view);
+      // A countdown's time left changes every moment: on its own it's no reason to send
+      // the screen again (and redraw the phone), but whenever the screen is sent it goes
+      // with the time left at that moment.
+      const json = JSON.stringify(view, (k, v) => (k === 'left' ? undefined : v));
       if (this.lastViews.get(p.pid) === json) continue;
       this.lastViews.set(p.pid, json);
       this.net.send(p.pid, { type: 'view', view });
@@ -256,7 +266,7 @@ const Host = {
           if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
-        case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = {}; this.save(); this.update(); } return;
+        case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = Object.create(null); this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
     });
@@ -298,7 +308,9 @@ const Host = {
     app.addEventListener('focusout', () => { if (this._deferRender) setTimeout(() => this.update(), 300); });
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select') || document.getElementById('dialog')) return;
-      if (e.key === 'Enter' || e.key === ' ') {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.getElementById('installHelp')) return;
+      // A focused button or link presses itself: don't press the main button instead.
+      if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, a, [role=button]')) {
         const btn = $('#app [data-primary]');
         if (btn) { e.preventDefault(); btn.click(); }
       }
@@ -331,8 +343,11 @@ const Host = {
   render() {
     const app = $('#app');
     const el = document.activeElement;
-    this._deferRender = !!(el && /^(SELECT|INPUT)$/.test(el.tagName) && el.closest('.speechbox'));
+    // Don't redraw under someone using a voice setting, unless a game has started or
+    // ended meanwhile (a phone can start one): then the screen has to change.
+    this._deferRender = !!(el && /^(SELECT|INPUT)$/.test(el.tagName) && el.closest('.speechbox')) && this._drawnGame === this.game;
     if (this._deferRender) return;
+    this._drawnGame = this.game;
     const main = this.game ? this.game.renderHost() : this.renderLobby();
     app.innerHTML = `
       <div class="host">
@@ -548,7 +563,7 @@ const Host = {
       kind: 'message',
       mood: iWon ? 'good' : '',
       emoji: iWon ? '🏆' : '🎉',
-      head: iWon ? (winners.length > 1 ? 'You tied for the win!' : 'You won!') : `${listNames(names)} won!`,
+      head: iWon ? (winners.length > 1 ? 'You tied for the win!' : 'You won!') : names.length ? `${listNames(names)} won!` : 'Game over!',
       text: extraText,
       buttons: [
         { label: '🔁 Play again', action: 'again', style: 'gold' },
@@ -558,9 +573,12 @@ const Host = {
   },
 };
 
-/* Pick winners: highest score, ignoring nobody-scored. */
+/* Pick winners: highest score, even a negative one (games with minus points).
+   Nobody wins if everyone is level on zero or less: nobody scored. */
 function topScorers(scores, pids) {
-  const max = Math.max(0, ...pids.map(pid => scores[pid] || 0));
-  if (max === 0) return [];
+  const all = pids.map(pid => scores[pid] || 0);
+  if (!all.length) return [];
+  const max = Math.max(...all);
+  if (max <= 0 && all.every(s => s === max)) return [];
   return pids.filter(pid => (scores[pid] || 0) === max);
 }
