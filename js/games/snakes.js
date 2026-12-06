@@ -709,10 +709,12 @@ class SnakesGame {
 
   /* ------------------------- Phones ------------------------- */
   /* Every phone shows the 3D dice too. roll: the roll to show while it's rolling;
-     keep: the dice has landed, so leave it until it fades by itself. */
-  dice3dFor() {
+     show: the number to keep showing once it has landed; idle: the dice waiting to
+     be rolled (on the phone whose turn it is). None of them: clear it away. */
+  dice3dFor(p) {
     if (this.phase === 'rolling') return { roll: this.rollId(), value: this.dice };
-    return { keep: ['choose', 'nomove'].includes(this.phase) };
+    if (['choose', 'nomove'].includes(this.phase)) return { show: this.dice };
+    return { idle: this.phase === 'roll' && p?.pid === this.turnPid };
   }
 
   whereText(pid) {
@@ -720,7 +722,7 @@ class SnakesGame {
     return ps.map((pos, i) => `Piece ${i + 1}: ${pos === SNAKES_END ? 'finished 🏁' : `square ${pos}`}`).join(' · ');
   }
 
-  viewFor(p) { return { ...this.phoneView(p), dice3d: this.dice3dFor() }; }
+  viewFor(p) { return { ...this.phoneView(p), dice3d: this.dice3dFor(p) }; }
 
   phoneView(p) {
     const me = p.pid === this.turnPid;

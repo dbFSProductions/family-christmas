@@ -67,6 +67,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
   // The phones load the 3D dice when the game starts (Lily's has no WebGL).
   check(await waitFor(() => Promise.all(phones.map(p => p.evaluate(() => Dice3D.state))).then(s => s.join() === 'ready,ready,failed'), 20000),
     'the phones load the 3D dice, and the one without WebGL gives up');
+  check(await waitFor(() => gran.evaluate(() => Dice3D.showing() && Dice3D.roll_.idle)), "Gran's turn: a 3D dice waits on her phone to be rolled");
+  check(!(await ben.evaluate(() => Dice3D.showing())), "…but not on Ben's");
 
   // Gran rolls a 5: piece 1 goes from 1 to 6.
   await G(() => { Host.game.nextDice = [5]; });
@@ -78,6 +80,9 @@ async function waitFor(fn, ms = 15000, step = 100) {
       if (document.querySelector('[data-opt]')) window.__seen.buttons = true;
     }).observe(document.body, { childList: true, subtree: true, characterData: true });
   });
+  // …and note whether the 3D dice stays up showing the result (it goes by quickly).
+  await gran.evaluate(() => { window.__held = false; setInterval(() => {
+    if (Player.view?.dice3d?.show === 5 && Dice3D.showing() && Dice3D.roll_.value === 5 && !Dice3D.roll_.hiding) window.__held = true; }, 30); });
   await gran.click('[data-roll]');
   const on3d = p => p.evaluate(() => !!document.querySelector('.dice3d.on'));
   check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => a.every(Boolean)), 2000, 30), "the 3D dice rolls on Gran's and Ben's phones");
@@ -88,12 +93,15 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => gran.evaluate(n => Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
     const q = Dice3D.die.quaternion, T = Dice3D.T; return new T.Vector3(...v).applyQuaternion(q).y > 0.99; })] === n, 5), 3000, 50),
     "the 3D dice on Gran's phone lands showing a 5");
+  check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
+    '…and stays up showing the 5 on the result screen, instead of the flat dice');
   // Both of Gran's pieces are on square 1, so there's nothing to choose: it just moves.
   check(await waitFor(() => gran.evaluate(() => window.__seen.moving)), "both pieces on one square: Gran's phone says where it's moving");
   check(!(await gran.evaluate(() => window.__seen.buttons)), '…with no piece buttons to choose from');
   const gid0 = await id('Gran');
   check(await waitFor(() => G(g => Host.game.P(g)[0] === 6, gid0)), "Gran's piece 1 is on square 6");
-  check(await waitFor(() => Promise.all([gran, ben].map(on3d)).then(a => !a.some(Boolean)), 2000), 'once a piece moves, the phones clear the 3D dice away');
+  // (Ben's phone then shows the dice waiting for his turn, so only Gran's is checked.)
+  check(await waitFor(() => on3d(gran).then(x => !x), 2000), 'once a piece moves, the phone clears the 3D dice away');
 
   // Ben's piece 1 is on 3: a 6 takes it to 9, roll again. Then a 5 takes piece 2 onto Gran on square 6.
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Ben').pid), 6000);
