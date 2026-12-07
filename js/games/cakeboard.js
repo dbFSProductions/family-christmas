@@ -139,7 +139,7 @@ class CakeGame {
   }
   where(id) {
     const s = this.sq(id);
-    return id === 'hub' ? 'In the middle' : s.lane != null ? `On the ${this.cat(s.lane).name} lane` : 'On the road';
+    return id === 'hub' ? 'In the middle' : s.lane != null ? `On the ${this.cat(s.lane).name} lane` : 'On the Ring Road';
   }
   /* A square's colour (for the phone's buttons). */
   colour(id) {
