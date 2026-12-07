@@ -34,7 +34,7 @@ class TriviaGame {
     const N = TriviaGame.NEED;
     Speech.say(hard
       ? `Triv Purs, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
-      : `Triv Purs! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
+      : `Triv Purs! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`, { finish: true });   // a quick pick waits for the rules, rather than cutting them off
   }
 
   destroy() { clearTimeout(this.revealTimer); this.buzz?.destroy(); }

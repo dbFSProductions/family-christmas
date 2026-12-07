@@ -13,7 +13,7 @@ const GAME_LIST = [
     card: { title: '🤥 Bluff', desc: 'Fake meanings for odd words: fool the family. Most points wins.', btn: '5 words' } },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
-    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–90s. Pick from 4 (+1), or buzz in (+3, −1).', btn: 'Quick' } },
+    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–90s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
     card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },

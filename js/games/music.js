@@ -157,8 +157,12 @@ class MusicGame {
     this.rounds = store.get('bdg-music-rounds', 10);
     this.mode = store.get('bdg-music-mode', 'hits');
     this.decades = store.get('bdg-music-decades', DECADES.map(d => d.id));
-    // Saved before the 00s, 10s and 20s were added, with every decade ticked: tick the new ones too.
-    if (this.decades.join() === '1960,1970,1980,1990') this.decades = DECADES.map(d => d.id);
+    // Saved before the 00s, 10s and 20s were added, with every decade ticked: tick the new
+    // ones too, once (bdg-music-decades2 remembers it's done, so 60s–90s can be chosen again).
+    if (!store.get('bdg-music-decades2', false)) {
+      if (this.decades.join() === '1960,1970,1980,1990') { this.decades = DECADES.map(d => d.id); store.set('bdg-music-decades', this.decades); }
+      store.set('bdg-music-decades2', true);
+    }
     this.startAt = store.get('bdg-music-start', 'intro');
     this.style = store.get('bdg-music-style', 'ladder'); // 'ladder' (½s, 1s, 2s…) | 'classic' (20s clip)
     this.firstClip = store.get('bdg-music-first', 'half'); // 'half' (½ second) | 'one' (1 second)

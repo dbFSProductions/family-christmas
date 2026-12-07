@@ -211,7 +211,7 @@ input { font: inherit; }
 .cb-side { flex: none; width: 12em; display: flex; flex-direction: column; gap: .45em; overflow: auto; }
 .cb-row { display: flex; align-items: center; gap: .5em; padding: .45em .6em; border-radius: 14px; background: rgba(255,255,255,.06);
   border: 2px solid transparent; flex-wrap: wrap; }
-.cb-row .nm { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cb-row .nm { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; line-height: 1.15; }   /* a long name wraps rather than being cut */
 .cb-row.turn { border-color: var(--gold); background: rgba(255,207,74,.12); }
 .cb-row.off { opacity: .5; }
 .cb-row .cb-cherries { flex-basis: 100%; justify-content: flex-start; padding-left: .2em; }
