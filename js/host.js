@@ -492,9 +492,10 @@ const Host = {
     return GAME_LIST.map((g, i) => {
       if (!g.card) return `<button class="gamecard" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`;
       if (!g.card.title) return '';   // a later version: a button on the card before
+      // The whole card starts its first version (clicking the title or blurb); its buttons start their own.
       const pair = [g];
       for (let k = i + 1; GAME_LIST[k]?.card && !GAME_LIST[k].card.title; k++) pair.push(GAME_LIST[k]);
-      return `<div class="gamecard pair ${g.card.wide ? 'wide' : ''}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
+      return `<div class="gamecard pair ${g.card.wide ? 'wide' : ''}" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
         <div class="pair-btns">${pair.map(x => `<button class="btn small gold" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}">${esc(x.card.btn)}</button>`).join('')}</div></div>`;
     }).join('');
   },
