@@ -22,7 +22,8 @@ function wav(file) {
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'songs-'));
   const song = path.join(dir, 'Dusty Springfield - Son of a Preacher Man.wav');
-  wav(song);
+  const trex = path.join(dir, 'T. Rex - Get It On.wav');
+  wav(song); wav(trex);
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await ctx.addInitScript(() => { localStorage.setItem('bdg-speech', '"off"'); });
@@ -39,11 +40,11 @@ function wav(file) {
 
   const PREACHER = ["Who sang 'Son of a Preacher Man' in 1968?", 'Dusty Springfield', 'Lulu', 'Cilla Black', 'Sandie Shaw'];
   // Start a Music Quiz whose questions are all the Dusty Springfield one.
-  const start = id => tv.evaluate(([id, row]) => {
+  const start = (id, row = PREACHER) => tv.evaluate(([id, row]) => {
     Host.onAction(HOST_ACTOR, 'menu');
     Host.onAction(HOST_ACTOR, 'startGame', id);
     Host.game.draw = dec => { const [q, correct, ...wrong] = row; const opts = [correct, ...wrong]; return { dec, q, opts, correct: 0 }; };
-  }, [id, PREACHER]);
+  }, [id, row]);
   const audioOn = () => tv.evaluate(() => !document.getElementById('audio').paused && !!QuizSongs.playing);
 
   // No folder chosen: the intro says how to get songs, and nothing plays.
@@ -56,14 +57,14 @@ function wav(file) {
 
   // Choose the folder in Name That Tune (through the real file picker), then back to the menu.
   await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'music'); });
-  await tv.setInputFiles('#musicFiles', [song]);
+  await tv.setInputFiles('#musicFiles', [song, trex]);
   await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done'), 15000);
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
-  check(await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done' && MusicLibrary.hitTracks.length === 1), 15000), 'the song file is found as a hit');
+  check(await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done' && MusicLibrary.hitTracks.length === 2), 15000), 'the song files are found as hits');
 
   for (const id of ['musicquiz', 'musicquiz-hard']) {
     await start(id);
-    check(await tv.evaluate(() => /a bit of the song plays .* \(1 of the 128 /.test(document.body.innerText)), `${id}: the intro says how many songs are in the folder`);
+    check(await tv.evaluate(() => /a bit of the song plays .* \(2 of the 128 /.test(document.body.innerText)), `${id}: the intro says how many songs are in the folder`);
     await waitFor(() => tv.evaluate(() => ['question', 'blind'].includes(Host.game.phase)));
     await tv.evaluate(() => Host.game.reveal());
     check(await waitFor(() => audioOn(), 8000), `${id}: after the answer, the song plays`);
@@ -73,6 +74,18 @@ function wav(file) {
     await sleep(300);
     check(!(await audioOn()) && await tv.evaluate(() => document.getElementById('audio').paused), `${id}: Next stops the song`);
   }
+
+  // No song named, but the answer is a band on the drive: one of theirs plays.
+  await start('musicquiz', ['Marc Bolan was the frontman of which band?', 'T. Rex', 'Roxy Music', 'Slade', 'Mud']);
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'question'));
+  await tv.evaluate(() => Host.game.reveal());
+  check(await waitFor(() => audioOn(), 8000) && await tv.evaluate(() => /Now playing: Get It On — T\. Rex/.test(document.body.innerText)), 'Marc Bolan question: a T. Rex song plays');
+  // The answer's an artist who isn't on the drive: nothing, not a song by someone else the question names.
+  await start('musicquiz', ["Whose 'Release Me' kept the Beatles off No.1 in 1967?", 'Engelbert Humperdinck', 'Tom Jones', 'Frankie Vaughan', 'Matt Monro']);
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'question'));
+  await tv.evaluate(() => Host.game.reveal());
+  await sleep(1500);
+  check(!(await audioOn()), "an artist who isn't in the folder: no song plays");
 
   // Next pressed while the scores are still being read: the song must never start.
   await start('musicquiz');
