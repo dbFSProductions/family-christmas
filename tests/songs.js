@@ -145,6 +145,31 @@ function wav(file) {
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'startGame', 'music'));
   check(await tv.evaluate(() => typeof Host.game.audio.onplay === 'function'), 'Name That Tune still sets up its player afterwards');
 
+  // The real failure on older Safari: quizsongs.js doesn't load at all. The quiz must still run, start to finish.
+  const oldCtx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const old = await oldCtx.newPage();
+  const oldErrors = [];
+  old.on('pageerror', e => oldErrors.push(e.message));
+  await oldCtx.addInitScript(() => { localStorage.setItem('bdg-speech', '"off"'); });
+  await old.route('**/quizsongs.js*', r => r.abort());
+  await old.goto(`${BASE}?host&local&code=OLDS`);
+  await waitFor(() => old.evaluate(() => Host.netStatus === 'ready'));
+  const op = await oldCtx.newPage(); await op.goto(`${BASE}?join=OLDS&local`); await op.fill('#nameIn', 'Ann'); await op.click('.pbig[type=submit]');
+  await waitFor(() => old.evaluate(() => Host.activePlayers().length === 1));
+  check(await old.evaluate(() => typeof QuizSongs === 'undefined'), 'without the song file: QuizSongs really is missing');
+  await old.locator('.gamecard.pair', { has: old.locator('.t', { hasText: 'Music Quiz' }) }).locator('.t').click();
+  check(await waitFor(() => old.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), '…clicking Music Quiz still starts it');
+  for (let r = 0; r < 16; r++) {
+    await old.evaluate(() => Host.game.reveal()); await sleep(80);
+    await old.evaluate(() => Host.onAction(HOST_ACTOR, 'next')); await sleep(80);
+  }
+  check(await old.evaluate(() => Host.game.phase === 'over'), '…and plays through to the final scores');
+  await old.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
+  check(!oldErrors.length, `…with no page errors${oldErrors.length ? ' (' + oldErrors[0] + ')' : ''}`);
+  // A game that throws on start says so on the TV, instead of doing nothing.
+  await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); const g = GAME_LIST.find(x => x.id === 'musicquiz'); window.__make = g.make; g.make = () => { throw new Error('test boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); g.make = window.__make; });
+  check(await waitFor(() => tv.evaluate(() => /couldn't start .*test boom/.test(document.body.innerText) && !Host.game)), "a game that fails to start says so on the TV");
+
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
   fs.rmSync(dir, { recursive: true, force: true });
