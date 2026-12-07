@@ -247,12 +247,12 @@ const Player = {
       </button>`;
     }).join('');
     $('#app').innerHTML = this.shell(`
-      ${v.die ? `<div class="pdie huge ${v.options.length > 3 ? 'short' : ''}">${dieSvg(v.die)}</div>` : ''}
+      ${v.die ? `<div class="pdie huge ${v.compact ? 'short' : ''}">${dieSvg(v.die)}</div>` : ''}
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
       ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span><b id="countNum"></b>&nbsp;seconds left</span></div>' : ''}
       ${v.note && v.layout === 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
-      <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'} ${v.options.length > 4 ? 'many' : ''}">${opts}</div>
+      <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'} ${v.compact ? 'many' : ''}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
       ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`);

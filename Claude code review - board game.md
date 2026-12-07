@@ -43,11 +43,14 @@ Headline: no blockers. Rules, turn handling, authorization and the flat-board fa
 
 ## Fixed in v43
 
-- **3D performance (1):** the shadows are worked out again only when a piece moves, jumps or gets a cherry, not every frame (`shadowMap.autoUpdate = false` plus `shadowsDirty`). Squares share their geometry and materials, and each is drawn in 3 goes instead of 6. The renderer runs at 1× pixel ratio, and the glow ring no longer casts a shadow. Draw calls in the choose phase went from 1,193 to 608 (checked in `tests/cake.js`).
+- **3D performance (1):** the shadows are worked out again only when a piece moves, jumps or gets a cherry, not every frame (`shadowMap.autoUpdate = false` plus `shadowsDirty`). Squares share their geometry and materials, and each is drawn in 3 goes instead of 6. The renderer runs at 1× pixel ratio, and the glow ring no longer casts a shadow. Draw calls, settled on the choose screen: **1,193 before; 378 now, and 725 on a frame that redoes the shadows** (logged and checked in `tests/cake.js`).
+  - Checked: after a move, a frozen frame is pixel-identical to one with the shadows forced to redo, so no shadow is left behind.
+  - Trade-off: 1× pixel ratio makes letters and icons a little softer on a high-DPI laptop. To undo, set `renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5))` in `js/board3d.js`.
 - **Dice after a restart (2):** `Host.startGame` stores the game-list id as `game.listId` (used by Play again), so each game keeps its own random `gameId` and roll ids never repeat across games. This fixes Snakes too.
 - **Letter keys (3):** on a laptop player, a letter key picks the option whose symbol is that letter, in any layout; the grid's A–D still work as before.
-- **Phone fit (4):** with more than 3 options the dice picture is smaller, and with more than 4 the list buttons are shorter. All 7 squares now fit at 390×760 without scrolling.
+- **Phone fit (4):** when the board game offers more than 3 squares, its view sets `compact`. The dice picture is then smaller and the list buttons shorter (only this screen; other games' menus and votes are unchanged). All 7 squares now fit at 390×760 without scrolling.
 - **TV header (5):** shorter wording ("pick a letter", "0 of 2 voted", "choosing a category", "🎵 Music: answer out loud!"), so the vote count isn't cut off.
 - **Nits:** pieces' 3D geometries and materials are freed when a piece is removed or a game ends, and the TV's final-vote buttons are validated.
 - **Not changed:** the question pool (6) needs more questions, not code. The quick skip on reconnect (7) is shared with Snakes and is by design. The dead `auto` path and the Quick/Full pairing in `gameCardsHtml` are harmless.
-- **New checks in `tests/cake.js`:** dice on the first roll after a restart, 7 options on screen, a letter key picking the right square, and the draw-call budget.
+- **New checks in `tests/cake.js`:** dice on the first roll after a restart, 7 options on screen, a letter key picking the right square, the settled draw-call budget, and that Play again restarts the same variant.
+- **Tests:** cake, snakes, local, azure and eleven all pass. `e2e.js` passed 18/18 against a local PeerJS server; one earlier run failed only its check of the order two phones joined in, which is a timing quirk in the test.

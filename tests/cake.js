@@ -159,6 +159,7 @@ const noWebGL = () => {
   // Play again: the same 3D board, fresh pieces.
   await tv.click('[data-act=again]');
   check(await waitFor(() => G(() => Host.game.phase === 'roll' && !Host.game.over), 10000), 'Play again starts a new game');
+  check(await G(() => Host.game.listId === 'cake-quick' && Host.game.need === 3), '…the same (quick) game');
   await sleep(300);
   check(await tv.evaluate(() => !!document.querySelector('#cbStage .board3d canvas')), '…on the 3D board');
   check(await G(() => Board3D.pieces.size === Host.players.length && [...Board3D.pieces.values()].every(pc => pc.node === 'hub')), '…with one piece each, all in the market square');
@@ -253,11 +254,21 @@ const noWebGL = () => {
   check(await waitFor(() => turn.evaluate(() => document.querySelectorAll('[data-opt]').length === 7)), 'seven squares to choose from');
   check(await turn.evaluate(() => document.querySelector('[data-opt="6"]').getBoundingClientRect().bottom <= innerHeight), '…all on the phone screen without scrolling');
   await shot(turn, 'cake-phone-choose7');
+  // The 3D board's cost, settled on the choose screen: once with the shadows left alone, once working them out again.
+  await sleep(1500);
+  const calls = await G4(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(Board3D.renderer.info.render.calls)))));
+  // (the board's own frame runs first, so one frame later the count is that frame's)
+  const callsShadow = await G4(() => new Promise(r => { Board3D.shadowsDirty = true; requestAnimationFrame(() => r(Board3D.renderer.info.render.calls)); }));
+  console.log(`(3D board: ${calls} draw calls a frame settled, ${callsShadow} when the shadows are redone)`);
+  check(calls < 400, `the 3D board draws in fewer goes when nothing moves (${calls} draw calls)`);
   const wantC = await G4(() => Host.game.opts[2].node);
   await turn.keyboard.press('c');
   check(await waitFor(() => G4(() => Host.game.phase === 'moving' || Host.game.phase === 'question' || Host.game.phase === 'pause')), "pressing C on a laptop picks square C");
   check(await G4(n => Host.game.move.node === n, wantC), `…the right one (${wantC} → ${await G4(() => Host.game.move.node)})`);
-  check(await G4(() => Board3D.renderer.info.render.calls < 700), `the 3D board draws in fewer goes (${await G4(() => Board3D.renderer.info.render.calls)} draw calls)`);
+  // Shadows follow the piece even though they're only worked out when something moves.
+  await waitFor(() => G4(() => Host.game.phase !== 'moving'), 8000);
+  await sleep(1500);
+  await shot(tv4, 'cake-tv-after-move');
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();

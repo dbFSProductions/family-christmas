@@ -538,7 +538,7 @@ class CakeGame {
     }
     if (me && this.phase === 'choose') {
       return {
-        kind: 'choice', die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Where to? Same letters as the TV.', layout: 'list', action: 'go',
+        kind: 'choice', compact: this.opts.length > 3, die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Where to? Same letters as the TV.', layout: 'list', action: 'go',
         options: this.opts.map((o, i) => ({ value: i, sym: o.letter, color: this.colour(o.node), textColor: '#1a1a1a', label: this.what(o.node, p.pid), note: this.where(o.node) })),
       };
     }
