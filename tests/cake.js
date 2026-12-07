@@ -222,6 +222,43 @@ const noWebGL = () => {
   check(await waitFor(() => bob.evaluate(() => /The TV is reading it out/.test(document.body.innerText))), "…the other phone says the TV is reading it");
   check(await ann.evaluate(() => /Listen to the TV/.test(document.body.innerText)), "…and Ann's says to listen to the TV");
 
+  // Restarting after a single roll: the new game's first roll still shows the dice on the TV.
+  const ctx4 = await newCtx();
+  const tv4 = await page(ctx4);
+  await tv4.goto(`${BASE}?host&local&code=AGIN`);
+  await waitFor(() => tv4.evaluate(() => Host.netStatus === 'ready'));
+  const [kim, joe, sam] = await join(ctx4, 'AGIN', ['Kim', 'Joe', 'Sam']);
+  await waitFor(() => tv4.evaluate(() => Host.activePlayers().length === 3));
+  const G4 = (fn, arg) => tv4.evaluate(fn, arg);
+  const rollNow = async () => {
+    await waitFor(() => G4(() => Host.game.phase === 'roll'));
+    await G4(() => { Host.game.nextDice = [6]; Host.onAction(HOST_ACTOR, 'roll'); });
+    await sleep(300);
+    return G4(() => Dice3D.cv?.classList.contains('on'));
+  };
+  await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
+  await waitFor(() => G4(() => Board3D.ready && Dice3D.ready), 20000);
+  check(await rollNow(), 'restart test: the first game shows the 3D dice');
+  await G4(() => Host.onAction(HOST_ACTOR, 'menu'));
+  await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
+  check(await rollNow(), '…and so does the first roll of the same game started again');
+  check(await G4(() => Host.game.listId === 'cake-quick' && Host.game.gameId !== 'cake-quick'), "…(the host keeps the game's own id)");
+  // From a lane square next to the road, a 6 reaches 7 squares: on a laptop, a letter key picks one.
+  await waitFor(() => G4(() => Host.game.phase === 'choose'));
+  await G4(() => Host.onAction(HOST_ACTOR, 'skip'));
+  await waitFor(() => G4(() => Host.game.phase === 'roll'));
+  await G4(() => { const g = Host.game; g.pos[g.turnPid] = 'l0-0'; g.nextDice = [6]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await waitFor(() => G4(() => Host.game.phase === 'choose'));
+  const turn = [kim, joe, sam][await G4(() => Host.players.findIndex(p => p.pid === Host.game.turnPid))];
+  check(await waitFor(() => turn.evaluate(() => document.querySelectorAll('[data-opt]').length === 7)), 'seven squares to choose from');
+  check(await turn.evaluate(() => document.querySelector('[data-opt="6"]').getBoundingClientRect().bottom <= innerHeight), '…all on the phone screen without scrolling');
+  await shot(turn, 'cake-phone-choose7');
+  const wantC = await G4(() => Host.game.opts[2].node);
+  await turn.keyboard.press('c');
+  check(await waitFor(() => G4(() => Host.game.phase === 'moving' || Host.game.phase === 'question' || Host.game.phase === 'pause')), "pressing C on a laptop picks square C");
+  check(await G4(n => Host.game.move.node === n, wantC), `…the right one (${wantC} → ${await G4(() => Host.game.move.node)})`);
+  check(await G4(() => Board3D.renderer.info.render.calls < 700), `the 3D board draws in fewer goes (${await G4(() => Board3D.renderer.info.render.calls)} draw calls)`);
+
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();
   process.exit(failures ? 1 : 0);

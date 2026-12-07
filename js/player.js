@@ -247,12 +247,12 @@ const Player = {
       </button>`;
     }).join('');
     $('#app').innerHTML = this.shell(`
-      ${v.die ? `<div class="pdie huge">${dieSvg(v.die)}</div>` : ''}
+      ${v.die ? `<div class="pdie huge ${v.options.length > 3 ? 'short' : ''}">${dieSvg(v.die)}</div>` : ''}
       ${v.title ? `<div class="title">${esc(v.title)}</div>` : ''}
       ${v.prompt ? `<div class="prompt">${esc(v.prompt)}</div>` : ''}
       ${v.countdown ? '<div class="countdown-bar"><div id="countFill"></div><span><b id="countNum"></b>&nbsp;seconds left</span></div>' : ''}
       ${v.note && v.layout === 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
-      <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'}">${opts}</div>
+      <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'} ${v.options.length > 4 ? 'many' : ''}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
       ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`);
@@ -434,7 +434,12 @@ const Player = {
         if (v.layout === 'letters') {
           if (/^[a-z]$/i.test(e.key)) idx = v.options.findIndex(o => o.value === e.key.toUpperCase());
         } else if (/^[1-8]$/.test(e.key)) idx = +e.key - 1;
-        else if (/^[a-hA-H]$/.test(e.key) && v.layout === 'grid') idx = e.key.toUpperCase().charCodeAt(0) - 65;
+        else if (/^[a-hA-H]$/.test(e.key)) {
+          // A lettered option (the board game's squares) by its letter; otherwise A–D are the grid's answers in order.
+          const L = e.key.toUpperCase();
+          idx = v.options.findIndex(o => o.sym === L);
+          if (idx < 0 && v.layout === 'grid') idx = L.charCodeAt(0) - 65;
+        }
         const el = idx >= 0 && document.querySelector(`[data-opt="${idx}"]`);
         if (el) { el.click(); e.preventDefault(); }
       }

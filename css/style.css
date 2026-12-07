@@ -259,6 +259,9 @@ input { font: inherit; }
 .pbtns { display: grid; gap: 14px; flex: 1; }
 .pbtns.grid { grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(120px, 1fr); }
 .pbtns.list { grid-auto-rows: minmax(76px, auto); align-content: start; }
+/* Lots of options (the board game's 7 squares): shorter buttons, so they all fit on a phone. */
+.pbtns.list.many { grid-auto-rows: minmax(50px, auto); gap: 7px; }
+.pbtns.list.many .pbtn { padding-top: 4px; padding-bottom: 4px; min-height: 50px; }
 .pbtn {
   border-radius: 22px; padding: 14px; font-weight: 800; font-size: 1.15em; line-height: 1.2;
   display: flex; align-items: center; justify-content: center; gap: .5em; text-align: center;
@@ -676,6 +679,8 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .bigmsg .text.pre { white-space: pre-line; }
 .pdie { display: block; width: 6em; height: 6em; margin: 0 auto; }
 .pdie.huge { width: min(72vw, 38vh); height: min(72vw, 38vh); margin: 4px auto; }
+/* Many options under it (the board game's lettered squares): a smaller dice, so they fit without scrolling. */
+.pdie.huge.short { width: min(32vw, 13vh); height: min(32vw, 13vh); }
 .pdie .die-svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
 .pbig.good { background: var(--green); }
 .pbig.bad { background: var(--red); }
