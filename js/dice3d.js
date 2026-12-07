@@ -301,7 +301,7 @@ const Dice3D = {
         if (r.last) r.t = Math.min(r.ms, r.t + Math.min(this.STEP, now - r.last));
         r.last = now;
         if (r.t >= r.ms) r.doneAt = now;
-      } else if (!r.hiding && !r.hold && (now - r.doneAt > (r.stay ?? this.HOLD) || (r.until && now - r.doneAt > 250 && r.until()))) this.hide();
+      } else if (!r.hiding && !r.hold && (now - r.doneAt > (r.stay ?? this.HOLD) || (r.until && now - r.doneAt > 650 && r.until()))) this.hide();
       const there = this.draw(now);
       // A dice that has landed and is held still needs no more frames until something
       // changes (show() and resize draw again). The waiting dice keeps turning.

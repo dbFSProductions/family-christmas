@@ -1,6 +1,6 @@
 /*
- * Music Quiz — a straight round of music questions, 60s to 90s.
- * Decades take turns (60s, 70s, 80s, 90s, 60s…). Everyone answers every question,
+ * Music Quiz — a straight round of music questions, 60s to the 2000s.
+ * Decades take turns (60s, 70s, 80s, 90s, 2000s, 60s…). Everyone answers every question,
  * +1 point for each right answer. No timers.
  * Buzz-in game (hard): answers are hidden and every phone is a buzzer. The first to
  * buzz has 10 seconds to give the first letter: right is +3, wrong or too slow is −1
@@ -201,7 +201,7 @@ class MusicQuizGame {
     if (this.phase === 'intro') {
       return `<div class="confetti" style="margin-top:2em">🎤🎸🎹</div>
         <div class="winner">Music Quiz</div>
-        <div class="stage-sub">${this.length} questions from the 60s, 70s, 80s and 90s. Answer on your device.</div>`;
+        <div class="stage-sub">${this.length} questions from the 60s, 70s, 80s, 90s and 2000s. Answer on your device.</div>`;
     }
     if (this.phase === 'blind') {
       const d = this.decade(this.q.dec);
