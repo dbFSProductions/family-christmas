@@ -128,6 +128,7 @@ and then `node tests/local.js` (add a folder name to save screenshots).
 `tests/cake.js` plays through the board game (rolling, choosing a lettered square, winning a slice, a wrong answer, the market square with and without enough slices, the final vote and a win) and checks a TV without WebGL gets the flat board. `tests/snakes.js` plays through Snakes & Questions (leaving home, a question judged wrong, knocking a piece home, a snake, a bounce off the finish and a win) and checks that the board fits the TV at three sizes.
 `tests/azure.js` checks the Azure voice option the same way, against a pretend Azure, so no key is needed.
 `tests/eleven.js` checks the ElevenLabs voice option against a pretend ElevenLabs, so no key is needed either.
+`tests/hitartists.js` searches a made-up music folder and checks the every-song artists (`data/hit-artists.js`): a Beatles album track counts, two copies merge, the Anthology and takes are left out, a Motown compilation counts but a covers album called "Motown" doesn't, and there's no decade question for them.
 `tests/songs.js` feeds a generated song file through the music file picker and checks the Music Quiz plays it after the answer (both modes), says what's playing, and stops it on Next or when leaving.
 
 `tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS

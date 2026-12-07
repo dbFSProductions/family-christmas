@@ -13,10 +13,42 @@ const ODD_VERSION_RE = /\b(live|demo|remix|mix|karaoke|instrumental|acoustic|ver
 // Folders where the file name alone can't tell us the artist — worth opening the file to check.
 const COMPILATION_PATH_RE = /various|compilation|soundtrack|\bost\b|\bhits\b|now that|best of|greatest|collection|anthology|essential|\b(60|70|80|90|00|10)s\b|sixties|seventies|eighties|nineties|noughties|christmas|xmas|party/i;
 
+// Folders named after these labels: open the files to see who's singing (compilations, box sets).
+const LABEL_PATH_RE = /\b(motown|tamla|stax|hitsville)\b/i;
+// Takes, sessions and the like, which an artist's every-song list (data/hit-artists.js) shouldn't include.
+const EXTRA_SKIP_RE = /\b(anthology|bbc|live|sessions?|demos?|outtakes?|rehearsals?|bootleg|unplugged|karaoke|tribute|covers?|instrumentals?|interview|in the style of)\b/i;
+// Ordinary release labels in a title or file name, not a different recording: "(2009 Remaster)", "(Stereo Version)", "- Mono".
+const PLAIN_VERSION_RE = /\s*[([][^)\]]*\b(remaster(ed)?|mono|stereo|(single|album|lp|stereo|mono|\d{4}) (mix|version))\b[^)\]]*[)\]]|\s+-\s+[^-]*\b(remaster(ed)?|mono|stereo|(\d{4}|stereo|mono) mix)\b.*$/gi;
+
+/* Artists whose every song counts as a hit (data/hit-artists.js). */
+const HitArtists = {
+  map: null,   // artist key -> { name (as spelled in the list), from, to, entry }
+  load() {
+    if (this.map) return;
+    this.map = new Map();
+    for (const raw of String(window.HIT_ARTISTS_RAW || '').split('\n')) {
+      const m = raw.trim().match(/^(.*?)\s*=\s*(\d{4})\s*-\s*(\d{4})$/);
+      if (!m || raw.trim().startsWith('//')) continue;
+      const names = m[1].split(' | ').map(x => x.trim()).filter(Boolean);
+      const entry = { from: +m[2], to: +m[3], keys: names.map(n => Hits._normArtist(n)) };
+      // Every way the artist is written, and the listed hits' own artist names (so a
+      // "Diana Ross & the Supremes" hit is never a wrong answer for a Supremes song).
+      entry.parts = new Set(entry.keys);
+      for (const h of Hits.list) if (entry.keys.some(k => h.artistParts.has(k))) for (const v of h.artistParts) entry.parts.add(v);
+      for (const n of names) this.map.set(Hits._normArtist(n), { name: n, entry });
+    }
+  },
+  find(artist) {
+    this.load();
+    return artist ? this.map.get(Hits._normArtist(artist)) || null : null;
+  },
+};
+
 const MusicLibrary = {
   files: [],
   // "Big hits" mode: songs on the drive that are on the built-in hit list.
   hitMap: new Map(),   // hit.id -> { hit, files: [] }
+  extraMap: new Map(), // every-song artists' other songs: id -> { hit, files }
   hitTracks: [],
   // "Anything" mode: a random sample of whatever is on the drive.
   readSet: new Set(),
@@ -63,6 +95,29 @@ const MusicLibrary = {
     Host.update();
   },
 
+  /* A song by an artist on the every-song list (data/hit-artists.js) that isn't on the hit list.
+     t: its details from Tags.read. Live takes, sessions and the like are left out. */
+  addExtra(file, t) {
+    const a = HitArtists.find(t.artist);
+    if (!a || !t.title) return;
+    const path = (file.webkitRelativePath || file.name).split('/');
+    const plain = s => String(s || '').replace(PLAIN_VERSION_RE, '');
+    if (ODD_VERSION_RE.test(plain(t.title)) || ODD_VERSION_RE.test(plain(path[path.length - 1]))) return;
+    if (EXTRA_SKIP_RE.test(`${t.title} ${t.album || ''} ${path.slice(-3, -1).join(' ')}`)) return;
+    const title = plain(t.title).trim() || t.title;
+    const e = a.entry;
+    const key = `x:${e.keys[0]}|${Hits._normTitle(title)}`;
+    // Remasters often carry their own year (2009): use the song's year only if it's from the artist's time.
+    const y = +t.year;
+    const year = y >= e.from && y <= e.to ? y : Math.round((e.from + e.to) / 2);
+    let x = this.extraMap.get(key);
+    if (!x) {
+      x = { hit: { id: key, artist: a.name, title, year, titleKey: Hits._normTitle(title), artistParts: e.parts, extra: true }, files: [] };
+      this.extraMap.set(key, x);
+    }
+    if (!x.files.includes(file)) x.files.push(file);
+  },
+
   addHit(hit, file) {
     let e = this.hitMap.get(hit.id);
     if (!e) { e = { hit, files: [] }; this.hitMap.set(hit.id, e); }
@@ -73,12 +128,13 @@ const MusicLibrary = {
      Step 2: open only the files whose names *might* be a hit (e.g. tracks on compilations). */
   async findHits() {
     this.hitMap = new Map();
+    this.extraMap = new Map();
     this.hitTracks = []; // or a second folder shows the first one's count while it's scanned
     this.phase = 'matching';
     this.done = 0;
     this.total = this.files.length;
     Host.update();
-    const maybe = [];
+    const maybe = [], extraMaybe = [];
     for (let i = 0; i < this.files.length; i++) {
       const f = this.files[i];
       const p = Tags.fromPath(f);
@@ -88,11 +144,14 @@ const MusicLibrary = {
       let hit = null;
       for (const a of artists) { for (const t of titles) { hit = Hits.match(a, t); if (hit) break; } if (hit) break; }
       if (hit) this.addHit(hit, f);
+      // An every-song artist (data/hit-artists.js), or a Motown or Stax folder: read the file to see.
+      else if (artists.some(a => HitArtists.find(a)) || LABEL_PATH_RE.test(f.webkitRelativePath || '')) extraMaybe.push(f);
       else if (titles.some(Hits.titleMightBeHit) || COMPILATION_PATH_RE.test(f.webkitRelativePath || f.name) || titles.some(t => /^(track|audio ?track|piste)\s*\d+$/i.test(t))) maybe.push(f);
       if (i % 2000 === 1999) { this.done = i + 1; Host.update(); await new Promise(r => setTimeout(r, 0)); }
     }
     // Step 2: read the tags of the "maybe" files (capped, so a giant drive stays quick).
-    const pending = shuffle(maybe).slice(0, 5000);
+    // Each list has its own cap, so a big Motown box set doesn't crowd out the hits found today.
+    const pending = [...shuffle(maybe).slice(0, 5000), ...shuffle(extraMaybe).slice(0, 5000)];
     this.phase = 'reading';
     this.done = 0;
     this.total = pending.length;
@@ -104,6 +163,7 @@ const MusicLibrary = {
         const t = await Tags.read(f);
         const hit = Hits.match(t.artist, t.title);
         if (hit) this.addHit(hit, f);
+        else this.addExtra(f, t);
         this.done++;
         if (Date.now() - last > 400) { last = Date.now(); Host.update(); }
       }
@@ -113,6 +173,12 @@ const MusicLibrary = {
       const good = e.files.filter(f => !ODD_VERSION_RE.test(f.webkitRelativePath || f.name));
       return { hit: e.hit, files: good.length ? good : e.files, artist: e.hit.artist, title: e.hit.title, year: e.hit.year };
     });
+    // Every-song artists' other songs, unless the same song turned up as a listed hit.
+    const listed = new Set(this.hitTracks.map(t => `${Hits._normArtist(t.artist)}|${t.hit.titleKey}`));
+    for (const x of this.extraMap.values()) {
+      if (x.hit.artistParts && [...x.hit.artistParts].some(k => listed.has(`${k}|${x.hit.titleKey}`))) continue;
+      this.hitTracks.push({ hit: x.hit, files: x.files, artist: x.hit.artist, title: x.hit.title, year: x.hit.year, extra: true });
+    }
     this.phase = 'done';
     Host.update();
   },
@@ -143,7 +209,15 @@ const MusicLibrary = {
 
   hitsInDecades(decades) { return this.hitTracks.filter(t => decades.includes(Math.floor(t.year / 10) * 10)); },
 
-  eligible(mode, decades) { return mode === 'any' ? this.tracks : this.hitsInDecades(decades); },
+  /* The songs a game can pick from. An every-song artist's other songs are thinned out to about
+     EXTRA_PER_ARTIST a time, so 200 Beatles album tracks don't take over the game. */
+  EXTRA_PER_ARTIST: 20,
+  eligible(mode, decades) {
+    if (mode === 'any') return this.tracks;
+    const list = this.hitsInDecades(decades), n = new Map();
+    for (const t of list) if (t.extra) n.set(t.artist, (n.get(t.artist) || 0) + 1);
+    return list.filter(t => !t.extra || Math.random() < this.EXTRA_PER_ARTIST / n.get(t.artist));
+  },
 };
 
 class MusicGame {
@@ -375,7 +449,8 @@ class MusicGame {
     const y = h.year % 10;
     // Skip songs right on a decade boundary. In the quickest-wins game the decade is
     // too easy to guess without listening, so it's left out there.
-    if (y !== 0 && y !== 9 && !this.ladder) types.push('decade');
+    // Not for an every-song artist's other songs either: their year is a guess.
+    if (y !== 0 && y !== 9 && !this.ladder && !h.extra) types.push('decade');
     const type = pickRandom(types);
     if (type === 'decade') return this.decadeQuestion(h.year);
     if (type === 'artist') {
@@ -717,7 +792,7 @@ class MusicGame {
           <p>Pick a folder of music on this laptop — the shared music drive on the network works too
             (open it in Finder / File Explorer first so it shows up). MP3, M4A and FLAC files work best.</p>
           <p class="muted">Pick the top of the whole collection if you like — the game looks for well-known hits from the 60s to the 2020s
-            and ignores the rest. Your browser may say it will “upload” the files. It won't — the songs never leave this laptop.
+            (and every song by the Beatles and the Motown and Stax artists) and ignores the rest. Your browser may say it will “upload” the files. It won't — the songs never leave this laptop.
             Listing a very big folder can take a minute before anything appears.</p>
           <div class="row">
             <button class="btn primary" data-act="pickFolder" data-primary>📁 Choose a music folder</button>
@@ -745,7 +820,7 @@ class MusicGame {
         `<button class="btn small ${this.decades.includes(d.id) ? 'on' : ''}" data-act="decade" data-val="${d.id}">${this.decades.includes(d.id) ? '✔ ' : ''}${d.label} (${count(d.id)})</button>`).join('');
       body = `
         <div class="box">
-          <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s to the 2020s among
+          <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s to the 2020s${L.hitTracks.some(t => t.extra) ? ` (${L.hitTracks.filter(t => t.extra).length.toLocaleString()} of them other songs by the Beatles, Motown and Stax artists)` : ''} among
             <b>${L.files.length.toLocaleString()}</b> music files.</p>
           <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
         </div>
@@ -832,7 +907,7 @@ class MusicGame {
         <div class="songcard">
           <div class="title">${esc(t.title)}</div>
           <div class="artist">${esc(t.artist)}</div>
-          <div class="meta">${esc(t.album || '')}${t.year ? ` · ${t.year}` : ''}</div>
+          <div class="meta">${esc(t.album || '')}${t.year && !t.extra ? ` · ${t.year}` : ''}</div>
         </div>
         <div class="answers" style="margin-top:1em;font-size:.8em">${tiles}</div>
         ${this.ladder && right.length
@@ -891,7 +966,7 @@ class MusicGame {
     if (this.phase === 'reveal') {
       const r = this.results[p.pid];
       const t = this.track;
-      const txt = `It was “${esc(t.title)}” by ${esc(t.artist)}${t.year ? ` (${t.year})` : ''}`;
+      const txt = `It was “${esc(t.title)}” by ${esc(t.artist)}${t.year && !t.extra ? ` (${t.year})` : ''}`;
       return {
         kind: 'message',
         mood: r?.correct ? 'good' : 'bad',

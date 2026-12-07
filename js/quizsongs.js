@@ -116,9 +116,15 @@ const QuizSongs = {
     const h = this.hitFor(question, answer);
     const exact = h && MusicLibrary.hitTracks.find(t => t.hit.id === h.id);
     if (exact) return exact;
+    // A song that isn't on the hit list, by an every-song artist ('A Day in the Life').
+    const titles = [...this.quoted(question), answer].map(t => Hits._normTitle(t));
+    const keys = this.keys(`${question} ${answer}`);
+    const other = MusicLibrary.hitTracks.find(t => t.extra && titles.includes(t.hit.titleKey) && this.named(t.hit, keys));
+    if (other) return other;
     const by = this.artistFor(question, answer);
     const theirs = MusicLibrary.hitTracks.filter(t => by(t.hit));
-    return theirs.length ? pickRandom(theirs) : null;
+    const famous = theirs.filter(t => !t.extra);   // a big hit of theirs, if there is one
+    return famous.length ? pickRandom(famous) : theirs.length ? pickRandom(theirs) : null;
   },
 
   /* How many of these questions ([question, answer, ...]) have their song on the drive. */
