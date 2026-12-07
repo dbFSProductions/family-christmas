@@ -12,8 +12,12 @@ const GAME_LIST = [
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8) },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16) },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true) },
-  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1) },
-  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2) },
+  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
+    card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
+  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
+  { id: 'cake-quick',   title: '🍰 Triv Purs — board game, quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
+    card: { title: '🍰 Triv Purs board game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick' } },
+  { id: 'cake',         title: '🍰 Triv Purs — board game, full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
 ];
 
@@ -473,10 +477,21 @@ const Host = {
           <div class="players-list ${this.players.length > 4 ? 'two' : ''}">${players}</div>
           <div class="section-h">Choose a game</div>
           <div class="games">
-            ${GAME_LIST.map(g => `<button class="gamecard" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`).join('')}
+            ${this.gameCardsHtml()}
           </div>
         </div>
       </div>`;
+  },
+
+  /* One card per game. A game with a quick and a full version (card.btn) gets one card with a button for each. */
+  gameCardsHtml() {
+    return GAME_LIST.map((g, i) => {
+      if (!g.card) return `<button class="gamecard" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`;
+      if (!g.card.title) return '';   // the second version: a button on the card before
+      const pair = [g, GAME_LIST[i + 1]];
+      return `<div class="gamecard pair"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
+        <div class="pair-btns">${pair.map(x => `<button class="btn small gold" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}">${esc(x.card.btn)}</button>`).join('')}</div></div>`;
+    }).join('');
   },
 
   voiceHtml() {
