@@ -30,7 +30,7 @@ const QuizSongs = {
 
   /* Every run of up to 6 whole words in the text, as artist keys ("Dusty Springfield" -> dustyspringfield). */
   keys(text) {
-    const words = text.replace(/[’‘]/g, "'").replace(/'s\b/g, '').replace(/[“”"]/g, ' ').replace(/'(?![a-z])|(?<![a-z])'/gi, ' ').split(/\s+/).filter(Boolean);
+    const words = text.replace(/[’‘]/g, "'").replace(/'s\b/g, '').replace(/[“”"]/g, ' ').replace(/'/g, (m, i, str) => /[a-z]/i.test(str[i - 1] || '') && /[a-z]/i.test(str[i + 1] || '') ? m : ' ').split(/\s+/).filter(Boolean);
     const out = new Set();
     for (let i = 0; i < words.length; i++) {
       for (let j = i + 1; j <= Math.min(words.length, i + 6); j++) {

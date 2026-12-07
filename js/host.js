@@ -175,7 +175,18 @@ const Host = {
     if (!def) return;
     Speech.stop();
     this.game?.destroy?.();
-    this.game = def.make(this);
+    this.game = null;
+    try {
+      this.game = def.make(this);
+    } catch (e) {
+      // Never just do nothing: say what went wrong, so it can be fixed.
+      console.error(e);
+      this.game = null;
+      Speech.stop();
+      this.update();
+      Dialog.alert(`${def.title} couldn't start (${APP_VERSION}). Please tell whoever looks after the game: ${e && e.message || e}`);
+      return;
+    }
     this.game.listId = id;   // for Play again (games keep their own random gameId for the dice)
     this.update();
   },
