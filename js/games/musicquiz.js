@@ -32,8 +32,11 @@ class MusicQuizGame {
     this.introTimer = Speech.afterSpeech(() => { if (this.h.game === this) this.ask(); }, { min: Speech.mode === 'off' ? 0 : 3000, max: 35000 });
     this.phase = 'intro';
     // How many questions' songs are in the music folder (js/quizsongs.js), for the intro screen.
-    this.songsReady = QuizSongs.ready();
-    this.songCount = this.songsReady ? QuizSongs.count(Object.values(MUSIC_QUIZ).flat()) : 0;
+    // Songs are a bonus: if anything about them goes wrong, the quiz still starts.
+    try {
+      this.songsReady = QuizSongs.ready();
+      this.songCount = this.songsReady ? QuizSongs.count(Object.values(MUSIC_QUIZ).flat()) : 0;
+    } catch (e) { console.warn('Music Quiz songs are off', e); this.songsReady = false; this.songCount = 0; }
   }
 
   destroy() { clearInterval(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); this.stopSong(); }
@@ -41,13 +44,14 @@ class MusicQuizGame {
   /* After the answer, once the TV has read out the scores, play a bit of the song (if it's on the drive). */
   playSong() {
     this.stopSong();
-    const track = QuizSongs.trackFor(this.q.q, this.answerText());
+    let track = null;
+    try { track = QuizSongs.trackFor(this.q.q, this.answerText()); } catch (e) { console.warn('Music Quiz song lookup failed', e); }
     if (!track) return;
     this.songTimer = Speech.afterSpeech(() => {
       if (this.h.game === this && this.phase === 'reveal') QuizSongs.play(track);
     }, { min: 400, max: 20000 });
   }
-  stopSong() { clearInterval(this.songTimer); QuizSongs.stop(); }
+  stopSong() { clearInterval(this.songTimer); try { QuizSongs.stop(); } catch { /* no songs */ } }
 
   scoreFor(pid) { return this.scores[pid] || 0; }
   decade(id) { return MUSIC_QUIZ_DECADES.find(d => d.id === id); }
@@ -263,7 +267,7 @@ class MusicQuizGame {
             <div class="reveal-q">${esc(this.q.q)} <span class="muted">(${this.round + 1} of ${this.length})</span></div></div>
           <div class="reveal-ans small" style="background:${st.color};color:${st.text}">${esc(`${st.sym} ${this.answerText()}`)}<span class="who">${who}</span></div>
           ${this.buzz ? this.buzz.revealHtml('+3') : ''}
-          ${QuizSongs.playing ? `<div class="stage-sub">🎵 Now playing: ${esc(QuizSongs.playing.title)} — ${esc(QuizSongs.playing.artist)}</div>` : ''}
+          ${typeof QuizSongs !== 'undefined' && QuizSongs.playing ? `<div class="stage-sub">🎵 Now playing: ${esc(QuizSongs.playing.title)} — ${esc(QuizSongs.playing.artist)}</div>` : ''}
           ${this.boardHtml()}
           <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.length ? 'Final scores ▶' : 'Next ▶'}</button></div>`;
       }

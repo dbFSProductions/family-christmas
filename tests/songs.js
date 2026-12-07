@@ -47,6 +47,22 @@ function wav(file) {
   }, [id, row]);
   const audioOn = () => tv.evaluate(() => !document.getElementById('audio').paused && !!QuizSongs.playing);
 
+  // Older Safari can't read lookbehind regexes ((?<= / (?<!)): one stopped the Music Quiz starting at all.
+  const look = [];
+  for (const d of ['js', 'js/games', 'data']) for (const f of fs.readdirSync(d)) if (f.endsWith('.js') && /\(\?<[=!]/.test(fs.readFileSync(path.join(d, f), 'utf8'))) look.push(f);
+  check(!look.length, `no lookbehind regexes, for older Safari${look.length ? ' (' + look.join(', ') + ')' : ''}`);
+  const diff = await tv.evaluate(() => {
+    const oldRe = new RegExp("'(?![a-z])|(?<![a-z])'", 'gi');   // what v47–v50 used (fine in Chrome)
+    const now = t => t.replace(/'/g, (m, i, str) => /[a-z]/i.test(str[i - 1] || '') && /[a-z]/i.test(str[i + 1] || '') ? m : ' ');
+    const texts = [...Object.values(MUSIC_QUIZ).flat().flatMap(r => r.slice(0, 2)), "Rick's 'Hey Jude' don't", "'Tis", "rock 'n' roll"];
+    return texts.filter(t => t.replace(oldRe, ' ') !== now(t));
+  });
+  check(!diff.length, `the new apostrophe handling matches the old one on every question${diff.length ? ' (' + diff.slice(0, 3).join(' | ') + ')' : ''}`);
+  // If the song code ever fails, the quiz still starts.
+  await tv.evaluate(() => { window.__count = QuizSongs.ready; QuizSongs.ready = () => { throw new Error('boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); });
+  check(await waitFor(() => tv.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), 'with the song code broken, the Music Quiz still starts and asks a question');
+  await tv.evaluate(() => { QuizSongs.ready = window.__count; Host.onAction(HOST_ACTOR, 'menu'); });
+
   // No folder chosen: the intro says how to get songs, and nothing plays.
   await start('musicquiz');
   check(await tv.evaluate(() => /choose your music folder in Name That Tune/.test(document.body.innerText)), 'with no music folder, the intro says to choose one in Name That Tune');
