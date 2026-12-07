@@ -5,6 +5,9 @@
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
+  { id: 'cake-quick',   title: '🍰 Triv Purs Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
+    card: { title: '🍰 Triv Purs Board Game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick', wide: true } },
+  { id: 'cake',         title: '🍰 Triv Purs Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3),
     card: { title: '🎓 Triv Purs Questions Only', desc: 'Everyone answers every question. 6 points in a category wins its 🧀: first to 3 (or all 6) wins.', btn: 'Quick', wide: true } },
   { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
@@ -12,15 +15,12 @@ const GAME_LIST = [
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5),
     card: { title: '🤥 Bluff', desc: 'Fake meanings for odd words: fool the family. Most points wins.', btn: '5 words' } },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
-  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–90s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
-    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–90s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
+  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
+    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
     card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
-  { id: 'cake-quick',   title: '🍰 Triv Purs Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
-    card: { title: '🍰 Triv Purs Board Game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick' } },
-  { id: 'cake',         title: '🍰 Triv Purs Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
 ];
 

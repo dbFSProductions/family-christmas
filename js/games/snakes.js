@@ -693,7 +693,7 @@ class SnakesGame {
       }
     }
     this.playPieceAnim();
-    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 2400 });   // time to see the number
+    if (this.phase === 'rolling' && Dice3D.ready) { const t0 = Date.now(); Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 1000, over: '.sl-board', until: () => Speech.speakingSince(t0) }); }   // fades as the voice says what was rolled
     else if (!['choose', 'nomove'].includes(this.phase)) Dice3D.hide();   // a piece is moving: clear the dice away
     clearInterval(this.dieTimer);
     const el = document.querySelector('.sl-die.rolling');

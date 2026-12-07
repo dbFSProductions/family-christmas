@@ -173,9 +173,12 @@ const Dice3D = {
     if (!this.camera || !this.w) return true;
     let tx = this.cx, ty = this.cy, tz = 1;
     const b = document.querySelector(this.AIM)?.getBoundingClientRect();
+    const o = !b?.width && this.roll_?.over && document.querySelector(this.roll_.over)?.getBoundingClientRect();
     if (b?.width) {
       tx = b.left + b.width / 2; ty = b.top + b.height / 2;
       tz = Math.min(3, Math.max(0.5, b.width * 0.62 / this.dpx));   // its sides show too, so a little smaller than the picture
+    } else if (o?.width) {
+      tx = o.left + o.width / 2; ty = o.top + o.height / 2;       // the TV: the middle of the board, not of the screen
     }
     if (snap || this.ax == null) Object.assign(this, { ax: tx, ay: ty, az: tz });
     else { this.ax += (tx - this.ax) * 0.2; this.ay += (ty - this.ay) * 0.2; this.az += (tz - this.az) * 0.2; }
@@ -210,9 +213,11 @@ const Dice3D = {
    * Roll to land on value. id says which roll this is: asking again with the same
    * id (the TV redraws several times during a roll) carries on rather than restarting.
    * hold: stay up once it has landed (a phone, until show() or hide() says otherwise);
-   * without it, the dice fades out by itself a moment after landing (the TV).
+   * without it, the dice fades out by itself stay ms after landing (the TV).
+   * over: a selector (the TV's board) to land over the middle of, rather than the screen's.
+   * until: once landed, fade out as soon as this says so (the voice starting), if before stay.
    */
-  roll(id, value, ms = 1100, { hold = false, stay = this.HOLD } = {}) {
+  roll(id, value, ms = 1100, { hold = false, stay = this.HOLD, over = null, until = null } = {}) {
     if (!this.ready || (this.roll_ && this.roll_.id === id)) return;
     if (this.FACES.indexOf(+value) < 0) return;
     const T = this.T, up = new T.Vector3(0, 1, 0);
@@ -232,7 +237,7 @@ const Dice3D = {
     // most STEP ms a frame, so if the computer stalls (an old laptop redrawing the
     // board) the dice slows down for a moment rather than skipping to where it lands.
     // Once it has landed, the pause and fade-out go by the real clock.
-    this.roll_ = { id, value: +value, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0, hold, stay };
+    this.roll_ = { id, value: +value, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0, hold, stay, over, until };
     this.open();
     this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     // Whatever happens to the frames, never stay up longer than this.
@@ -296,7 +301,7 @@ const Dice3D = {
         if (r.last) r.t = Math.min(r.ms, r.t + Math.min(this.STEP, now - r.last));
         r.last = now;
         if (r.t >= r.ms) r.doneAt = now;
-      } else if (!r.hiding && !r.hold && now - r.doneAt > (r.stay ?? this.HOLD)) this.hide();
+      } else if (!r.hiding && !r.hold && (now - r.doneAt > (r.stay ?? this.HOLD) || (r.until && now - r.doneAt > 250 && r.until()))) this.hide();
       const there = this.draw(now);
       // A dice that has landed and is held still needs no more frames until something
       // changes (show() and resize draw again). The waiting dice keeps turning.
