@@ -5,6 +5,7 @@
  * The questions aren't changed. A song is matched from a title in quotes in the
  * question, or from the answer itself, and only counts when its artist is named in
  * the question or the answer too, so a question never plays the wrong song.
+ * If that song isn't there, another hit by the artist the question is about plays.
  * Anything that goes wrong just means no song: the quiz carries on as normal.
  */
 const QuizSongs = {
@@ -27,16 +28,64 @@ const QuizSongs = {
     return out;
   },
 
-  /* Is one of the hit's artist names in the text, as whole words? */
-  named(hit, text) {
-    const words = text.replace(/[‘’“”"]/g, ' ').replace(/'(?![a-z])|(?<![a-z])'/gi, ' ').split(/\s+/).filter(Boolean);
+  /* Every run of up to 6 whole words in the text, as artist keys ("Dusty Springfield" -> dustyspringfield). */
+  keys(text) {
+    const words = text.replace(/[’‘]/g, "'").replace(/'s\b/g, '').replace(/[“”"]/g, ' ').replace(/'(?![a-z])|(?<![a-z])'/gi, ' ').split(/\s+/).filter(Boolean);
+    const out = new Set();
     for (let i = 0; i < words.length; i++) {
       for (let j = i + 1; j <= Math.min(words.length, i + 6); j++) {
         const key = Hits._normArtist(words.slice(i, j).join(' '));
-        if (key && hit.artistParts.has(key)) return true;
+        if (key) out.add(key);
       }
     }
+    return out;
+  },
+
+  /* Is one of the hit's artist names in the text, as whole words? (keys: text, or keys() of it) */
+  named(hit, keys) {
+    if (typeof keys === 'string') keys = this.keys(keys);
+    for (const k of hit.artistParts) if (keys.has(k)) return true;
     return false;
+  },
+
+  /* The artist name a whole answer is, if it's one on the hit list ("T. Rex"), else null. */
+  artistKey(answer) {
+    if (!this.artists) { this.artists = new Set(); for (const h of Hits.list) this.artists.add(Hits._normArtist(h.artist)); }
+    const k = Hits._normArtist(answer);
+    return this.artists.has(k) ? k : null;
+  },
+
+  /* Artists a question names in passing ("Which 1982 Michael Jackson album…?"), stricter than
+     named(): whole artist names only, starting with a capital, not inside a quoted title
+     ("My Heart Will Go On" isn't the band Heart), not the opening question word ("Who had…"
+     isn't the Who), and the longest name wins (Snow Patrol, not Snow). Returns artist keys. */
+  questionArtists(question) {
+    this.artistKey('');   // makes this.artists
+    let q = question;
+    for (const t of this.quoted(question)) q = q.replace(t, ' ');
+    q = q.replace(/['‘’"“”]/g, m => m === '"' || m === '“' || m === '”' ? ' ' : "'")
+      .replace(/^\s*(who|whose|which|what|when|where|how|in|with|on|at)\b/i, ' ')
+      .replace(/'s\b|s'(?=\s|$)/g, m => (m === "'s" ? '' : 's'));
+    const words = q.split(/\s+/).filter(Boolean);
+    const found = [];
+    for (let i = 0; i < words.length; i++) {
+      if (!/^[A-Z0-9]/.test(words[i])) continue;
+      for (let j = i + 1; j <= Math.min(words.length, i + 6); j++) {
+        const k = Hits._normArtist(words.slice(i, j).join(' '));
+        if (k.length > 1 && this.artists.has(k)) found.push(k);
+      }
+    }
+    return found.filter(k => !found.some(o => o !== k && o.includes(k)));
+  },
+
+  /* Whose hits to play when the question's own song isn't there: the answer, if the answer
+     is an artist ("Marc Bolan was the frontman of which band?" -> T. Rex); otherwise an artist
+     the question names ("Which 1982 Michael Jackson album…?"). Returns a test for a hit, or null. */
+  artistFor(question, answer) {
+    const a = this.artistKey(answer);
+    if (a) return h => Hits._normArtist(h.artist) === a;
+    const qa = this.questionArtists(question);
+    return h => qa.includes(Hits._normArtist(h.artist));
   },
 
   /* The hit a question is about, or null. */
@@ -60,11 +109,16 @@ const QuizSongs = {
   /* Has a music folder been chosen and searched on this TV? */
   ready() { return typeof MusicLibrary !== 'undefined' && MusicLibrary.phase === 'done' && MusicLibrary.hitTracks.length > 0; },
 
-  /* The song on the drive for a question, or null. */
+  /* The song on the drive for a question, or null: the song it's about if that's there,
+     or else another hit by the artist. */
   trackFor(question, answer) {
     if (!this.ready()) return null;
     const h = this.hitFor(question, answer);
-    return h ? MusicLibrary.hitTracks.find(t => t.hit.id === h.id) || null : null;
+    const exact = h && MusicLibrary.hitTracks.find(t => t.hit.id === h.id);
+    if (exact) return exact;
+    const by = this.artistFor(question, answer);
+    const theirs = MusicLibrary.hitTracks.filter(t => by(t.hit));
+    return theirs.length ? pickRandom(theirs) : null;
   },
 
   /* How many of these questions ([question, answer, ...]) have their song on the drive. */
