@@ -272,7 +272,7 @@ class CakeGame {
     this.decideFinal(pick);
   }
   decideFinal(c) {
-    if (this.phase !== 'vote') return;
+    if (this.phase !== 'vote' || !this.cat(c)) return;
     const who = this.name(this.turnPid);
     this.msg = `The others chose ${this.cat(c).icon} ${this.cat(c).name} for ${who}'s final question.`;
     this.ask(c, 'final', `The others chose ${this.cat(c).name}!`);
@@ -402,18 +402,18 @@ class CakeGame {
     } else if (this.phase === 'rolling') text = 'rolling…';
     else if (this.phase === 'choose' && this.auto) text = `going to ${esc(this.what(this.opts[0].node))}…`;
     else if (this.phase === 'choose') {
-      text = 'choose a letter on your phone';
+      text = 'pick a letter';
       btns = this.opts.map((o, i) => `<button class="btn small" data-act="go" data-val="${i}">${o.letter}</button>`).join('') + '<button class="btn small" data-act="skip">Skip</button>';
     } else if (this.phase === 'pickcat') {
-      text = 'choose any category on your phone';
+      text = 'choosing a category';
       btns = catBtns('pickcat');
     } else if (this.phase === 'vote') {
       const vs = this.voters(), n = vs.filter(p => this.votes[p.pid] != null).length;
-      text = `final question: everyone else votes for the category (${n} of ${vs.length})`;
+      text = `${n} of ${vs.length} voted`;   // short: the buttons share the header, and the callout explains
       btns = catBtns('vote');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${c.icon} ${esc(c.name)} ${this.q.kind === 'final' ? 'final question' : 'question'}: answer out loud!`;
+      text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${esc(turn.name)}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
@@ -538,7 +538,7 @@ class CakeGame {
     }
     if (me && this.phase === 'choose') {
       return {
-        kind: 'choice', die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Where do you want to go? The letters match the TV.', layout: 'list', action: 'go',
+        kind: 'choice', compact: this.opts.length > 3, die: this.dice, title: `You rolled a ${this.dice}!`, prompt: 'Where to? Same letters as the TV.', layout: 'list', action: 'go',
         options: this.opts.map((o, i) => ({ value: i, sym: o.letter, color: this.colour(o.node), textColor: '#1a1a1a', label: this.what(o.node, p.pid), note: this.where(o.node) })),
       };
     }

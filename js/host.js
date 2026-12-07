@@ -159,7 +159,7 @@ const Host = {
       return;
     }
     if (action === 'again') {
-      if (this.game && this.game.over) this.startGame(this.game.gameId);
+      if (this.game && this.game.over) this.startGame(this.game.listId);
       return;
     }
     // Let everyone see the answer (and hear it read out) before a phone can move things on.
@@ -173,7 +173,7 @@ const Host = {
     Speech.stop();
     this.game?.destroy?.();
     this.game = def.make(this);
-    this.game.gameId = id;
+    this.game.listId = id;   // for Play again (games keep their own random gameId for the dice)
     this.update();
   },
 

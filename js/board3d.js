@@ -36,16 +36,19 @@ const Board3D = {
     const T = window.THREE_BOARD;
     if (!T) throw new Error("this browser couldn't run Three.js");
     const renderer = new T.WebGLRenderer({ antialias: true });   // throws without WebGL
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(1);   // a TV is watched from the sofa: full resolution isn't worth the cost on an older laptop
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFShadowMap;
+    // The village doesn't move: only work the shadows out again when a piece does (shadowsDirty).
+    renderer.shadowMap.autoUpdate = false;
+    this.shadowsDirty = true;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.outputColorSpace = T.SRGBColorSpace;
     const el = document.createElement('div');
     el.className = 'board3d';
     el.append(renderer.domElement);
     renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); this.setState('lost'); });
-    renderer.domElement.addEventListener('webglcontextrestored', () => { if (this.state === 'lost') this.setState('ready'); });
+    renderer.domElement.addEventListener('webglcontextrestored', () => { this.shadowsDirty = true; if (this.state === 'lost') this.setState('ready'); });
 
     const scene = new T.Scene();
     scene.background = new T.Color('#102638');
@@ -153,13 +156,23 @@ const Board3D = {
     for (const l of lanes) { ribbon(l, 1.25, edgeMat, 0.006); ribbon(l, 1.1, roadMat, 0.012); }
 
     // The squares.
-    const sideWhite = this.std('#f4f1e8');
+    // Every square of a size shares one geometry, and its faces are drawn in 3 goes (the
+    // sides before the top, the top, the sides after it) rather than 6: a lot fewer draw calls.
+    const geos = {}, sides = {}, tops = {};
+    const geo = size => geos[size] || (geos[size] = (() => {
+      const g = new T.RoundedBoxGeometry(size, 0.22, size, 3, 0.08), gr = g.groups.slice();   // faces +x −x +y −y +z −z
+      g.clearGroups();
+      g.addGroup(gr[0].start, gr[0].count + gr[1].count, 0);
+      g.addGroup(gr[2].start, gr[2].count, 1);
+      g.addGroup(gr[3].start, gr[3].count + gr[4].count + gr[5].count, 0);
+      return g;
+    })());
     for (const s of Object.values(sq)) {
       if (s.kind === 'hub') { s.top = 0.3; continue; }
-      const size = s.kind === 'cake' ? 1.95 : 1.5;
-      const side = s.kind === 'q' ? this.std(TRIVIA_CATEGORIES[s.cat].color) : s.kind === 'cake' ? this.std(TRIVIA_CATEGORIES[s.cat].color) : sideWhite;
-      const top = new T.MeshStandardMaterial({ map: this.faceTex(s), roughness: 0.55 });
-      const m = new T.Mesh(new T.RoundedBoxGeometry(size, 0.22, size, 3, 0.08), [side, side, top, side, side, side]);
+      const size = s.kind === 'cake' ? 1.95 : 1.5, key = s.kind + (s.cat ?? '');
+      const side = sides[s.cat ?? 'white'] || (sides[s.cat ?? 'white'] = this.std(s.cat != null ? TRIVIA_CATEGORIES[s.cat].color : '#f4f1e8'));
+      const top = tops[key] || (tops[key] = new T.MeshStandardMaterial({ map: this.faceTex(s), roughness: 0.55 }));
+      const m = new T.Mesh(geo(size), [side, top]);
       m.position.set(s.x, 0.11, s.z);
       m.rotation.y = s.yaw;
       m.castShadow = m.receiveShadow = true;
@@ -274,6 +287,7 @@ const Board3D = {
     const glow = new T.Mesh(new T.TorusGeometry(0.85, 0.07, 10, 40), this.std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.2 }));
     glow.rotation.x = Math.PI / 2; glow.position.y = 0.05; glow.visible = false; g.add(glow);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    glow.castShadow = false;   // it pulses every frame: its shadow would need working out every frame too
     g.scale.setScalar(1.15);
     this.scene.add(g);
     return { g, base, cherries, glow, color: p.color, emoji: p.emoji, node: null, anim: null };
@@ -291,9 +305,16 @@ const Board3D = {
   },
 
   /* ------------------------- Keeping up with the game ------------------------- */
+  /* A piece's own geometries and materials (its emoji picture is shared, and kept). */
+  dropPiece(pc) {
+    this.scene.remove(pc.g);
+    pc.g.traverse(o => { if (!o.isSprite) o.geometry?.dispose(); o.material?.dispose(); });   // sprites share Three's one geometry
+    this.shadowsDirty = true;
+  },
+
   attach(stage) {
     if (!this.renderer) return;
-    if (this.el.parentNode !== stage) stage.append(this.el);
+    if (this.el.parentNode !== stage) { stage.append(this.el); this.shadowsDirty = true; }
     this.resize();
     if (!this.raf) this.loop();
   },
@@ -303,7 +324,7 @@ const Board3D = {
     this.raf = 0;
     this.el?.remove();
     // The next game starts with fresh pieces.
-    for (const pc of this.pieces?.values() || []) this.scene.remove(pc.g);
+    for (const pc of this.pieces?.values() || []) this.dropPiece(pc);
     this.pieces?.clear();
     if (this.markers) this.clearMarkers();
     this.markerKey = '';
@@ -334,8 +355,9 @@ const Board3D = {
       seen.add(p.pid);
       let pc = this.pieces.get(p.pid);
       if (!pc || pc.color !== p.color || pc.emoji !== p.emoji) {
-        if (pc) this.scene.remove(pc.g);
+        if (pc) this.dropPiece(pc);
         pc = this.makePiece(p);
+        this.shadowsDirty = true;
         this.pieces.set(p.pid, pc);
       }
       const g = groups[p.node], to = this.spot(p.node, g.indexOf(p.pid), g.length);
@@ -352,9 +374,10 @@ const Board3D = {
         if (on && !ch.visible) ch.pop = performance.now();
         ch.visible = on;
       });
-      pc.g.scale.setScalar((p.node !== 'hub' && g.length > 1 ? 0.85 : 1.15) * (p.off ? 0.85 : 1));
+      const scale = (p.node !== 'hub' && g.length > 1 ? 0.85 : 1.15) * (p.off ? 0.85 : 1);
+      if (pc.g.scale.x !== scale) { pc.g.scale.setScalar(scale); this.shadowsDirty = true; }
     }
-    for (const [pid, pc] of this.pieces) if (!seen.has(pid)) { this.scene.remove(pc.g); this.pieces.delete(pid); }
+    for (const [pid, pc] of this.pieces) if (!seen.has(pid)) { this.dropPiece(pc); this.pieces.delete(pid); }
 
     // The squares this roll can reach: a ring, a letter above it, and dots along the way.
     const mk = JSON.stringify([st.markers, st.turnColor]);
@@ -461,9 +484,11 @@ const Board3D = {
     }
     this.camera.position.copy(this.cam.pos);
     this.camera.lookAt(this.cam.look);
+    let moved = this.shadowsDirty;
     for (const pc of this.pieces.values()) {
       const a = pc.anim;
       if (a) {
+        moved = true;
         const k = Math.min(1, (now - a.t0) / a.ms);
         pc.g.position.lerpVectors(a.from, a.to, k);
         pc.g.position.y += Math.sin(k * Math.PI) * a.hop;
@@ -472,6 +497,7 @@ const Board3D = {
       if (pc.glow.visible) pc.glow.scale.setScalar(1 + 0.08 * Math.sin(now / 200));
       for (const ch of pc.cherries) {
         if (!ch.pop) continue;
+        moved = true;
         const k = Math.min(1, (now - ch.pop) / 600);
         ch.scale.setScalar(0.01 + k + 0.5 * Math.sin(k * Math.PI));
         if (k >= 1) { ch.pop = 0; ch.scale.setScalar(1); }
@@ -483,6 +509,9 @@ const Board3D = {
       for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 25; }
       a.needsUpdate = true;
     }
+    // Pieces that moved (or cherries that popped) this frame: their shadows move too.
+    this.renderer.shadowMap.needsUpdate = moved;
+    this.shadowsDirty = false;
     this.renderer.render(this.scene, this.camera);
   },
 };
