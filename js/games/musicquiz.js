@@ -185,8 +185,8 @@ class MusicQuizGame {
   }
 
   next() {
-    this.round++;
     this.stopSong();
+    this.round++;
     if (this.round >= this.length) {
       this.phase = 'over';
       this.over = true;

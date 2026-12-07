@@ -86,8 +86,9 @@ const QuizSongs = {
         new Promise(res => { a.onloadedmetadata = () => res(true); a.onerror = () => res(false); }),
         new Promise(res => setTimeout(() => res(false), 8000)),   // a slow drive: give up
       ]);
+      if (tok !== this.token) return;   // out of date: the element may be someone else's by now
       a.onloadedmetadata = a.onerror = null;
-      if (!loaded || tok !== this.token) return;
+      if (!loaded) return;
       const start = await MusicGame.prototype.soundStart(file);
       if (tok !== this.token) return;
       a.currentTime = start;

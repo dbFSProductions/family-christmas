@@ -54,9 +54,11 @@ function wav(file) {
   await sleep(1500);
   check(!(await audioOn()), '…and no song plays after the answer');
 
-  // Choose the folder (through the real file picker), as in Name That Tune.
-  await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); MusicLibrary.bind(); });
+  // Choose the folder in Name That Tune (through the real file picker), then back to the menu.
+  await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'music'); });
   await tv.setInputFiles('#musicFiles', [song]);
+  await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done'), 15000);
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
   check(await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done' && MusicLibrary.hitTracks.length === 1), 15000), 'the song file is found as a hit');
 
   for (const id of ['musicquiz', 'musicquiz-hard']) {
@@ -83,6 +85,27 @@ function wav(file) {
   await sleep(1500);
   check(!(await audioOn()), "…and if Next comes first, it doesn't start over the next question");
   await tv.evaluate(() => { Speech.busy = window.__realBusy; Speech.mode = 'off'; });
+
+  // A song playing on the last question: Next goes to the final scores without a hitch.
+  await start('musicquiz');
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'question'));
+  await tv.evaluate(() => { Host.game.round = Host.game.length - 1; Host.game.reveal(); });
+  await waitFor(() => audioOn(), 8000);
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'next'));
+  await sleep(300);
+  check(await tv.evaluate(() => Host.game.phase === 'over' && document.getElementById('audio').paused), 'Next on the last question stops the song and shows the final scores');
+
+  // Eight players, buzz-in, a song playing: the answer screen still fits, Next included.
+  for (const n of ['Bob', 'Cal', 'Dee', 'Eve', 'Fay', 'Gus', 'Hal']) {
+    const p = await ctx.newPage(); await p.goto(`${BASE}?join=SONG&local`); await p.fill('#nameIn', n); await p.click('.pbig[type=submit]');
+  }
+  await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 8));
+  await tv.setViewportSize({ width: 1280, height: 720 });
+  await start('musicquiz-hard');
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'));
+  await tv.evaluate(() => Host.game.reveal());
+  await waitFor(() => audioOn(), 8000);
+  check(await tv.evaluate(() => { const b = document.querySelector('[data-act=next]')?.getBoundingClientRect(); return !!b && b.bottom <= innerHeight && document.documentElement.scrollHeight <= innerHeight + 2; }), '8 players, 1280×720, song playing: the answer screen fits, Next included');
 
   // Back to the menu mid-song stops it; Name That Tune still has its own audio afterwards.
   await tv.evaluate(() => Host.game.reveal());
