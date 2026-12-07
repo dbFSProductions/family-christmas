@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v51 · 7 Dec 2026';
+const APP_VERSION = 'v52 · 7 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -259,14 +259,15 @@ const Speech = {
   clouds() { return typeof CLOUD_VOICES !== 'undefined' ? CLOUD_VOICES : []; },
   /* Does the TV read the questions out? (Not when it's off, or set to everything but the questions.) */
   readsQuestions() { return this.mode === 'question' || this.mode === 'all'; },
-  /* Read a question, plus the options if the mode says so. */
-  question(text, options, labels) {
-    if (!this.readsQuestions()) return;
+  /* Read a question, plus the options if the mode says so. force is for the TV's
+     "Read again" button: it reads even in Rules & scores mode (or with speech off). */
+  question(text, options, labels, force = false) {
+    if (!force && !this.readsQuestions()) return;
     let s = text;
     if (this.mode === 'all' && options) {
       s += ' ... ' + options.map((o, i) => `${labels ? labels[i] : ANSWER_STYLES[i].name}: ${o}.`).join(' ... ');
     }
-    this.say(s);
+    this.say(s, { force });
   },
 };
 

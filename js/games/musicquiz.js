@@ -93,13 +93,14 @@ class MusicQuizGame {
     this.h.update();
   }
 
-  read() {
+  read(force = false) {
     const text = `Question ${this.round + 1}. ${this.q.q}`;
     if (this.phase === 'blind') {
-      if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
+      if (force) Speech.say(text + ' ... Buzz if you know it!', { force: true });
+      else if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
       else Speech.say('Buzz if you know it!');   // you read the question yourselves
     }
-    else Speech.question(text, this.q.opts);
+    else Speech.question(text, this.q.opts, null, force);
   }
 
   answerText() { return this.q.opts[this.q.correct]; }
@@ -119,7 +120,7 @@ class MusicQuizGame {
       const v = +value;
       if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     } else if (!p.host && action !== 'next') return; // the rest are TV buttons
-    else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read();
+    else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read(true);
     else if (action === 'showOptions' && this.phase === 'blind') this.endBlind();
     else if (action === 'reveal' && (this.phase === 'question' || this.phase === 'blind')) this.reveal();
     else if (action === 'next' && this.phase === 'reveal') this.next();

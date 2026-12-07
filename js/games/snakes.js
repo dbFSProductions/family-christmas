@@ -378,12 +378,28 @@ class SnakesGame {
     // (In 'pause' their move is over and the next turn is already on its way.)
     const i = this.h.players.findIndex(p => p.pid === this.turnPid);
     if (i >= 0) this.turnIdx = i;   // players before them may have gone: keep their place right
+    // Forget the pieces of anyone who has gone.
+    const here = new Set(this.h.players.map(p => p.pid));
+    for (const pid of Object.keys(this.pieces)) if (!here.has(pid)) delete this.pieces[pid];
     if (this.turnPid && i < 0 && ['roll', 'rolling', 'choose', 'question', 'bump', 'moving', 'slide'].includes(this.phase)) {
       clearTimeout(this.timer);
       this._anim = null;
       this.nextTurn();
     } else if (this.phase === 'roll' && !this.turnPid) this.startTurn(this.h.activePlayers()[0]?.pid);
-    else this.h.update();
+    else {
+      // A bump choice can name someone who has just been removed: don't offer them,
+      // and don't leave the turn stuck if they were the only choice.
+      if (this.phase === 'bump' && this.pending) {
+        this.pending.victims = this.pending.victims.filter(v => here.has(v.pid));
+        if (!this.pending.victims.length) {
+          const { said, again } = this.pending;
+          this.pending = null;
+          this.afterBump(said, again, null);
+          return;
+        }
+      }
+      this.h.update();
+    }
   }
 
   /* ------------------------- TV ------------------------- */
