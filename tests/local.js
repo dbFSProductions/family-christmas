@@ -82,6 +82,18 @@ const speechStub = () => {
   check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');
   await tv.evaluate(() => { Host.trophies = {}; Host.save(); Host.update(); });
 
+  // Clicking a grouped card's title starts its first version; its own buttons start theirs.
+  for (const [card, sel, want] of [
+    ['Music Quiz', '.t', 'musicquiz'], ['Music Quiz', '.d', 'musicquiz'], ['Music Quiz', 'button:has-text("Buzz in")', 'musicquiz-hard'],
+    ['Triv Purs Board Game', '.t', 'cake-quick'], ['Triv Purs Board Game', 'button:has-text("Full")', 'cake'],
+  ]) {
+    await tv.locator('.gamecard.pair', { has: tv.locator('.t', { hasText: card }) }).locator(sel).first().click();
+    const got = await tv.evaluate(() => Host.game?.listId);
+    check(await tv.evaluate(w => Host.game?.listId === w, want), `menu: clicking ${card} ${sel} starts ${want} (${got})`);
+    await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
+    await sleep(150);
+  }
+
   // Only Gran and Ben take part in the game flows; the rest leave to keep it simple.
   for (const p of phones.slice(2, 6)) await p.close();
   await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000);

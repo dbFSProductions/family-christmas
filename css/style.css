@@ -120,7 +120,7 @@ input { font: inherit; }
   border: 3px solid transparent; font-size: 1em;
 }
 .gamecard:hover { border-color: var(--gold); }
-.gamecard.pair { cursor: default; }
+.gamecard.pair { cursor: pointer; }
 .gamecard.pair { display: flex; align-items: center; gap: .5em; }
 .gamecard.pair .pair-txt { flex: 1; min-width: 0; }
 .gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: column; gap: .25em; }
