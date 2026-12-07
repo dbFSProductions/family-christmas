@@ -31,9 +31,23 @@ class MusicQuizGame {
     ] : [])], { gap: 500 });
     this.introTimer = Speech.afterSpeech(() => { if (this.h.game === this) this.ask(); }, { min: Speech.mode === 'off' ? 0 : 3000, max: 35000 });
     this.phase = 'intro';
+    // How many questions' songs are in the music folder (js/quizsongs.js), for the intro screen.
+    this.songsReady = QuizSongs.ready();
+    this.songCount = this.songsReady ? QuizSongs.count(Object.values(MUSIC_QUIZ).flat()) : 0;
   }
 
-  destroy() { clearInterval(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); }
+  destroy() { clearInterval(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); this.stopSong(); }
+
+  /* After the answer, once the TV has read out the scores, play a bit of the song (if it's on the drive). */
+  playSong() {
+    this.stopSong();
+    const track = QuizSongs.trackFor(this.q.q, this.answerText());
+    if (!track) return;
+    this.songTimer = Speech.afterSpeech(() => {
+      if (this.h.game === this && this.phase === 'reveal') QuizSongs.play(track);
+    }, { min: 400, max: 20000 });
+  }
+  stopSong() { clearInterval(this.songTimer); QuizSongs.stop(); }
 
   scoreFor(pid) { return this.scores[pid] || 0; }
   decade(id) { return MUSIC_QUIZ_DECADES.find(d => d.id === id); }
@@ -54,6 +68,7 @@ class MusicQuizGame {
   }
 
   ask() {
+    this.stopSong();
     this.q = this.draw(this.order[this.round]);
     this.answers = {};
     this.results = {};
@@ -143,6 +158,7 @@ class MusicQuizGame {
       this.results[pid] = { correct, picked: true };
     }
     Speech.say(this.scoreSpeech(), { finish: true });
+    this.playSong();
     this.h.update();
   }
 
@@ -169,6 +185,7 @@ class MusicQuizGame {
   }
 
   next() {
+    this.stopSong();
     this.round++;
     if (this.round >= this.length) {
       this.phase = 'over';
@@ -201,7 +218,10 @@ class MusicQuizGame {
     if (this.phase === 'intro') {
       return `<div class="confetti" style="margin-top:2em">🎤🎸🎹</div>
         <div class="winner">Music Quiz</div>
-        <div class="stage-sub">${this.length} questions from the 60s, 70s, 80s, 90s and 2000s. Answer on your device.</div>`;
+        <div class="stage-sub">${this.length} questions from the 60s, 70s, 80s, 90s and 2000s. Answer on your device.</div>
+        <div class="stage-sub muted">${this.songsReady
+          ? `🎵 After each answer, a bit of the song plays if it's in your music folder (${this.songCount} of the ${Object.values(MUSIC_QUIZ).flat().length} questions have their song there).`
+          : '🎵 To hear the songs after the answers, choose your music folder in Name That Tune first.'}</div>`;
     }
     if (this.phase === 'blind') {
       const d = this.decade(this.q.dec);
@@ -243,6 +263,7 @@ class MusicQuizGame {
             <div class="reveal-q">${esc(this.q.q)} <span class="muted">(${this.round + 1} of ${this.length})</span></div></div>
           <div class="reveal-ans small" style="background:${st.color};color:${st.text}">${esc(`${st.sym} ${this.answerText()}`)}<span class="who">${who}</span></div>
           ${this.buzz ? this.buzz.revealHtml('+3') : ''}
+          ${QuizSongs.playing ? `<div class="stage-sub">🎵 Now playing: ${esc(QuizSongs.playing.title)} — ${esc(QuizSongs.playing.artist)}</div>` : ''}
           ${this.boardHtml()}
           <div class="actions"><button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.length ? 'Final scores ▶' : 'Next ▶'}</button></div>`;
       }
