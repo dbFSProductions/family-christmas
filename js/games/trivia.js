@@ -99,13 +99,14 @@ class TriviaGame {
     this.h.update();
   }
 
-  readQuestion() {
+  readQuestion(force = false) {
     const text = `${this.cat(this.q.cat).name}. ${this.q.q}`;
     if (this.phase === 'blind') {
-      if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
+      if (force) Speech.say(text + ' ... Buzz if you know it!', { force: true });
+      else if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
       else Speech.say('Buzz if you know it!');   // you read the question yourselves
     }
-    else Speech.question(text, this.q.opts);
+    else Speech.question(text, this.q.opts, null, force);
   }
 
   /* Nobody got it from the buzzers: everyone picks from the four answers. */
@@ -131,7 +132,7 @@ class TriviaGame {
     else if (!p.host && action !== 'next') return; // the rest are TV buttons
     else if (action === 'showOptions' && this.phase === 'blind') this.showOptions();
     else if (action === 'reveal' && (this.phase === 'question' || this.phase === 'blind')) this.reveal();
-    else if (action === 'reread' && this.q) this.readQuestion();
+    else if (action === 'reread' && this.q) this.readQuestion(true);
     else if (action === 'next' && this.phase === 'reveal') this.next();
   }
 

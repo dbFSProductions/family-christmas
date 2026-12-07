@@ -6,13 +6,13 @@
  */
 window.HITS_RAW = (window.HITS_RAW || []).concat(`
 Robbie Williams = 2000 Rock DJ / 2000 Supreme / 2001 Eternity / 2001 Somethin' Stupid / 2002 Feel / 2003 Something Beautiful / 2004 Radio / 2004 Misunderstood / 2005 Tripping / 2006 Advertising Space / 2006 Sin Sin Sin / 2009 Bodies / 2012 Candy
-Kylie Minogue = 2000 Spinning Around / 2000 On a Night Like This / 2001 Can't Get You Out of My Head / 2002 In Your Eyes / 2002 Love at First Sight / 2003 Slow / 2004 I Believe in You / 2007 2 Hearts / 2010 All the Lovers
+Kylie Minogue | Kylie = 2000 Spinning Around / 2000 On a Night Like This / 2001 Can't Get You Out of My Head / 2002 In Your Eyes / 2002 Love at First Sight / 2003 Slow / 2004 I Believe in You / 2007 2 Hearts / 2010 All the Lovers
 Madonna = 2000 Music / 2000 American Pie / 2001 Don't Tell Me / 2002 Die Another Day / 2005 Hung Up / 2006 Sorry / 2008 4 Minutes
 U2 = 2000 Beautiful Day / 2001 Elevation / 2001 Stuck in a Moment You Can't Get Out Of / 2001 Walk On / 2004 Vertigo / 2005 Sometimes You Can't Make It on Your Own / 2005 City of Blinding Lights
 Westlife = 2000 Fool Again / 2000 My Love / 2000 What Makes a Man / 2001 Uptown Girl / 2001 Queen of My Heart / 2002 World of Our Own / 2002 Unbreakable / 2003 Mandy / 2005 You Raise Me Up / 2006 The Rose
 Steps = 2000 Stomp / 2001 It's the Way You Make Me Feel / 2001 Chain Reaction / 2001 Here and Now
 S Club 7 = 2000 Reach / 2000 Natural / 2000 Never Had a Dream Come True / 2001 Don't Stop Movin' / 2001 Have You Ever / 2002 You
-Spice Girls = 2000 Holler
+Spice Girls | Spice Girl = 2000 Holler
 All Saints = 2000 Pure Shores / 2000 Black Coffee / 2006 Rock Steady
 Britney Spears = 2000 Oops!... I Did It Again / 2000 Lucky / 2001 I'm a Slave 4 U / 2004 Toxic / 2004 Everytime / 2008 Womanizer / 2008 Circus
 Christina Aguilera = 2000 What a Girl Wants / 2002 Dirrty / 2003 Beautiful / 2003 Fighter / 2006 Ain't No Other Man / 2006 Hurt

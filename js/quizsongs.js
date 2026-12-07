@@ -48,9 +48,14 @@ const QuizSongs = {
     return false;
   },
 
-  /* The artist name a whole answer is, if it's one on the hit list ("T. Rex"), else null. */
+  /* The artist name a whole answer is, if it's one on the hit list ("T. Rex"), else null.
+     Every alias counts ("Kylie" for Kylie Minogue, "Spice Girl" for the Spice Girls),
+     not just the first spelling on the hit's line. */
   artistKey(answer) {
-    if (!this.artists) { this.artists = new Set(); for (const h of Hits.list) this.artists.add(Hits._normArtist(h.artist)); }
+    if (!this.artists) {
+      this.artists = new Set();
+      for (const h of Hits.list) for (const k of h.artistParts) this.artists.add(k);
+    }
     const k = Hits._normArtist(answer);
     return this.artists.has(k) ? k : null;
   },
@@ -83,9 +88,9 @@ const QuizSongs = {
      the question names ("Which 1982 Michael Jackson album…?"). Returns a test for a hit, or null. */
   artistFor(question, answer) {
     const a = this.artistKey(answer);
-    if (a) return h => Hits._normArtist(h.artist) === a;
+    if (a) return h => h.artistParts.has(a);
     const qa = this.questionArtists(question);
-    return h => qa.includes(Hits._normArtist(h.artist));
+    return h => qa.some(k => h.artistParts.has(k));
   },
 
   /* The hit a question is about, or null. */

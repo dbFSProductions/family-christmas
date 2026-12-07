@@ -95,8 +95,9 @@ const speechStub = () => {
   }
 
   // Only Gran and Ben take part in the game flows; the rest leave to keep it simple.
-  for (const p of phones.slice(2, 6)) await p.close();
-  await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000);
+  // (Closing a local-mode page alone doesn't tell the TV: leave first, or the game waits for them.)
+  for (const p of phones.slice(2, 6)) { await p.evaluate(() => Player.leave()); await p.close(); }
+  check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 4), 20000), 'the players who leave are no longer active');
 
   /* ---------- Triv Purs, buzz in ---------- */
   const [bob, mia] = phones.slice(6);
@@ -348,8 +349,8 @@ const speechStub = () => {
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- From tests/e2e.js (the parts that don't need PeerJS) ---------- */
-  for (const p of [bob, mia]) await p.close();
-  await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 2), 20000);
+  for (const p of [bob, mia]) { await p.evaluate(() => Player.leave()); await p.close(); }
+  check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 2), 20000), 'the other two players leave too');
   // Next guard: a phone can't skip the answer for 3 seconds.
   await tv.click('[data-act=startGame][data-val=trivia-quick]');
   await waitFor(() => tv.evaluate(() => Host.game?.phase === 'pick'));

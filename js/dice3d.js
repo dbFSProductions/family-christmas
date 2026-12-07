@@ -290,6 +290,9 @@ const Dice3D = {
     document.body.classList.remove('dice3d-on');
     cancelAnimationFrame(this.raf);
     this.raf = 0;
+    // Forget the roll too: after a context restore, a leave/rejoin or a new game,
+    // the same id must be allowed to roll again (roll() ignores a repeated id).
+    this.roll_ = null;
   },
 
   tick() {

@@ -38,8 +38,12 @@ class BluffGame {
     this.votes = {};     // pid -> option index
     this.options = [];
     this.roundPoints = {};
-    // A phrase at a time, with a pause between, so the word sinks in.
-    Speech.say([`Word ${this.round + 1}.`, `${this.word.w}.`, 'What does it mean?', 'Make up a convincing definition.'], { gap: 900 });
+    // A phrase at a time, with a pause between, so the word sinks in. In Rules &
+    // scores mode the word is read on the phones, so the TV only announces it.
+    const lead = `Word ${this.round + 1}.`;
+    Speech.say(Speech.readsQuestions()
+      ? [lead, `${this.word.w}.`, 'What does it mean?', 'Make up a convincing definition.']
+      : [lead, 'What does it mean?', 'Make up a convincing definition.'], { gap: 900 });
     this.h.update();
   }
 
@@ -115,7 +119,7 @@ class BluffGame {
   }
 
   readOptions() {
-    if (Speech.mode === 'off') return;
+    if (!Speech.readsQuestions()) return;   // Rules & scores: read them on the phones
     Speech.say(`${this.word.w}. Is it... ` + this.options.map((o, i) => `Number ${i + 1}. ${o.text}.`).join(' ... ') + ' ... Vote now.');
   }
 
@@ -148,7 +152,7 @@ class BluffGame {
       else for (const a of opt.authors) if (a !== pid) give(a, 1, `fooled ${this.h.player(pid)?.name || 'someone'} (+1)`);
     }
     const real = this.options.find(o => o.real);
-    Speech.say(`${this.word.w} really means... ${real.text}.`);
+    if (Speech.readsQuestions()) Speech.say(`${this.word.w} really means... ${real.text}.`);
     this.h.update();
   }
 

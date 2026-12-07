@@ -130,6 +130,7 @@ and then `node tests/local.js` (add a folder name to save screenshots).
 `tests/eleven.js` checks the ElevenLabs voice option against a pretend ElevenLabs, so no key is needed either.
 `tests/hitartists.js` searches a made-up music folder and checks the every-song artists (`data/hit-artists.js`): a Beatles album track counts, two copies merge, the Anthology and takes are left out, a Motown compilation counts but a covers album called "Motown" doesn't, and there's no decade question for them.
 `tests/songs.js` feeds a generated song file through the music file picker and checks the Music Quiz plays it after the answer (both modes), says what's playing, and stops it on Next or when leaving.
+`tests/quizsongs.js` checks the song matcher's artist aliases: a question saying "Kylie's" still finds the Kylie Minogue song, and "Which Spice Girl" falls back to a Spice Girls hit. `tests/speechmodes.js` checks that Rules & scores keeps automatic question content quiet while the TV's Read again button still reads it.
 
 `tests/e2e.js` drives a TV and two phones in headless Chrome over real PeerJS
 connections. It checks joining, removing a player, changing the code,

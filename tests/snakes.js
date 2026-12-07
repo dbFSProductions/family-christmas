@@ -90,7 +90,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await sleep(500);
   await shot(gran, 'snakes-phone-3d-rolling');
   await shot(ben, 'snakes-phone-3d-rolling-other');
-  check(await waitFor(() => gran.evaluate(n => Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
+  check(await waitFor(() => gran.evaluate(n => !Dice3D.roll_?.idle && Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
     const q = Dice3D.die.quaternion, T = Dice3D.T; return new T.Vector3(...v).applyQuaternion(q).y > 0.99; })] === n, 5), 3000, 50),
     "the 3D dice on Gran's phone lands showing a 5");
   check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
@@ -284,6 +284,37 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000), 'quick game: one piece at the finish wins');
+
+  // A removed bump victim must not stay in the choice (and must not be bumpable).
+  await tv.evaluate(() => Host.startGame('snakes-quick'));
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+  const bumpPids = await G(() => Host.players.slice(0, 3).map(p => p.pid));
+  await G(([a, b, c]) => {
+    const g = Host.game;
+    g.turnPid = a; g.move = { i: 0 };
+    g.P(a)[0] = 10; g.P(b)[0] = 10; g.P(c)[0] = 10;
+    g.pending = { said: '', again: false, victims: [{ pid: b, i: 0 }, { pid: c, i: 0 }] };
+    g.phase = 'bump';
+  }, bumpPids);
+  await G(pid => Host.removePlayer(pid), bumpPids[1]);
+  check(await G(c => Host.game.pending?.victims.length === 1 && Host.game.pending.victims[0].pid === c, bumpPids[2]),
+    'removing a bump victim takes them out of the choice');
+  await G(() => Host.game.pickBump(0));
+  check(await G(() => /sent .* back to the start/.test(Host.game.msg) && !/Someone/.test(Host.game.msg)),
+    'the remaining victim, not the removed player, is bumped');
+
+  // stop() must forget the old roll id, so the same roll can be shown again
+  // (a WebGL context restore, or a phone leaving and rejoining mid-roll).
+  check(await tv.evaluate(async () => {
+    if (!Dice3D.ready) return true;
+    Dice3D.roll('same-id', 5, 100);
+    await new Promise(r => setTimeout(r, 250));
+    const first = Dice3D.showing();
+    Dice3D.stop();
+    Dice3D.roll('same-id', 5, 100);
+    await new Promise(r => setTimeout(r, 100));
+    return first && Dice3D.showing();
+  }), 'the 3D dice can show the same roll again after stop()');
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();

@@ -65,7 +65,7 @@ function wav(file) {
 
   // No folder chosen: the intro says how to get songs, and nothing plays.
   await start('musicquiz');
-  check(await tv.evaluate(() => /choose your music folder in Name That Tune/.test(document.body.innerText)), 'with no music folder, the intro says to choose one in Name That Tune');
+  check(await waitFor(() => tv.evaluate(() => /choose your music folder in Name That Tune/.test(document.body.innerText))), 'with no music folder, the intro says to choose one in Name That Tune');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'question'));
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'reveal'));
   await sleep(1500);
@@ -80,7 +80,7 @@ function wav(file) {
 
   for (const id of ['musicquiz', 'musicquiz-hard']) {
     await start(id);
-    check(await tv.evaluate(() => /a bit of the song plays .* \(2 of the 128 /.test(document.body.innerText)), `${id}: the intro says how many songs are in the folder`);
+    check(await waitFor(() => tv.evaluate(() => /a bit of the song plays .* \(2 of the 128 /.test(document.body.innerText))), `${id}: the intro says how many songs are in the folder`);
     await waitFor(() => tv.evaluate(() => ['question', 'blind'].includes(Host.game.phase)));
     await tv.evaluate(() => Host.game.reveal());
     check(await waitFor(() => audioOn(), 8000), `${id}: after the answer, the song plays`);
