@@ -126,8 +126,10 @@ function cloudVoice(title, engine, own) {
     /* Reading out right now (or fetching the audio to)? Checks the audio itself, so
        it can't get stuck on "yes" if a browser never says the audio ended. */
     busy() {
-      return this.playing && (this.waiting || (!!this.audio && !this.audio.paused && !this.audio.ended));
+      return this.playing && (this.waiting || this.audible());
     },
+    /* Sound actually coming out (not fetching, nor in a gap between phrases). */
+    audible() { return this.playing && !this.waiting && !!this.audio && !this.audio.paused && !this.audio.ended; },
 
     stop() {
       this.gen++;

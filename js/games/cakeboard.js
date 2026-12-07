@@ -471,9 +471,9 @@ class CakeGame {
       Board3D.attach(stage);
       Board3D.sync(this.boardState());
     }
-    // Once it lands, the dice stays up for a couple of seconds (into choosing) so
-    // everyone can see the number, then fades by itself. Moving on hides it at once.
-    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 2400 });
+    // It lands over the middle of the board and stays up until the voice starts saying
+    // what was rolled (at most a second), then fades by itself. Moving on hides it at once.
+    if (this.phase === 'rolling' && Dice3D.ready) { const t0 = Date.now(); Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 1000, over: '#cbStage', until: () => Speech.speakingSince(t0) }); }
     else if (this.phase !== 'choose') Dice3D.hide();
     clearInterval(this.dieTimer);
     if (!document.querySelector('.sl-die.rolling')) return;

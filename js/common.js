@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v44 · 7 Dec 2026';
+const APP_VERSION = 'v45 · 7 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -120,6 +120,14 @@ const Speech = {
     const browser = this.talking > 0 && Date.now() < this.talkUntil;
     return !!(browser || this.clouds().some(c => c.busy()));
   },
+  /* Is speech that started after `since` (a Date.now()) being heard right now? Not while
+     a cloud voice is still fetching it. The TV's dice fades out just as the voice starts. */
+  speakingSince(since) {
+    if (this.saidAt <= since) return false;
+    const browser = this.talking > 0 && Date.now() < this.talkUntil;
+    return !!(browser || this.clouds().some(c => c.audible()));
+  },
+  saidAt: 0,
   talking: 0,
   talkUntil: 0,
   sayGen: 0,
@@ -142,6 +150,7 @@ const Speech = {
       return;
     }
     this.finishing = finish;
+    this.saidAt = Date.now();
     const phrases = Array.isArray(text) ? text.map(String).filter(t => t.trim()) : null;
     const chunks = phrases ? phrases.flatMap(t => this.chunks(t)) : this.chunks(text);
     this.cancelBrowser();
