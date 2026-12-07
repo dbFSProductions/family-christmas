@@ -185,7 +185,7 @@ const noWebGL = () => {
   const tv2 = await page(ctx2);
   await tv2.goto(`${BASE}?host&local&code=FLAT`);
   await waitFor(() => tv2.evaluate(() => Host.netStatus === 'ready'));
-  await join(ctx2, 'FLAT', ['Grandad', 'Auntie Sue', 'Christopher', 'Nan', 'Uncle Bob', 'Lily-Rose', 'Ben', 'Granny Pat']);
+  await join(ctx2, 'FLAT', ['Grandad', 'Auntie Sue', 'Christopher-John', 'Nan', 'Wwwwwwwwwwwwwwww', 'Lily-Rose Smith', 'Ben', 'Granny Pat']);
   await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 8));
   await tv2.click('[data-act=startGame][data-val=cake]');
   check(await waitFor(() => tv2.evaluate(() => Board3D.state === 'failed'), 20000), 'no WebGL: the 3D board gives up');
@@ -307,6 +307,11 @@ const noWebGL = () => {
   await tv5.evaluate(() => Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz-hard'));
   await sleep(4500);
   check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (buzz in): no question while the rules are still being read');
+  await tv5.evaluate(() => { window.__busy = false; });
+  check(await waitFor(() => tv5.evaluate(() => Host.game.phase !== 'intro'), 2000), '…and the first question follows once they finish');
+  await tv5.evaluate(() => { window.__busy = true; Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); });
+  await sleep(4500);
+  check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (pick from 4): no question while the rules are still being read');
   await tv5.evaluate(() => { window.__busy = false; });
   check(await waitFor(() => tv5.evaluate(() => Host.game.phase !== 'intro'), 2000), '…and the first question follows once they finish');
 
