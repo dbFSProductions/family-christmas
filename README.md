@@ -58,7 +58,7 @@ The TV laptop needs to stay on this page; don't close the tab. If it does get cl
 
 MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser on the TV laptop. Chrome can't play Apple Lossless files, so if a lot of songs get skipped, use Safari.
 
-The hit list is in `data/hits-1.js` to `data/hits-5.js` (`hits-5.js` is 2000 onwards, with full years such as `2003 Title`). Add a line there if a family favourite is missing.
+The hit list is in `data/hits-1.js` to `data/hits-5.js` (`hits-5.js` is 2000 onwards, with full years such as `2003 Title`). Add a line there if a family favourite is missing. For some artists **every song** you have counts, not just their hits: the Beatles and the main Motown and Stax artists (labels aren't stored in music files, so they're listed by artist). That list is `data/hit-artists.js`; add or remove artists freely. Live recordings, takes, demos, the Anthology and BBC sessions are left out, each artist's other songs are thinned to about 20 at a time so they don't take over a game, and they never get the "Which decade?" question, as many files carry a remaster year.
 
 ## What it needs
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.
