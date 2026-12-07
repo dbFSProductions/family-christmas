@@ -38,7 +38,8 @@ class BluffGame {
     this.votes = {};     // pid -> option index
     this.options = [];
     this.roundPoints = {};
-    Speech.say(`Word ${this.round + 1}. ${this.word.w}. What does it mean? Make up a convincing definition.`);
+    // A phrase at a time, with a pause between, so the word sinks in.
+    Speech.say([`Word ${this.round + 1}.`, `${this.word.w}.`, 'What does it mean?', 'Make up a convincing definition.'], { gap: 900 });
     this.h.update();
   }
 

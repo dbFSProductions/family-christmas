@@ -66,9 +66,10 @@ const Hits = (() => {
       const names = line.slice(0, eq).split(' | ').map(s => s.trim()).filter(Boolean);
       const artist = names[0];
       for (const item of line.slice(eq + 3).split(' / ')) {
-        const m = item.trim().match(/^(\d{2})\s+(.+)$/);
+        // "72 Title" is 1972; the newer hits give the full year, "2003 Title".
+        const m = item.trim().match(/^(\d{4}|\d{2})\s+(.+)$/);
         if (!m) continue;
-        const year = 1900 + +m[1];
+        const year = m[1].length === 4 ? +m[1] : 1900 + +m[1];
         const title = m[2].trim();
         const hit = { id: list.length, artist, title, year, titleKey: normTitle(title), artistParts: new Set() };
         for (const n of names) for (const v of artistVariants(n)) hit.artistParts.add(v);

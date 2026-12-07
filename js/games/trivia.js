@@ -18,7 +18,7 @@ class TriviaGame {
     this.h = host;
     this.target = target;
     this.hard = hard;
-    this.title = hard ? 'Triv Purs — buzz in' : 'Triv Purs';
+    this.title = hard ? 'Triv Purs Questions Only — buzz in' : 'Triv Purs Questions Only';
     this.wedges = {};   // pid -> [catId] cheeses won, in the order won
     this.catPts = {};   // pid -> { catId: points }
     this.points = {};   // pid -> total points (only used to break a tie)
@@ -101,7 +101,10 @@ class TriviaGame {
 
   readQuestion() {
     const text = `${this.cat(this.q.cat).name}. ${this.q.q}`;
-    if (this.phase === 'blind') Speech.question(text + ' ... Buzz if you know it!', null);
+    if (this.phase === 'blind') {
+      if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
+      else Speech.say('Buzz if you know it!');   // you read the question yourselves
+    }
     else Speech.question(text, this.q.opts);
   }
 

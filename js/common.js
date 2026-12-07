@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v43 · 7 Dec 2026';
+const APP_VERSION = 'v44 · 7 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -78,7 +78,7 @@ function tokenHtml(p) {
    system (nothing is downloaded), so the choice differs between Chrome, Edge and
    Safari, and between Mac and Windows. The TV menu lets you pick one; we remember it. */
 const Speech = {
-  mode: 'question', // 'off' | 'question' | 'all'
+  mode: 'question', // 'off' | 'rules' (everything but the questions: you read those yourselves) | 'question' | 'all'
   voice: null,
   voices: [],
   voiceName: '',    // the chosen voice, saved by name ('' = pick automatically)
@@ -125,7 +125,9 @@ const Speech = {
   sayGen: 0,
   /* say(text, { finish: true }) marks speech that mustn't be cut off (the scores
      after an answer): anything said next waits for it to end. */
-  say(text, { force = false, finish = false } = {}) {
+  /* text can also be a list of phrases, read with a real pause (gap ms) between them:
+     say(['Word 1.', 'Gobbledygook.', 'What does it mean?'], { gap: 900 }). */
+  say(text, { force = false, finish = false, gap = 0 } = {}) {
     if (this.mode === 'off' && !force) return;
     clearInterval(this.waitTimer);
     if (this.finishing && !force && this.busy()) {
@@ -135,22 +137,67 @@ const Speech = {
         if (this.busy() && Date.now() < until) return;
         clearInterval(this.waitTimer);
         this.finishing = false;
-        this.say(text, { finish });
+        this.say(text, { finish, gap });
       }, 200);
       return;
     }
     this.finishing = finish;
-    const chunks = this.chunks(text);
+    const phrases = Array.isArray(text) ? text.map(String).filter(t => t.trim()) : null;
+    const chunks = phrases ? phrases.flatMap(t => this.chunks(t)) : this.chunks(text);
     this.cancelBrowser();
     const cloud = this.clouds().find(c => c.active());
     for (const c of this.clouds()) if (c !== cloud) c.stop();
     if (cloud) {
-      // The cloud voices have no length limit, so send it in one go (fewer requests,
-      // which matters on the free tiers: Azure allows 20 a minute).
-      cloud.say([chunks.join(' ... ')], rest => this.browserSay(this.chunks(rest.join(' ... '))));
+      // The cloud voices have no length limit, so send each phrase in one go (fewer
+      // requests, which matters on the free tiers: Azure allows 20 a minute).
+      const parts = (phrases || [text]).map(t => cloud.join(this.chunks(t)));
+      cloud.say(parts, rest => this.browserSay(rest.flatMap(t => this.chunks(t))), phrases ? gap : 0);
       return;
     }
+    if (phrases && gap) return this.browserPhrases(phrases.map(t => this.chunks(t)), gap);
     this.browserSay(chunks);
+  },
+  /* Phrases with a pause between them, on the laptop voice: each phrase waits for the
+     one before to end, then the gap. (Not queued all at once, so the gap is real.) */
+  browserPhrases(groups, gap) {
+    if (!('speechSynthesis' in window) || !groups.length) return;
+    const gen = this.sayGen;
+    const all = groups.flat().join(' ');
+    this.talking = 1;
+    this.talkUntil = Date.now() + 2000 + all.length * 90 / this.rate + groups.length * gap;
+    const next = i => {
+      if (gen !== this.sayGen) return;
+      if (i >= groups.length) { this.talking = 0; return; }
+      let left = groups[i].length, done = false;
+      // If a browser never says the phrase has ended, carry on anyway.
+      const safety = setTimeout(() => finish(), 1500 + groups[i].join(' ').length * 90 / this.rate);
+      const finish = () => { if (done) return; done = true; clearTimeout(safety); setTimeout(() => next(i + 1), i + 1 < groups.length ? gap : 0); };
+      for (const chunk of groups[i]) {
+        const u = new SpeechSynthesisUtterance(chunk);
+        if (this.voice) u.voice = this.voice;
+        u.lang = this.voice?.lang || 'en-GB';
+        u.rate = this.rate;
+        u.onend = u.onerror = () => { if (--left <= 0) finish(); };
+        this.utterances.push(u);
+        speechSynthesis.speak(u);
+      }
+    };
+    setTimeout(() => {
+      if (gen !== this.sayGen) return;
+      try { if (speechSynthesis.paused) speechSynthesis.resume(); } catch { /* ignore */ }
+      next(0);
+    }, 120);
+  },
+  /* Call fn once the TV has finished speaking (at least min ms from now, at most max). */
+  afterSpeech(fn, { min = 0, max = 25000 } = {}) {
+    const t0 = Date.now();
+    const timer = setInterval(() => {
+      const t = Date.now() - t0;
+      if (t < min || (t < max && this.busy() && this.mode !== 'off')) return;
+      clearInterval(timer);
+      fn();
+    }, 200);
+    return timer;
   },
   /* Stop the laptop voice. Anything still waiting to be spoken is dropped. */
   cancelBrowser() {
@@ -201,9 +248,11 @@ const Speech = {
   },
   /* The cloud voices (Azure, ElevenLabs), on the TV page that loads them. */
   clouds() { return typeof CLOUD_VOICES !== 'undefined' ? CLOUD_VOICES : []; },
+  /* Does the TV read the questions out? (Not when it's off, or set to everything but the questions.) */
+  readsQuestions() { return this.mode === 'question' || this.mode === 'all'; },
   /* Read a question, plus the options if the mode says so. */
   question(text, options, labels) {
-    if (this.mode === 'off') return;
+    if (!this.readsQuestions()) return;
     let s = text;
     if (this.mode === 'all' && options) {
       s += ' ... ' + options.map((o, i) => `${labels ? labels[i] : ANSWER_STYLES[i].name}: ${o}.`).join(' ... ');

@@ -71,18 +71,24 @@ function cloudVoice(title, engine, own) {
       return this.cache.get(key);
     },
 
-    /* Speak the pieces in order; if the cloud fails, fallback() gets what's left. */
-    say(chunks, fallback) {
+    /* Join a phrase's sentences into one request. "..." makes a pause on Azure. */
+    join(chunks) { return chunks.join(' ... '); },
+
+    /* Speak the pieces in order, gap ms apart; if the cloud fails, fallback() gets what's left. */
+    say(chunks, fallback, gap = 0) {
       this.stop();
       const gen = this.gen;
       this.playing = true;
-      const parts = chunks.map(c => ({ text: c, url: this.fetchAudio(c) })); // fetch them all at once
+      const parts = chunks.map(c => ({ text: c, url: null }));
+      // Fetch each piece as it's needed, and the next one while this one plays
+      // (not all at once: the free plans limit how many requests can run together).
+      const get = i => parts[i] && (parts[i].url = parts[i].url || this.fetchAudio(parts[i].text));
       const playNext = async i => {
         if (gen !== this.gen) return;
         if (i >= parts.length) { this.playing = false; return; }
         let url;
         this.waiting = true;
-        try { url = await parts[i].url; } catch (e) {
+        try { url = await get(i); get(i + 1)?.catch(() => {}); } catch (e) {
           this.waiting = false;
           console.warn(`${this.title} speech failed, using the laptop voice`, e);
           if (gen !== this.gen) return;
@@ -95,7 +101,13 @@ function cloudVoice(title, engine, own) {
         }
         this.waiting = false;
         if (gen !== this.gen) return;
-        this.play(url, () => playNext(i + 1), e => {
+        // Between phrases: still "busy" (waiting) through the gap, so nothing jumps in.
+        const after = () => {
+          if (!gap || i + 1 >= parts.length) return playNext(i + 1);
+          this.waiting = true;
+          setTimeout(() => playNext(i + 1), gap);
+        };
+        this.play(url, after, e => {
           console.warn(`${this.title} audio blocked`, e);
           if (gen === this.gen) { this.playing = false; fallback(parts.slice(i).map(p => p.text)); }
         });

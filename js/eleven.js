@@ -26,6 +26,18 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
 
   configured() { return !!this.settings?.key; },
 
+  /* No "...": ElevenLabs reads it as a hesitation and can make an "err" or "aoah" noise.
+     Plain punctuation instead, where a piece has no ending of its own: a comma if the
+     next piece carries on the sentence ("Is it... number one" → "Is it, number one"),
+     otherwise a full stop. */
+  join(chunks) {
+    return chunks.map((c, i) => {
+      if (/[.!?,;:]["”’')]*$/.test(c)) return c;
+      const next = chunks[i + 1];
+      return c + (next && /^[a-z]/.test(next) ? ',' : '.');
+    }).join(' ');
+  },
+
   save(key) {
     key = String(key || '').trim();
     if (!key) { this.status = 'Enter the API key.'; return Promise.resolve(false); }

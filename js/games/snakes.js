@@ -331,7 +331,7 @@ class SnakesGame {
     const c = this.cat(catId), who = this.name(this.turnPid);
     this.msg = '';
     // The TV reads the question; the others have it (and the answer) on their phones.
-    Speech.say(`${c.name} question for ${who}! ${this.q.q}`);
+    Speech.say(Speech.readsQuestions() ? `${c.name} question for ${who}! ${this.q.q}` : `${c.name} question for ${who}!`);
     this.h.update();
   }
 
@@ -693,7 +693,7 @@ class SnakesGame {
       }
     }
     this.playPieceAnim();
-    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100);
+    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 2400 });   // time to see the number
     else if (!['choose', 'nomove'].includes(this.phase)) Dice3D.hide();   // a piece is moving: clear the dice away
     clearInterval(this.dieTimer);
     const el = document.querySelector('.sl-die.rolling');
@@ -732,7 +732,7 @@ class SnakesGame {
     if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First piece to the finish wins.' : 'Both pieces at the finish wins.');
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      const tvReads = Speech.mode !== 'off';   // the TV reads the question out (see ask)
+      const tvReads = Speech.readsQuestions();   // the TV reads the question out (see ask)
       if (me) {
         return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, text: tvReads
           ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'

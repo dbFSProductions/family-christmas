@@ -94,6 +94,19 @@ function wav() {
   await sleep(300);
   check(await tv.evaluate(() => ElevenVoice.speed() === 0.87), '🐢 Slower is 0.87');
 
+  // No "..." is sent (ElevenLabs reads it as an "err"), and phrases come one at a time with a pause.
+  let from = calls.length;
+  await tv.evaluate(() => Speech.say('Triv Purs, the board game! Roll the dice... then choose where to go.'));
+  await waitFor(() => Promise.resolve(ttsCalls(from).length >= 1));
+  const one = ttsCalls(from).map(c => JSON.parse(c.body).text);
+  check(one.length === 1 && !one[0].includes('...') && one[0] === 'Triv Purs, the board game! Roll the dice, then choose where to go.', `no "..." sent to ElevenLabs (${one[0]})`);
+  from = calls.length;
+  await tv.evaluate(() => Speech.say(['Word 1.', 'Gobbledygook.', 'What does it mean?'], { gap: 900 }));
+  await waitFor(() => Promise.resolve(ttsCalls(from).length >= 3), 10000);
+  const words = ttsCalls(from).map(c => JSON.parse(c.body).text);
+  check(words.join('|') === 'Word 1.|Gobbledygook.|What does it mean?', `a list of phrases is read one phrase at a time (${words.join('|')})`);
+  await tv.evaluate(() => Speech.stop());
+
   // Reload: remembered.
   await tv.reload();
   check(await waitFor(() => tv.evaluate(() => ElevenVoice.ok && !!document.querySelector('#elevenVoicePick') && ElevenVoice.settings.mood === 'wild')), 'after a reload the key, voice and mood are remembered');

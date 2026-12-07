@@ -129,7 +129,11 @@ async function waitFor(fn, ms = 15000, step = 100) {
   const ans = await G(() => Host.game.q.answer);
   check(await waitFor(() => gran.evaluate(a => document.body.innerText.includes(a) && document.querySelectorAll('[data-btn]').length === 2, ans)), "Gran's phone shows the question, its answer, and Correct / Wrong");
   const qtext = await G(() => Host.game.q.q);
-  check(await tv.evaluate(q => window.__said.some(t => t.includes(q)), qtext), 'the TV reads the question out');
+  // This TV has speech off: nothing reads the question (the phones say to read it out).
+  check(await tv.evaluate(q => !window.__said.some(t => t.includes(q)), qtext), "speech off: the TV doesn't read the question");
+  check(await gran.evaluate(() => /Read this out/.test(document.body.innerText)), "…and Gran's phone says to read it out");
+  // With questions read aloud, it does.
+  check(await tv.evaluate(() => { const g = Host.game, q = g.q; Speech.mode = 'question'; g.ask(q.cat); const ok = window.__said.some(t => t.includes(g.q.q)); Speech.mode = 'off'; g.q = q; Host.update(); return ok; }), 'speech on: the TV reads the question out');
   check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
     "Lily's phone says it's a Geography question, but shows neither the question nor the answer");
   check(await tv.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q), [ans, qtext]), "the TV shows neither the question nor the answer");
@@ -271,7 +275,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   const heard = await tv.evaluate(() => [...new Set(Sfx.log)].sort().join(','));
   check(heard === 'bump,dice,ladder,right,snake,step,wrong', `the TV played every sound effect (${heard})`);
-  check(await gran.evaluate(() => Sfx.log.includes('dice')), 'the phone rattles the dice when you tap Roll');
+  check(await gran.evaluate(() => !Sfx.log.includes('dice')), "the phone doesn't rattle the dice too (the TV does)");
 
   // Quick game: the first piece to the finish wins.
   await tv.evaluate(() => Host.startGame('snakes-quick'));

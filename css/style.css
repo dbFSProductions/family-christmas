@@ -125,6 +125,11 @@ input { font: inherit; }
 .gamecard.pair .pair-txt { flex: 1; min-width: 0; }
 .gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: column; gap: .25em; }
 .gamecard.pair .pair-btns .btn { padding: .12em .7em; font-size: .85em; }
+/* The TV's voice settings: four speech buttons on one row. */
+.speechbox .btn.small { padding-left: .55em; padding-right: .55em; }
+/* A card across both columns, its buttons in a row (three versions don't fit down the side). */
+.gamecard.pair.wide { grid-column: 1 / -1; }
+.gamecard.pair.wide .pair-btns { flex-direction: row; }
 .gamecard .t { font-weight: 800; font-size: 1.2em; }
 .gamecard .d { color: var(--muted); font-size: .85em; margin-top: .1em; }
 .section-h { font-size: 1em; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: .3em 0; }
@@ -203,7 +208,7 @@ input { font: inherit; }
    TRIV PURS — THE BOARD GAME (the village board)
    ========================================================= */
 .cb { position: relative; flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 1em; }
-.cb-side { flex: none; width: 15em; display: flex; flex-direction: column; gap: .45em; overflow: auto; }
+.cb-side { flex: none; width: 12em; display: flex; flex-direction: column; gap: .45em; overflow: auto; }
 .cb-row { display: flex; align-items: center; gap: .5em; padding: .45em .6em; border-radius: 14px; background: rgba(255,255,255,.06);
   border: 2px solid transparent; flex-wrap: wrap; }
 .cb-row .nm { flex: 1; min-width: 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -211,9 +216,11 @@ input { font: inherit; }
 .cb-row.off { opacity: .5; }
 .cb-row .cb-cherries { flex-basis: 100%; justify-content: flex-start; padding-left: .2em; }
 .cb-side.many { gap: .3em; }
-.cb-side.many .cb-row { flex-wrap: nowrap; padding: .3em .5em; gap: .4em; }
+.cb-side.many .cb-row { padding: .25em .5em; gap: .15em .4em; }
 .cb-side.many .cb-row .token { font-size: .85em; }
-.cb-side.many .cb-row .cb-cherries { flex-basis: auto; padding-left: 0; gap: .2em; font-size: .8em; }
+.cb-side.many .cb-row .cb-cherries { gap: .25em; font-size: .85em; }
+/* The board game's header buttons (letters, categories): narrower, so the words beside them fit. */
+.sl-status .btn.small.tight { padding-left: .55em; padding-right: .55em; }
 .cb-need { color: var(--muted); font-size: .85em; margin-top: .3em; line-height: 1.3; }
 .cb-cherries { display: inline-flex; gap: .3em; align-items: center; }
 .cb-cherries i { width: 1em; height: 1em; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); background: rgba(0,0,0,.25);
@@ -226,7 +233,7 @@ input { font: inherit; }
 .cb-stage .board3d { position: absolute; inset: 0; }
 .cb-stage .board3d canvas { width: 100% !important; height: 100% !important; display: block; }
 .cb-flat { position: absolute; inset: 0; width: 100%; height: 100%; }
-.cb-over { position: absolute; left: 16em; right: 0; top: .7em; display: flex; justify-content: center; pointer-events: none; z-index: 3; }
+.cb-over { position: absolute; left: 13em; right: 0; top: .7em; display: flex; justify-content: center; pointer-events: none; z-index: 3; }
 .cb-callout { max-width: 90%; text-align: center; padding: .45em 1.2em; border-radius: 26px; font-size: 1.45em; font-weight: 900;
   background: rgba(13,27,42,.92); color: var(--text); border: 3px solid var(--c, var(--gold));
   box-shadow: 0 8px 24px rgba(0,0,0,.55); animation: slcallout .28s cubic-bezier(.2,.8,.3,1.2); }

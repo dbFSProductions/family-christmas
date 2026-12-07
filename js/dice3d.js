@@ -212,7 +212,7 @@ const Dice3D = {
    * hold: stay up once it has landed (a phone, until show() or hide() says otherwise);
    * without it, the dice fades out by itself a moment after landing (the TV).
    */
-  roll(id, value, ms = 1100, { hold = false } = {}) {
+  roll(id, value, ms = 1100, { hold = false, stay = this.HOLD } = {}) {
     if (!this.ready || (this.roll_ && this.roll_.id === id)) return;
     if (this.FACES.indexOf(+value) < 0) return;
     const T = this.T, up = new T.Vector3(0, 1, 0);
@@ -232,11 +232,11 @@ const Dice3D = {
     // most STEP ms a frame, so if the computer stalls (an old laptop redrawing the
     // board) the dice slows down for a moment rather than skipping to where it lands.
     // Once it has landed, the pause and fade-out go by the real clock.
-    this.roll_ = { id, value: +value, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0, hold };
+    this.roll_ = { id, value: +value, t: 0, last: 0, ms, final, start, axis, turns, doneAt: 0, hold, stay };
     this.open();
     this.die.visible = false;     // until its first frame, so it doesn't flash where the last roll ended
     // Whatever happens to the frames, never stay up longer than this.
-    if (!hold) this.safety = setTimeout(() => this.stop(), ms * 3 + this.HOLD + 400);
+    if (!hold) this.safety = setTimeout(() => this.stop(), ms * 3 + stay + 400);
     this.kick();
   },
 
@@ -296,7 +296,7 @@ const Dice3D = {
         if (r.last) r.t = Math.min(r.ms, r.t + Math.min(this.STEP, now - r.last));
         r.last = now;
         if (r.t >= r.ms) r.doneAt = now;
-      } else if (!r.hiding && !r.hold && now - r.doneAt > this.HOLD) this.hide();
+      } else if (!r.hiding && !r.hold && now - r.doneAt > (r.stay ?? this.HOLD)) this.hide();
       const there = this.draw(now);
       // A dice that has landed and is held still needs no more frames until something
       // changes (show() and resize draw again). The waiting dice keeps turning.
