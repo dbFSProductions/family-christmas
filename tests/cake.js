@@ -256,7 +256,8 @@ const noWebGL = () => {
   await shot(turn, 'cake-phone-choose7');
   // The 3D board's cost, settled on the choose screen: once with the shadows left alone, once working them out again.
   await sleep(1500);
-  const calls = await G4(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(Board3D.renderer.info.render.calls)))));
+  // The fewest of a few frames, in case one of them happened to redo the shadows (a TV redraw).
+  const calls = await G4(() => new Promise(r => { const seen = []; const f = () => { seen.push(Board3D.renderer.info.render.calls); if (seen.length < 4) requestAnimationFrame(f); else r(Math.min(...seen)); }; requestAnimationFrame(f); }));
   // (the board's own frame runs first, so one frame later the count is that frame's)
   const callsShadow = await G4(() => new Promise(r => { Board3D.shadowsDirty = true; requestAnimationFrame(() => r(Board3D.renderer.info.render.calls)); }));
   console.log(`(3D board: ${calls} draw calls a frame settled, ${callsShadow} when the shadows are redone)`);

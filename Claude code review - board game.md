@@ -36,8 +36,8 @@ Headline: no blockers. Rules, turn handling, authorization and the flat-board fa
 - Script over every square × roll 1–6: never 0 options (so no stuck choose phase), at most 7 (A–H is enough).
 - Data: every row has 5 items, no duplicates, no right answer among the wrong ones; the one "Which of these" question is filtered out. Spot-checked new facts (Teide, Tagus) are correct.
 - Version bump consistent (v42 everywhere; three-board takes board3d.js's ?v). Three r187 MIT banner is present in the vendor file.
-- tests/cake.js has no case for restarting, removing a player or Play again (covered by my ad-hoc scripts here, not in the suite).
-- Tests: cake, snakes, local, azure, eleven all pass, 0 FAIL. e2e.js was not run (needs a PeerJS server; this PR doesn't touch networking).
+- tests/cake.js already checks Play again (fresh pieces, no cherries). It has no case for restarting mid-game or removing a player (covered by ad-hoc scripts here; restarting is now in the suite, see below).
+- Tests: cake, snakes, local, azure, eleven all pass, 0 FAIL. e2e.js was not run at review time (it was run for the fixes, see below).
 
 ---
 
