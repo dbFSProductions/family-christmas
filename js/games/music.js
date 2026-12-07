@@ -5,12 +5,13 @@
  */
 const DECADES = [
   { id: 1960, label: '60s' }, { id: 1970, label: '70s' }, { id: 1980, label: '80s' }, { id: 1990, label: '90s' },
+  { id: 2000, label: '00s' }, { id: 2010, label: '10s' }, { id: 2020, label: '20s' },
 ];
 // Versions to avoid when a proper studio recording is also on the drive.
 const ODD_VERSION_RE = /\b(live|demo|remix|mix|karaoke|instrumental|acoustic|version|edit|cover|tribute|rehearsal|session|take \d|bbc|unplugged|medley|backing track|in the style of)\b/i;
 
 // Folders where the file name alone can't tell us the artist — worth opening the file to check.
-const COMPILATION_PATH_RE = /various|compilation|soundtrack|\bost\b|\bhits\b|now that|best of|greatest|collection|anthology|essential|\b(60|70|80|90)s\b|sixties|seventies|eighties|nineties|christmas|xmas|party/i;
+const COMPILATION_PATH_RE = /various|compilation|soundtrack|\bost\b|\bhits\b|now that|best of|greatest|collection|anthology|essential|\b(60|70|80|90|00|10)s\b|sixties|seventies|eighties|nineties|noughties|christmas|xmas|party/i;
 
 const MusicLibrary = {
   files: [],
@@ -155,7 +156,13 @@ class MusicGame {
     this.round = 0;
     this.rounds = store.get('bdg-music-rounds', 10);
     this.mode = store.get('bdg-music-mode', 'hits');
-    this.decades = store.get('bdg-music-decades', [1960, 1970, 1980, 1990]);
+    this.decades = store.get('bdg-music-decades', DECADES.map(d => d.id));
+    // Saved before the 00s, 10s and 20s were added, with every decade ticked: tick the new
+    // ones too, once (bdg-music-decades2 remembers it's done, so 60s–90s can be chosen again).
+    if (!store.get('bdg-music-decades2', false)) {
+      if (this.decades.join() === '1960,1970,1980,1990') { this.decades = DECADES.map(d => d.id); store.set('bdg-music-decades', this.decades); }
+      store.set('bdg-music-decades2', true);
+    }
     this.startAt = store.get('bdg-music-start', 'intro');
     this.style = store.get('bdg-music-style', 'ladder'); // 'ladder' (½s, 1s, 2s…) | 'classic' (20s clip)
     this.firstClip = store.get('bdg-music-first', 'half'); // 'half' (½ second) | 'one' (1 second)
@@ -352,6 +359,14 @@ class MusicGame {
   }
 
   /* ------------------------- Questions ------------------------- */
+  /* "Which decade?": four decades in a row (from the 1960s to the 2020s), one of them right. */
+  decadeQuestion(year) {
+    const d = Math.floor(year / 10) * 10, lo = Math.max(1960, d - 30), hi = Math.min(1990, d);
+    const start = lo + 10 * Math.floor(Math.random() * ((hi - lo) / 10 + 1));
+    const opts = [0, 1, 2, 3].map(k => `${start + 10 * k}s`);
+    return { type: 'decade', prompt: 'Which decade is this song from?', opts, correct: (d - start) / 10 };
+  }
+
   /* A song from the hit list: wrong answers come from the hit list too, so they're fair and familiar. */
   buildHitQuestion(t) {
     const h = t.hit;
@@ -362,10 +377,7 @@ class MusicGame {
     // too easy to guess without listening, so it's left out there.
     if (y !== 0 && y !== 9 && !this.ladder) types.push('decade');
     const type = pickRandom(types);
-    if (type === 'decade') {
-      const opts = ['1960s', '1970s', '1980s', '1990s'];
-      return { type, prompt: 'Which decade is this song from?', opts, correct: Math.floor((h.year - 1960) / 10) };
-    }
+    if (type === 'decade') return this.decadeQuestion(h.year);
     if (type === 'artist') {
       const artists = [];
       for (const x of shuffle(Hits.list.filter(x => Math.abs(x.year - h.year) <= 4))) {
@@ -399,12 +411,9 @@ class MusicGame {
     if (t.hit) return this.buildHitQuestion(t);
     const same = (a, b) => a.toLowerCase() === b.toLowerCase();
     const types = ['artist', 'artist', 'title', 'title'];
-    if (t.year && t.year >= 1960 && t.year <= 1999 && !t.compilation && !this.ladder) types.push('decade');
+    if (t.year && t.year >= 1960 && t.year <= 2029 && !t.compilation && !this.ladder) types.push('decade');
     const type = pickRandom(types);
-    if (type === 'decade') {
-      const opts = ['1960s', '1970s', '1980s', '1990s'];
-      return { type, prompt: 'Which decade is this song from?', opts, correct: Math.floor((t.year - 1960) / 10) };
-    }
+    if (type === 'decade') return this.decadeQuestion(t.year);
     if (type === 'artist') {
       const artists = [];
       const near = shuffle(pool).sort((a, b) => {
@@ -707,7 +716,7 @@ class MusicGame {
           <div class="stage-title" style="font-size:1.6em;text-align:left">1. Choose your music</div>
           <p>Pick a folder of music on this laptop — the shared music drive on the network works too
             (open it in Finder / File Explorer first so it shows up). MP3, M4A and FLAC files work best.</p>
-          <p class="muted">Pick the top of the whole collection if you like — the game looks for well-known 60s–90s hits
+          <p class="muted">Pick the top of the whole collection if you like — the game looks for well-known hits from the 60s to the 2020s
             and ignores the rest. Your browser may say it will “upload” the files. It won't — the songs never leave this laptop.
             Listing a very big folder can take a minute before anything appears.</p>
           <div class="row">
@@ -736,7 +745,7 @@ class MusicGame {
         `<button class="btn small ${this.decades.includes(d.id) ? 'on' : ''}" data-act="decade" data-val="${d.id}">${this.decades.includes(d.id) ? '✔ ' : ''}${d.label} (${count(d.id)})</button>`).join('');
       body = `
         <div class="box">
-          <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s–90s among
+          <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s to the 2020s among
             <b>${L.files.length.toLocaleString()}</b> music files.</p>
           <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
         </div>

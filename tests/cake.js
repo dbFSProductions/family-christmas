@@ -185,7 +185,7 @@ const noWebGL = () => {
   const tv2 = await page(ctx2);
   await tv2.goto(`${BASE}?host&local&code=FLAT`);
   await waitFor(() => tv2.evaluate(() => Host.netStatus === 'ready'));
-  await join(ctx2, 'FLAT', ['Ann', 'Bob', 'Cat', 'Dan', 'Eve', 'Fred', 'Gail', 'Huw']);
+  await join(ctx2, 'FLAT', ['Grandad', 'Auntie Sue', 'Christopher-John', 'Nan', 'Wwwwwwwwwwwwwwww', 'Lily-Rose Smith', 'Ben', 'Granny Pat']);
   await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 8));
   await tv2.click('[data-act=startGame][data-val=cake]');
   check(await waitFor(() => tv2.evaluate(() => Board3D.state === 'failed'), 20000), 'no WebGL: the 3D board gives up');
@@ -200,6 +200,11 @@ const noWebGL = () => {
     await sleep(200);
     const fit = await tv2.evaluate(() => { const s = document.querySelector('.cb-side'), m = document.querySelector('.host main'); return s.scrollHeight <= s.clientHeight + 1 && m.scrollHeight <= m.clientHeight + 2; });
     check(fit, `8 players, ${w}×${h}: the side panel and board fit`);
+    const cut = await tv2.evaluate(() => [...document.querySelectorAll('.cb-row')].filter(r => {
+      const n = r.querySelector('.nm'), c = r.querySelector('.cb-cherries').getBoundingClientRect(), b = r.getBoundingClientRect();
+      return n.scrollWidth > n.clientWidth + 1 || c.right > b.right + 1;
+    }).map(r => r.querySelector('.nm').textContent));
+    check(!cut.length, `…every name and all six slice dots show (${cut.join(', ') || 'none cut'})`);
     await shot(tv2, `cake-tv-8-${w}`);
   }
 
@@ -243,6 +248,9 @@ const noWebGL = () => {
   await G4(() => Host.onAction(HOST_ACTOR, 'menu'));
   await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
   check(await rollNow(), '…and so does the first roll of the same game started again');
+  check(await waitFor(() => G4(() => Host.game.phase === 'choose')), '…(choosing)');
+  await sleep(1200);
+  check(await G4(() => Dice3D.cv.classList.contains('on')), 'the dice stays on the TV for a while after it lands, so everyone sees the number');
   check(await G4(() => Host.game.listId === 'cake-quick' && Host.game.gameId !== 'cake-quick'), "…(the host keeps the game's own id)");
   // From a lane square next to the road, a 6 reaches 7 squares: on a laptop, a letter key picks one.
   await waitFor(() => G4(() => Host.game.phase === 'choose'));
@@ -270,6 +278,42 @@ const noWebGL = () => {
   await waitFor(() => G4(() => Host.game.phase !== 'moving'), 8000);
   await sleep(1500);
   await shot(tv4, 'cake-tv-after-move');
+
+  // "Rules & scores": the TV speaks everything but the questions, which the phones say to read out.
+  const ctx5 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  await ctx5.addInitScript(() => { localStorage.setItem('bdg-speech', '"rules"'); });
+  const tv5 = await page(ctx5);
+  await tv5.goto(`${BASE}?host&local&code=RULE`);
+  await waitFor(() => tv5.evaluate(() => Host.netStatus === 'ready'));
+  await tv5.evaluate(() => { window.__said = []; Speech.say = t => window.__said.push([].concat(t).join(' ')); });
+  const [cal, dee] = await join(ctx5, 'RULE', ['Cal', 'Dee']);
+  await waitFor(() => tv5.evaluate(() => Host.activePlayers().length === 2));
+  check(await tv5.evaluate(() => /Rules &amp; scores|Rules & scores/.test(document.querySelector('[data-act=speech][data-val=rules]')?.textContent || '') && document.querySelector('[data-act=speech][data-val=rules]').classList.contains('gold')), 'the TV menu has a "Rules & scores" speech setting');
+  await tv5.click('[data-act=startGame][data-val=cake-quick]');
+  await waitFor(() => tv5.evaluate(() => Host.game.phase === 'roll'), 9000);
+  check(await tv5.evaluate(() => /board game/.test(window.__said.join(' '))), 'rules & scores: the TV still explains the game');
+  await tv5.evaluate(() => { Host.game.nextDice = [6]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await waitFor(() => tv5.evaluate(() => Host.game.phase === 'choose'));
+  await tv5.evaluate(() => Host.onAction(HOST_ACTOR, 'go', String(Host.game.opts.findIndex(o => o.node === 'r0'))));
+  await waitFor(() => tv5.evaluate(() => Host.game.phase === 'question'), 8000);
+  check(await tv5.evaluate(() => window.__said.some(t => /slice of cake/.test(t)) && !window.__said.some(t => t.includes(Host.game.q.q))), "…says whose question it is, but doesn't read the question");
+  const reader = (await tv5.evaluate(() => Host.players.find(p => p.pid !== Host.game.turnPid).name)) === 'Cal' ? cal : dee;
+  check(await waitFor(() => reader.evaluate(() => /Read this out to/.test(document.body.innerText))), '…and the other phone says to read it out');
+  await tv5.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
+  check(await tv5.evaluate(() => Speech.readsQuestions() === false && (Speech.question('What is 2 + 2?'), !window.__said.some(t => t.includes('2 + 2')))), 'Speech.question stays quiet in this setting');
+
+  // The Music Quiz waits for its rules to be read out before the first question.
+  await tv5.evaluate(() => { window.__busy = true; Speech.busy = () => window.__busy; });
+  await tv5.evaluate(() => Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz-hard'));
+  await sleep(4500);
+  check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (buzz in): no question while the rules are still being read');
+  await tv5.evaluate(() => { window.__busy = false; });
+  check(await waitFor(() => tv5.evaluate(() => Host.game.phase !== 'intro'), 2000), '…and the first question follows once they finish');
+  await tv5.evaluate(() => { window.__busy = true; Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); });
+  await sleep(4500);
+  check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (pick from 4): no question while the rules are still being read');
+  await tv5.evaluate(() => { window.__busy = false; });
+  check(await waitFor(() => tv5.evaluate(() => Host.game.phase !== 'intro'), 2000), '…and the first question follows once they finish');
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   await browser.close();

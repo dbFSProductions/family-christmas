@@ -22,13 +22,18 @@ class MusicQuizGame {
     this.round = 0;
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
     this.order = Array.from({ length }, (_, i) => MUSIC_QUIZ_DECADES[(start + i) % MUSIC_QUIZ_DECADES.length].id);
-    Speech.say(`Music Quiz! ${length} questions from the sixties to the nineties.`
-      + (hard ? ' Buzz-in rules: answers are hidden. Buzz first and give the first letter for three points. Wrong or too slow loses one, and you sit out that question. If nobody gets it, everyone else picks from the four answers for one point.' : ''));
-    this.introTimer = setTimeout(() => { if (this.h.game === this) this.ask(); }, Speech.mode === 'off' ? 0 : 3000);
+    // The rules, a phrase at a time; the first question waits until they've been read out.
+    Speech.say([`Music Quiz! ${length} questions from the sixties to the nineties.`, ...(hard ? [
+      'Buzz-in rules. The answers are hidden.',
+      'Buzz first, and give the first letter, for three points.',
+      'Wrong, or too slow, loses one point, and you sit out that question.',
+      'If nobody gets it, everyone else picks from the four answers, for one point.',
+    ] : [])], { gap: 500 });
+    this.introTimer = Speech.afterSpeech(() => { if (this.h.game === this) this.ask(); }, { min: Speech.mode === 'off' ? 0 : 3000, max: 35000 });
     this.phase = 'intro';
   }
 
-  destroy() { clearTimeout(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); }
+  destroy() { clearInterval(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); }
 
   scoreFor(pid) { return this.scores[pid] || 0; }
   decade(id) { return MUSIC_QUIZ_DECADES.find(d => d.id === id); }
@@ -71,7 +76,10 @@ class MusicQuizGame {
 
   read() {
     const text = `Question ${this.round + 1}. ${this.q.q}`;
-    if (this.phase === 'blind') Speech.question(text + ' ... Buzz if you know it!', null);
+    if (this.phase === 'blind') {
+      if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
+      else Speech.say('Buzz if you know it!');   // you read the question yourselves
+    }
     else Speech.question(text, this.q.opts);
   }
 

@@ -91,7 +91,7 @@ class CakeGame {
   constructor(host, need = 6) {
     this.need = need;    // cake slices needed before the final question: 3 (quick) or 6 (full)
     this.h = host;
-    this.title = need === 6 ? 'Triv Purs — board game' : 'Triv Purs — board game, quick';
+    this.title = need === 6 ? 'Triv Purs Board Game' : 'Triv Purs Board Game — quick';
     this.pos = {};       // pid -> square id
     this.won = {};       // pid -> category indexes won
     this.phase = 'intro';
@@ -298,7 +298,7 @@ class CakeGame {
     const k = this.cat(c), who = this.name(this.turnPid);
     const lead = kind === 'final' ? `${intro} Final question for ${who}, for the win!`
       : kind === 'cake' ? `${who}, for the ${k.name} slice of cake!` : `${k.name} question for ${who}!`;
-    Speech.say(`${lead.trim()} ${this.q.q}`);
+    Speech.say(Speech.readsQuestions() ? `${lead.trim()} ${this.q.q}` : lead.trim());   // or one of you reads it out
     this.h.update();
   }
 
@@ -395,7 +395,7 @@ class CakeGame {
     if (!turn) return '<div class="sl-status">Waiting for players…</div>';
     const die = this.dice && !['roll', 'rolling'].includes(this.phase) ? `<span class="sl-mini">${dieSvg(this.dice)}</span>` : '';
     let text = '', btns = '';
-    const catBtns = act => TRIVIA_CATEGORIES.map((c, i) => `<button class="btn small" data-act="${act}" data-val="${i}" title="${esc(c.name)}">${c.icon}</button>`).join('');
+    const catBtns = act => TRIVIA_CATEGORIES.map((c, i) => `<button class="btn small tight" data-act="${act}" data-val="${i}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     if (this.phase === 'roll') {
       text = this.again ? 'roll again!' : 'tap 🎲 Roll on your phone';
       btns = '<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>';
@@ -403,7 +403,7 @@ class CakeGame {
     else if (this.phase === 'choose' && this.auto) text = `going to ${esc(this.what(this.opts[0].node))}…`;
     else if (this.phase === 'choose') {
       text = 'pick a letter';
-      btns = this.opts.map((o, i) => `<button class="btn small" data-act="go" data-val="${i}">${o.letter}</button>`).join('') + '<button class="btn small" data-act="skip">Skip</button>';
+      btns = this.opts.map((o, i) => `<button class="btn small tight" data-act="go" data-val="${i}">${o.letter}</button>`).join('') + '<button class="btn small" data-act="skip">Skip</button>';
     } else if (this.phase === 'pickcat') {
       text = 'choosing a category';
       btns = catBtns('pickcat');
@@ -471,8 +471,10 @@ class CakeGame {
       Board3D.attach(stage);
       Board3D.sync(this.boardState());
     }
-    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100);
-    else Dice3D.hide();   // the dice has done its job: the letters on the board matter now
+    // Once it lands, the dice stays up for a couple of seconds (into choosing) so
+    // everyone can see the number, then fades by itself. Moving on hides it at once.
+    if (this.phase === 'rolling' && Dice3D.ready) Dice3D.roll(this.rollId(), this.dice, 1100, { stay: 2400 });
+    else if (this.phase !== 'choose') Dice3D.hide();
     clearInterval(this.dieTimer);
     if (!document.querySelector('.sl-die.rolling')) return;
     this.dieTimer = setInterval(() => {
@@ -506,7 +508,7 @@ class CakeGame {
     if (this.phase === 'intro') return { kind: 'message', emoji: '🍰', head: 'Triv Purs: the board game', text: 'Get ready to roll…' };
     if (this.phase === 'over') return this.h.overView(this.winners, p, 'Answered the final question in the market square.');
     if (this.phase === 'question') {
-      const c = this.cat(this.q.cat), tvReads = Speech.mode !== 'off';
+      const c = this.cat(this.q.cat), tvReads = Speech.readsQuestions();
       const what = this.q.kind === 'final' ? 'final question' : this.q.kind === 'cake' ? `question for the ${c.name} slice` : `${c.name} question`;
       if (me) {
         return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}!`, text: tvReads

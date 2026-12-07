@@ -18,7 +18,7 @@ class TriviaGame {
     this.h = host;
     this.target = target;
     this.hard = hard;
-    this.title = hard ? 'Triv Purs — buzz in' : 'Triv Purs';
+    this.title = hard ? 'Triv Purs Questions Only — buzz in' : 'Triv Purs Questions Only';
     this.wedges = {};   // pid -> [catId] cheeses won, in the order won
     this.catPts = {};   // pid -> { catId: points }
     this.points = {};   // pid -> total points (only used to break a tie)
@@ -34,7 +34,7 @@ class TriviaGame {
     const N = TriviaGame.NEED;
     Speech.say(hard
       ? `Triv Purs, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
-      : `Triv Purs! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`);
+      : `Triv Purs! Each right answer scores 2 points in that category, and ${N} points wins its cheese. First to ${target === 6 ? 'all six' : target} cheeses wins. ${this.chooserName()}, choose a category.`, { finish: true });   // a quick pick waits for the rules, rather than cutting them off
   }
 
   destroy() { clearTimeout(this.revealTimer); this.buzz?.destroy(); }
@@ -101,7 +101,10 @@ class TriviaGame {
 
   readQuestion() {
     const text = `${this.cat(this.q.cat).name}. ${this.q.q}`;
-    if (this.phase === 'blind') Speech.question(text + ' ... Buzz if you know it!', null);
+    if (this.phase === 'blind') {
+      if (Speech.readsQuestions()) Speech.question(text + ' ... Buzz if you know it!', null);
+      else Speech.say('Buzz if you know it!');   // you read the question yourselves
+    }
     else Speech.question(text, this.q.opts);
   }
 
