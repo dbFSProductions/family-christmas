@@ -18,6 +18,7 @@ const GAME_LIST = [
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
     card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
+  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10) },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
     card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },

@@ -23,21 +23,28 @@ class MusicQuizGame {
     const start = Math.floor(Math.random() * MUSIC_QUIZ_DECADES.length);
     this.order = Array.from({ length }, (_, i) => MUSIC_QUIZ_DECADES[(start + i) % MUSIC_QUIZ_DECADES.length].id);
     // The rules, a phrase at a time; the first question waits until they've been read out.
-    Speech.say([`Music Quiz! ${length} questions from the sixties to the two thousands.`, ...(hard ? [
-      'Buzz-in rules. The answers are hidden.',
-      'Buzz first, and give the first letter, for three points.',
-      'Wrong, or too slow, loses one point, and you sit out that question.',
-      'If nobody gets it, everyone else picks from the four answers, for one point.',
-    ] : [])], { gap: 500 });
+    Speech.say(this.introLines(), { gap: 500 });
     this.introTimer = Speech.afterSpeech(() => { if (this.h.game === this) this.ask(); }, { min: Speech.mode === 'off' ? 0 : 3000, max: 35000 });
     this.phase = 'intro';
     // How many questions' songs are in the music folder (js/quizsongs.js), for the intro screen.
     // Songs are a bonus: if anything about them goes wrong, the quiz still starts.
     try {
       this.songsReady = QuizSongs.ready();
-      this.songCount = this.songsReady ? QuizSongs.count(Object.values(MUSIC_QUIZ).flat()) : 0;
+      this.songCount = this.songsReady ? this.countSongs() : 0;
     } catch (e) { console.warn('Music Quiz songs are off', e); this.songsReady = false; this.songCount = 0; }
   }
+
+  /* What the TV says before the first question. */
+  introLines() {
+    return [`Music Quiz! ${this.length} questions from the sixties to the two thousands.`, ...(this.hard ? [
+      'Buzz-in rules. The answers are hidden.',
+      'Buzz first, and give the first letter, for three points.',
+      'Wrong, or too slow, loses one point, and you sit out that question.',
+      'If nobody gets it, everyone else picks from the four answers, for one point.',
+    ] : [])];
+  }
+  countSongs() { return QuizSongs.count(Object.values(MUSIC_QUIZ).flat()); }
+  songTrack() { return QuizSongs.trackFor(this.q.q, this.answerText()); }
 
   destroy() { clearInterval(this.introTimer); clearTimeout(this.timer); this.buzz?.destroy(); this.stopSong(); }
 
@@ -45,7 +52,7 @@ class MusicQuizGame {
   playSong() {
     this.stopSong();
     let track = null;
-    try { track = QuizSongs.trackFor(this.q.q, this.answerText()); } catch (e) { console.warn('Music Quiz song lookup failed', e); }
+    try { track = this.songTrack(); } catch (e) { console.warn('Music Quiz song lookup failed', e); }
     if (!track) return;
     this.songTimer = Speech.afterSpeech(() => {
       if (this.h.game === this && this.phase === 'reveal') QuizSongs.play(track);
@@ -118,7 +125,7 @@ class MusicQuizGame {
       else this.buzz.letter(p.pid, value);
     } else if (action === 'answer' && this.phase === 'question' && !p.host && this.canPick(p.pid)) {
       const v = +value;
-      if (v >= 0 && v < 4) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
+      if (v >= 0 && v < this.q.opts.length) { this.answers[p.pid] = v; this.h.update(); this.maybeReveal(); }
     } else if (!p.host && action !== 'next') return; // the rest are TV buttons
     else if (action === 'reread' && (this.phase === 'question' || this.phase === 'blind')) this.read(true);
     else if (action === 'showOptions' && this.phase === 'blind') this.endBlind();
@@ -167,13 +174,15 @@ class MusicQuizGame {
     this.h.update();
   }
 
+  answerSpeech() { return `The answer is ${this.answerText()}.`; }
+
   /* What the TV says at the answer: who scored what, and who's in the lead. */
   scoreSpeech() {
     const name = pid => this.h.player(pid)?.name || 'Someone';
     const winner = this.buzz?.winner;
     const right = this.h.players.filter(p => this.results[p.pid]?.correct && this.results[p.pid]?.picked).map(p => p.name);
     const lost = this.h.players.filter(p => this.deltas?.[p.pid] < 0).map(p => p.name);
-    let s = `The answer is ${this.answerText()}.`;
+    let s = this.answerSpeech();
     if (winner) s += ` ${name(winner)} buzzed in for 3 points!`;
     if (right.length) s += ` ${listNames(right)} ${right.length > 1 ? 'get a point each' : 'gets a point'}.`;
     if (!winner && !right.length) s += ' Nobody got that one!';
@@ -198,7 +207,7 @@ class MusicQuizGame {
       this.winners = topScorers(this.scores, this.h.players.map(p => p.pid));
       this.h.finishGame(this.winners);
       const names = this.winners.map(pid => this.h.player(pid)?.name);
-      Speech.say(names.length ? `${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} the Music Quiz!` : 'Game over!');
+      Speech.say(names.length ? `${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} ${this.title}!` : 'Game over!');
       this.h.update();
       return;
     }
@@ -219,23 +228,36 @@ class MusicQuizGame {
     return '';
   }
 
-  renderHost() {
-    if (this.phase === 'intro') {
-      return `<div class="confetti" style="margin-top:2em">🎤🎸🎹</div>
+  /* The TV before the first question. */
+  introHtml() {
+    return `<div class="confetti" style="margin-top:2em">🎤🎸🎹</div>
         <div class="winner">Music Quiz</div>
         <div class="stage-sub">${this.length} questions from the 60s, 70s, 80s, 90s and 2000s. Answer on your device.</div>
         <div class="stage-sub muted">${this.songsReady
           ? `🎵 After each answer, a bit of the song plays if it's in your music folder (${this.songCount} of the ${Object.values(MUSIC_QUIZ).flat().length} questions have their song there).`
           : '🎵 To hear the songs after the answers, choose your music folder in Name That Tune first.'}</div>`;
-    }
+  }
+
+  bannerHtml() {
+    const d = this.decade(this.q.dec);
+    return `<span class="cat-banner" style="background:${d.color}">${d.icon} ${esc(d.name)}</span>`;
+  }
+  questionHtml() { return `<div class="question-text">${esc(this.q.q)}</div>`; }
+  factHtml() { return ''; }
+  phoneTitle() {
+    const d = this.decade(this.q.dec);
+    return `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`;
+  }
+
+  renderHost() {
+    if (this.phase === 'intro') return this.introHtml();
     if (this.phase === 'blind') {
-      const d = this.decade(this.q.dec);
       return `
         <div class="row" style="justify-content:center">
-          <span class="cat-banner" style="background:${d.color}">${d.icon} ${esc(d.name)}</span>
+          ${this.bannerHtml()}
           <span class="muted">Question ${this.round + 1} of ${this.length}</span>
         </div>
-        <div class="question-text">${esc(this.q.q)}</div>
+        ${this.questionHtml()}
         ${this.buzz.tvHtml()}
         <div class="actions">
           <button class="btn" data-act="reread">🔊 Read again</button>
@@ -243,7 +265,6 @@ class MusicQuizGame {
         </div>`;
     }
     if (this.phase === 'question' || this.phase === 'reveal') {
-      const d = this.decade(this.q.dec);
       const revealing = this.phase === 'reveal';
       const tiles = this.q.opts.map((o, i) => {
         const st = ANSWER_STYLES[i];
@@ -264,9 +285,10 @@ class MusicQuizGame {
         const st = ANSWER_STYLES[this.q.correct];
         const who = this.h.players.filter(p => this.answers[p.pid] === this.q.correct).map(tokenHtml).join('');
         return `
-          <div class="reveal-top"><span class="cat-banner" style="background:${d.color}">${d.icon} ${esc(d.name)}</span>
+          <div class="reveal-top">${this.bannerHtml()}
             <div class="reveal-q">${esc(this.q.q)} <span class="muted">(${this.round + 1} of ${this.length})</span></div></div>
           <div class="reveal-ans small" style="background:${st.color};color:${st.text}">${esc(`${st.sym} ${this.answerText()}`)}<span class="who">${who}</span></div>
+          ${this.factHtml()}
           ${this.buzz ? this.buzz.revealHtml('+3') : ''}
           ${typeof QuizSongs !== 'undefined' && QuizSongs.playing ? `<div class="stage-sub">🎵 Now playing: ${esc(QuizSongs.playing.title)} — ${esc(QuizSongs.playing.artist)}</div>` : ''}
           ${this.boardHtml()}
@@ -274,10 +296,10 @@ class MusicQuizGame {
       }
       return `
         <div class="row" style="justify-content:center">
-          <span class="cat-banner" style="background:${d.color}">${d.icon} ${esc(d.name)}</span>
+          ${this.bannerHtml()}
           <span class="muted">Question ${this.round + 1} of ${this.length}</span>
         </div>
-        <div class="question-text">${esc(this.q.q)}</div>
+        ${this.questionHtml()}
         <div class="answers">${tiles}</div>
         ${footer}`;
     }
@@ -330,17 +352,15 @@ class MusicQuizGame {
 
   /* ------------------------- Phones ------------------------- */
   viewFor(p) {
-    if (this.phase === 'intro') return { kind: 'message', emoji: '🎤', head: 'Music Quiz', text: 'Get ready…' };
+    if (this.phase === 'intro') return { kind: 'message', emoji: this.emoji || '🎤', head: this.title, text: 'Get ready…' };
     if (this.phase === 'blind') {
-      const d = this.decade(this.q.dec);
-      return this.buzz.phoneView(p, { title: `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`, prompt: this.q.q, prize: '+3 if right' });
+      return this.buzz.phoneView(p, { title: this.phoneTitle(), prompt: this.q.q, prize: '+3 if right' });
     }
     if (this.phase === 'question') {
       if (!this.canPick(p.pid)) return this.buzz.sitOutView(p.pid);
-      const d = this.decade(this.q.dec);
       return {
         kind: 'choice',
-        title: `${d.icon} ${d.name} · ${this.round + 1} of ${this.length}`,
+        title: this.phoneTitle(),
         prompt: this.q.q,
         layout: 'grid',
         action: 'answer',
