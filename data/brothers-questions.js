@@ -18,6 +18,7 @@ const BROTHERS_QUIZ = [
   ['The Blues Brothers', 'brothers', 'no', "Jake and Elwood were John Belushi and Dan Aykroyd, who weren't related.", { duo: true }],
   ['The Doobie Brothers', 'brothers', 'no', "Not a brother among them. 'Doobie' was slang for something they liked to smoke."],
   ['The Allman Brothers Band', 'brothers', 'some', 'Duane and Gregg Allman were brothers. The rest of the band were not.'],
+  ['The Bee Gees', 'brothers', 'yes', 'Barry, Robin and Maurice Gibb were brothers, born on the Isle of Man.'],
   ['The Jackson 5', 'brothers', 'yes', 'Jackie, Tito, Jermaine, Marlon and Michael were all Jackson brothers.'],
   ['The Osmonds', 'brothers', 'yes', 'Alan, Wayne, Merrill, Jay and Donny were all Osmond brothers. Little Jimmy was another one.'],
   ['Jonas Brothers', 'brothers', 'yes', 'Kevin, Joe and Nick Jonas are real brothers.'],
