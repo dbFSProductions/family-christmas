@@ -174,6 +174,8 @@ class MusicQuizGame {
     this.h.update();
   }
 
+  winName() { return 'the Music Quiz'; }
+  answersClass() { return ''; }
   answerSpeech() { return `The answer is ${this.answerText()}.`; }
 
   /* What the TV says at the answer: who scored what, and who's in the lead. */
@@ -207,7 +209,7 @@ class MusicQuizGame {
       this.winners = topScorers(this.scores, this.h.players.map(p => p.pid));
       this.h.finishGame(this.winners);
       const names = this.winners.map(pid => this.h.player(pid)?.name);
-      Speech.say(names.length ? `${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} ${this.title}!` : 'Game over!');
+      Speech.say(names.length ? `${listNames(names)} ${names.length > 1 ? 'win' : 'wins'} ${this.winName()}!` : 'Game over!');
       this.h.update();
       return;
     }
@@ -300,7 +302,7 @@ class MusicQuizGame {
           <span class="muted">Question ${this.round + 1} of ${this.length}</span>
         </div>
         ${this.questionHtml()}
-        <div class="answers">${tiles}</div>
+        <div class="answers ${this.answersClass()}">${tiles}</div>
         ${footer}`;
     }
     return `

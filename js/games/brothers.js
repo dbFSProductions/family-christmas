@@ -47,6 +47,9 @@ class BrothersGame extends MusicQuizGame {
     };
   }
 
+  winName() { return this.title; }
+  answersClass() { return this.q.opts.length === 3 ? 'bnb-three' : ''; }
+
   read(force = false) {
     const w = this.q.word;
     Speech.question(`Number ${this.round + 1}. ${this.q.band}. ${BrothersGame.cap(w)}? ... Not ${w}?`, null, null, force);

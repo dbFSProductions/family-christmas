@@ -88,6 +88,8 @@ const speechStub = () => {
     }
     await tv.click('[data-act=next]');
   }
+  check(await tv.evaluate(() => MusicQuizGame.prototype.winName() === 'the Music Quiz'), 'the Music Quiz still says "wins the Music Quiz"');
+  check(await tv.evaluate(() => !document.querySelector('.answers.bnb-three') || Host.game.q.opts.length === 3), 'only Brothers Not Brothers lays 3 answers out in a row');
   check(new Set(bands).size === 10, 'ten different bands in one game');
   check(sawThree || sawTwo, `groups get 3 buttons, pairs get 2 (saw 3: ${sawThree}, saw 2: ${sawTwo})`);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'over')), 'the game ends after 10 bands');

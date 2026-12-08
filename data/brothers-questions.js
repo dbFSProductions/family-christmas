@@ -38,8 +38,8 @@ const BROTHERS_QUIZ = [
   ['Oasis', 'brothers', 'some', 'Liam and Noel Gallagher are brothers, as everyone knows. The rest of the band are not.'],
   ['The Kinks', 'brothers', 'some', 'Ray and Dave Davies are brothers, and fought like it.'],
   ['Spandau Ballet', 'brothers', 'some', 'Gary and Martin Kemp are brothers. Tony Hadley and the others are not.'],
-  ['AC/DC', 'brothers', 'some', 'Malcolm and Angus Young were brothers. The rest of the band were not.'],
-  ['Van Halen', 'brothers', 'some', 'Eddie and Alex Van Halen were brothers. The rest of the band were not.'],
+  ['AC/DC', 'brothers', 'some', 'Malcolm and Angus Young were brothers. Their nephew Stevie later took over from Malcolm.'],
+  ['Van Halen', 'brothers', 'some', "Eddie and Alex Van Halen were brothers. The singers weren't related, but Eddie's son Wolfgang later played bass."],
   ['INXS', 'brothers', 'some', 'Andrew, Jon and Tim Farriss are brothers. Michael Hutchence was not related.'],
   // ---- Sisters ----
   ['Scissor Sisters', 'sisters', 'no', "Not sisters, and not all women: Jake Shears and Ana Matronic weren't related."],
