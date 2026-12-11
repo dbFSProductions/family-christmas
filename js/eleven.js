@@ -24,7 +24,8 @@ const ELEVEN_MOODS = [
 const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
   storeKey: 'bdg-eleven', // settings: { key, voice, mood }; voices: [{ name (the voice id), label, preview }]
 
-  configured() { return !!this.settings?.key; },
+  configured() { return this.viaFamily() || !!this.settings?.key; },
+  ensure() { if (!this.settings) this.settings = { key: '', voice: '', mood: '' }; return this.settings; },
 
   /* No "...": ElevenLabs reads it as a hesitation and can make an "err" or "aoah" noise.
      Plain punctuation instead, where a piece has no ending of its own: a comma if the
@@ -94,7 +95,9 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     this.status = 'Checking your ElevenLabs key…';
     Host.update?.();
     try {
-      const r = await fetch(`${ELEVEN_API}/voices`, { headers: { 'xi-api-key': this.settings.key } });
+      const fam = this.viaFamily();
+      this.ensure();
+      const r = await fetch(fam ? `${Family.url()}/eleven/voices` : `${ELEVEN_API}/voices`, { headers: this.auth({ 'xi-api-key': this.settings.key }) });
       if (!r.ok) throw new Error(await this.problem(r));
       const list = (await r.json()).voices || [];
       const british = v => /brit|english|uk/i.test(v.labels?.accent || '');
@@ -109,7 +112,8 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
       if (!this.voices.length) throw new Error('This ElevenLabs account has no voices.');
       this.ok = true;
       this.failedAt = 0;
-      this.status = `Connected (${this.voices.length} voices)`;
+      this.told = false;
+      this.status = fam ? `Connected with your family pass (${this.voices.length} voices)` : `Connected (${this.voices.length} voices)`;
     } catch (e) {
       this.ok = false;
       this.failedAt = Date.now();
@@ -123,8 +127,18 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
   speed() { return Math.min(1.2, Math.max(0.7, Math.round(Speech.rate / 0.92 * 100) / 100)); },
 
   fetchAudio(text) {
+    this.ensure();
     const mood = this.mood();
     const key = `${this.settings.voice}|${ELEVEN_MODEL}|${mood.stability}|${this.speed()}|${text}`;
+    // With a family pass the Worker adds the key and the model; it just needs the words.
+    if (this.viaFamily()) {
+      return this.cached(key, signal => fetch(`${Family.url()}/eleven/speak/${encodeURIComponent(this.settings.voice)}`, {
+        signal,
+        method: 'POST',
+        headers: { ...Family.headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, stability: mood.stability, speed: this.speed() }),
+      }), r => this.problem(r));
+    }
     return this.cached(key, signal => fetch(`${ELEVEN_API}/text-to-speech/${encodeURIComponent(this.settings.voice)}`, {
       signal,
       method: 'POST',

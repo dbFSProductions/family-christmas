@@ -7,7 +7,7 @@
 
   $('#app').innerHTML = `
     <div class="landing">
-      <h1>🎄 Barnes Family Games</h1>
+      <h1>🎄 ${esc(familyTitle())}</h1>
       <div class="choices">
         <button class="choice" id="goHost"><span class="big">📺</span>This is the TV screen
           <small>Use this on the laptop plugged into the TV</small></button>

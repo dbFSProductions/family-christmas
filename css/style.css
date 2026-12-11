@@ -709,3 +709,16 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .dice3d-on .player .pdie.huge { opacity: 0; }
 /* The 3D dice lands on the roll button's own dice (see Dice3D.AIM): hide the flat one under it. */
 .dice3d-on .player .rollbtn .pdie { opacity: 0; animation: none; }
+
+/* Family pass (js/family.js): whose games these are, and today's voice allowance. */
+.familybox { margin-top: 1em; }
+.familybox .fam-line { font-size: .8em; margin-top: .3em; }
+.familybox .fam-line.warn { color: var(--gold); font-weight: 700; }
+/* "ElevenLabs used up: Azure takes over", across the top of the TV for a few seconds. */
+#notice {
+  position: fixed; top: .6em; left: 50%; transform: translate(-50%, -150%); z-index: 50;
+  max-width: min(46em, 92vw); padding: .6em 1.1em; border-radius: 12px;
+  background: #1b2b3f; color: #fff; border: 2px solid var(--gold); box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+  font-weight: 700; text-align: center; opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none;
+}
+#notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }

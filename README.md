@@ -29,7 +29,7 @@ There are **no countdown timers**. Each question waits until everyone has answer
 - **🎙️ ElevenLabs voices (optional, just for fun):** on the TV menu press **🎙️ ElevenLabs**. Paste an **API key** from the *API Keys* page of your ElevenLabs account (if you restrict the key, let it use **Text to Speech** and read **Voices**) and press **Save**. Then choose a voice: **◀ ▶** plays each voice's own sample clip, which uses none of your allowance, and **🔊 Test** reads a line in it. **Mood** goes from *Calm* to *Over the top* (less steady, more dramatic). ElevenLabs' speeds only go from 0.7× to 1.2×, so **🎤 Game show** is 1.2× here.
   - **Where the key lives:** only in that laptop's browser, the same as the Azure key.
   - **Where the text goes:** the TV laptop sends each bit of text it reads out to ElevenLabs.
-  - **If ElevenLabs fails** (including when the month's allowance runs out), the game switches to the laptop's own voice and says why on the TV menu.
+  - **If ElevenLabs fails** (including when the month's allowance runs out), the game switches to the Azure voice if Azure is set up too, otherwise to the laptop's own voice. A message across the top of the TV says so, and the TV menu says why.
   - **Cost:** the free plan has a small monthly allowance (about 10,000 credits when this was written; check your account page). A whole day of questions may well use it up, so keep Azure or the laptop voice as the backup. The game uses the *Multilingual v2* model, because the cheaper *Flash* model reads years badly; to make the allowance go twice as far, change `ELEVEN_MODEL` in `js/eleven.js` to `eleven_flash_v2_5`. Free accounts can use ElevenLabs' standard voices, not the Voice Library ones.
 - On a laptop you can answer with the keyboard: keys **1–4** (or **A–D**). **Enter** presses the big button.
 - Phones are kept awake during the game. If one drops off the Wi-Fi it reconnects by itself and carries on.
@@ -59,6 +59,36 @@ The TV laptop needs to stay on this page; don't close the tab. If it does get cl
 MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser on the TV laptop. Chrome can't play Apple Lossless files, so if a lot of songs get skipped, use Safari.
 
 The hit list is in `data/hits-1.js` to `data/hits-5.js` (`hits-5.js` is 2000 onwards, with full years such as `2003 Title`). Add a line there if a family favourite is missing. For some artists **every song** you have counts, not just their hits: the Beatles and the main Motown and Stax artists (labels aren't stored in music files, so they're listed by artist). That list is `data/hit-artists.js`; add or remove artists freely. Live recordings, takes, demos, the Anthology and BBC sessions are left out, each artist's other songs are thinned to about 20 at a time so they don't take over a game, and they never get the "Which decade?" question, as many files carry a remaster year.
+
+## Sharing the games with other families
+Anyone can play: send them the games link, and their TV laptop and phones work just as yours do. To also share **your Azure and ElevenLabs voices** without handing out your keys, give each family a **family pass**:
+
+- They type the pass on their TV once (**🎟️ Family pass** on the TV menu). The games become **the Smith Family Games**: on the TV, on the phones (the QR code carries the name) and in the welcome the TV reads out.
+- The TV then reads with ElevenLabs. Each family has a **daily allowance** you choose. When the ElevenLabs allowance is used up, the **Azure** voice takes over; if Azure's runs out too (or Azure stops working), the **laptop's own voice** does. A message across the top of the TV says when this happens, and **⚙️ Settings** shows how much is left, or that they've reached today's ElevenLabs limit. The allowances start again at midnight (GMT).
+- Once a pass is in, the voice settings are tucked away behind **⚙️ Settings** in the TV's top bar, which also has **Sign out**.
+- The keys stay in your **voice Worker**, a small program on Cloudflare (free plan) that reads the lines out for them. The pass is kept only in that family's TV laptop browser. Their questions go to your Worker, then to Azure or ElevenLabs.
+
+### Setting up the voice Worker (once)
+The Worker is in the `worker/` folder. You need a free Cloudflare account and Node.js.
+
+1. In a terminal, in the `worker` folder: `npx wrangler login`. Check `AZURE_REGION` in `worker/wrangler.toml` is your Speech resource's region.
+2. Add your keys as **secrets** (never put them in a file): run `npx wrangler secret put AZURE_KEY` and paste the key; then the same for `ELEVEN_KEY`.
+3. Add the families, also as a secret: `npx wrangler secret put FAMILIES` and paste a list like this (all on one line is fine):
+   ```json
+   [{ "name": "Barnes", "pass": "jingle-otter-velvet-42", "eleven": 20000, "azure": 200000 },
+    { "name": "Smith",  "pass": "plum-lantern-crisp-17",  "eleven": 5000,  "azure": 100000 }]
+   ```
+   - `name` is what the games are called: "Smith" makes **the Smith Family Games**.
+   - `pass` is their password. Use a few random words and a number, at least 6 characters, and a different one for each family.
+   - `eleven` and `azure` are how many **characters a day** they can use of each voice; `0` means none. As a very rough guide, a quick game reads out a few thousand characters (questions, scores and rules), and a long one more. Leave out `eleven` and `azure` to get 5,000 and 100,000.
+4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
+5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and update the version (see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
+
+**To add or change a family**, or **to stop a pass working**, run `npx wrangler secret put FAMILIES` again with the new list. Nothing else changes. To see how much a family has used, look at ⚙️ Settings on their TV.
+
+**Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is about one family's day of questions, so set the daily `eleven` numbers with your plan in mind. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
+
+The family name also shows on a phone's join screen once it has joined (or opened the QR link). A phone's Home Screen icon stays *Barnes Games*, as that name is fixed in `manifest.webmanifest`.
 
 ## What it needs
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.

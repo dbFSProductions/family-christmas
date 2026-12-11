@@ -35,7 +35,8 @@ const Host = {
   _pending: false,
 
   start() {
-    document.title = 'Barnes Family Games — TV';
+    Family.init();
+    document.title = `${familyTitle()} — TV`;
     const saved = store.get('bdg-host', null);
     this.code = (PARAMS.get('code') || saved?.code || makeCode()).toUpperCase();
     this.players = (saved?.players || []).map(p => ({ ...p, connected: false, lastSeen: 0 }));
@@ -47,6 +48,7 @@ const Host = {
     Speech.onVoices = () => { if (!this.game) this.update(); };
     AzureVoice.init();
     ElevenVoice.init();
+    Family.refresh();
     Awake.init();
     // Full screen or a resized window: let the game re-fit its layout (e.g. the quiz board).
     let fitTimer;
@@ -85,7 +87,8 @@ const Host = {
   joinUrl() {
     const base = location.href.split('#')[0].split('?')[0];
     const extra = (LOCAL_MODE ? '&local' : '') + (PARAMS.get('peerserver') ? '&peerserver=' + PARAMS.get('peerserver') : '');
-    return `${base}?join=${this.code}${extra}`;
+    const fam = Family.on() ? '&fam=' + encodeURIComponent(familyName()) : '';
+    return `${base}?join=${this.code}${extra}${fam}`;
   },
 
   /* ------------------------- Players ------------------------- */
@@ -226,7 +229,7 @@ const Host = {
       let view = !p.appVersion ? this.updateView() : this.game ? this.game.viewFor(p) : this.lobbyView(p);
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
-      view = { ...view, appVersion: APP_VERSION, me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
+      view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
       // A countdown's time left changes every moment: on its own it's no reason to send
       // the screen again (and redraw the phone), but whenever the screen is sent it goes
       // with the time left at that moment.
@@ -293,6 +296,10 @@ const Host = {
           if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
+        case 'settings': this.settingsOpen = !this.settingsOpen; this.update(); return;
+        case 'familyOut':
+          if (!(await Dialog.confirm(`Sign out of the ${familyTitle()} on this laptop? The TV goes back to its own voice.`, 'Sign out'))) return;
+          Family.signOut(); this.signedOut(); return;
         case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = Object.create(null); this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
@@ -306,13 +313,13 @@ const Host = {
       }
       if (e.target.id === 'azureStylePick') {
         AzureVoice.setStyle(e.target.value);
-        Speech.say('Welcome to the Barnes Family Games! Here comes your next question.', { force: true });
+        Speech.say(`Welcome to the ${familyTitle()}! Here comes your next question.`, { force: true });
         e.target.blur();
         this.update();
       }
       if (e.target.id === 'elevenMoodPick') {
         ElevenVoice.setMood(e.target.value);
-        Speech.say('Welcome to the Barnes Family Games! Here comes your next question.', { force: true });
+        Speech.say(`Welcome to the ${familyTitle()}! Here comes your next question.`, { force: true });
         e.target.blur();
         this.update();
       }
@@ -334,8 +341,16 @@ const Host = {
       if (e.target.id === 'azRegion') this.azureDraft = { ...this.azureDraft, region: e.target.value };
       if (e.target.id === 'azKey') this.azureDraft = { ...this.azureDraft, key: e.target.value };
       if (e.target.id === 'elKey') this.elevenDraft = e.target.value;
+      if (e.target.id === 'famPass') this.familyDraft = e.target.value;
     });
     app.addEventListener('submit', async e => {
+      if (e.target.id === 'familyForm') {
+        e.preventDefault();
+        document.activeElement?.blur();
+        if (await Family.signIn($('#famPass').value)) this.signedIn();
+        this.update();
+        return;
+      }
       if (e.target.id === 'elevenForm') {
         e.preventDefault();
         document.activeElement?.blur();
@@ -364,6 +379,51 @@ const Host = {
       }
     });
   },
+
+  /* A family pass was accepted: their name on everything, the shared voices on
+     (ElevenLabs if their pass has it, otherwise Azure), and the settings tucked away. */
+  signedIn() {
+    this.familyDraft = '';
+    this.settingsOpen = false;
+    this.azureEditing = this.elevenEditing = false;
+    for (const c of Speech.clouds()) { c.stop(); c.clearCache(); c.failedAt = 0; c.ensure(); if (c.configured()) c.loadVoices(); }
+    Speech.setEngine(Family.allows('eleven') ? 'eleven' : Family.allows('azure') ? 'azure' : Speech.engine);
+    document.title = `${familyTitle()} — TV`;
+    this.lastViews.clear();
+    Speech.say(`Welcome to the ${familyTitle()}!`, { force: true });
+    this.update();
+  },
+
+  /* Signed out (or the pass stopped working): back to this laptop's own voice. */
+  signedOut() {
+    Speech.stop();
+    for (const c of Speech.clouds()) { c.clearCache(); c.voices = []; c.ok = false; if (c.configured()) c.loadVoices(); }
+    if (!Speech.clouds().some(c => c.engine === Speech.engine && c.configured())) Speech.setEngine('browser');
+    this.settingsOpen = true;
+    document.title = `${familyTitle()} — TV`;
+    this.lastViews.clear();
+    this.update();
+  },
+
+  /* A short message across the top of the TV (e.g. "ElevenLabs used up: Azure takes over"),
+     outside #app so a redraw doesn't wipe it. Only on the TV: spoken, it would talk over a question. */
+  notice(text) {
+    let el = document.getElementById('notice');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'notice';
+      el.setAttribute('role', 'status');
+      el.addEventListener('click', () => el.classList.remove('show'));
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => el.classList.remove('show'), 12000);
+  },
+
+  /* The voice settings show until a family has signed in with a pass; then behind ⚙️. */
+  settingsShown() { return !Family.on() || !!this.settingsOpen; },
 
   /* ◀ ▶ next to the voice list: move to the next voice and hear it straight away. */
   stepVoice(dir) {
@@ -428,12 +488,13 @@ const Host = {
       ? `${this.game.headerHtml?.() || ''}<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">🎄 ${this.game?.headerHtml ? '' : 'Barnes Family Games '}<span class="ver-inline">${APP_VERSION}</span></div>
+      <div class="brand">🎄 ${this.game?.headerHtml ? '' : esc(familyTitle()) + ' '}<span class="ver-inline">${APP_VERSION}</span></div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
+        ${!this.game && Family.on() ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice and your family pass">⚙️ Settings</button>` : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen">⛶</button>
       </div>`;
   },
@@ -476,6 +537,7 @@ const Host = {
           <div>and enter the code</div>
           <div class="code">${esc(this.code)}</div>
           </div>
+          ${this.settingsShown() ? `${this.familyHtml()}
           <div class="speechbox">
             <div class="section-h row" style="justify-content:space-between">The TV's voice
               <span class="row" style="gap:.4em">${this.engineHtml()}</span></div>
@@ -483,7 +545,7 @@ const Host = {
               ${speechBtn('off', '🔇 Off')}${speechBtn('rules', '🗣️ Rules &amp; scores')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 + answers')}
             </div>
             ${this.voiceHtml()}
-          </div>
+          </div>` : ''}
         </div>
         <div>
           <div class="section-h row" style="justify-content:space-between">Players
@@ -511,6 +573,38 @@ const Host = {
     }).join('');
   },
 
+  /* The family pass: a box to type it in, or (signed in) whose it is and what's left today. */
+  familyHtml() {
+    const F = Family;
+    if (!F.available()) return '';
+    if (!F.on()) {
+      return `
+        <div class="speechbox familybox">
+          <div class="section-h">🎟️ Family pass</div>
+          <form id="familyForm" class="azure-form" autocomplete="off">
+            <input id="famPass" type="password" placeholder="Your family pass" value="${esc(this.familyDraft ?? '')}" spellcheck="false" ${F.busy ? 'disabled' : ''}>
+            <button class="btn small primary" type="submit" ${F.busy ? 'disabled' : ''}>Sign in</button>
+          </form>
+          <div class="muted voice-tip ${F.status && !F.busy ? 'warn' : ''}">${F.status ? esc(F.status) + ' ' : ''}Been given a pass? It puts your family’s name on the games and gives the TV a natural voice. It’s kept only in this laptop’s browser.</div>
+        </div>`;
+    }
+    const n = x => x.toLocaleString('en-GB');
+    const line = (k, icon, title, instead) => {
+      const u = F.usage[k];
+      if (!u.limit) return '';
+      if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached today’s limit of ${title} voices, so ${instead} is reading instead. It starts again after midnight (GMT).</div>`;
+      return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters used today.</div>`;
+    };
+    return `
+      <div class="speechbox familybox">
+        <div class="section-h row" style="justify-content:space-between">🎟️ Signed in as the ${esc(F.name)} family
+          <span class="row" style="gap:.4em"><button class="btn small" data-act="familyOut">Sign out</button>
+          <button class="btn small gold" data-act="settings">✓ Done</button></span></div>
+        ${line('eleven', '🎙️', 'ElevenLabs', 'the Azure voice')}
+        ${line('azure', '☁️', 'Azure', 'the laptop’s voice')}
+      </div>`;
+  },
+
   voiceHtml() {
     const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
     if (Speech.engine === 'azure') return this.azureHtml(rateBtn);
@@ -522,8 +616,10 @@ const Host = {
   /* Where the voices come from: this laptop, Azure (js/azure.js) or ElevenLabs (js/eleven.js). */
   engineHtml() {
     const b = (v, label, title) => `<button class="btn small ${Speech.engine === v ? 'gold' : ''}" data-act="engine" data-val="${v}" title="${title}">${label}</button>`;
-    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', 'Natural voices from your Azure account') +
-      b('eleven', '🎙️ ElevenLabs', 'Characterful voices from your ElevenLabs account');
+    // With a family pass that doesn't include ElevenLabs (and no key of your own), there's no ElevenLabs.
+    const eleven = !Family.on() || ElevenVoice.configured();
+    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', Family.on() ? 'Natural voices, with your family pass' : 'Natural voices from your Azure account') +
+      (eleven ? b('eleven', '🎙️ ElevenLabs', Family.on() ? 'Characterful voices, with your family pass' : 'Characterful voices from your ElevenLabs account') : '');
   },
 
   azureHtml(rateBtn) {
@@ -559,8 +655,8 @@ const Host = {
         <button class="btn small" data-act="testVoice">🔊 Test</button>
         ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
       </div>
-      <div class="muted voice-tip mood-row ${A.ok ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
-        <button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button></div>`;
+      <div class="muted voice-tip mood-row ${A.ok && !A.limitReached() ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
+        ${A.viaFamily() ? '' : '<button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button>'}</div>`;
   },
 
   elevenHtml(rateBtn) {
@@ -586,12 +682,12 @@ const Host = {
         <button class="btn small" data-act="testVoice">🔊 Test</button>
         ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
       </div>
-      <div class="muted voice-tip mood-row ${E.ok ? '' : 'warn'}">
+      <div class="muted voice-tip mood-row ${E.ok && !E.limitReached() ? '' : 'warn'}">
         <label for="elevenMoodPick" class="mood-l">Mood</label>
         <select id="elevenMoodPick" title="Lower is more expressive">
           ${ELEVEN_MOODS.map(m => `<option value="${m.id}" ${m.id === mood ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
         </select><span>${esc(E.status)}</span>
-        <button class="linkbtn small" data-act="elevenEdit">Change key</button><button class="linkbtn small" data-act="elevenForget">Forget key</button></div>`;
+        ${E.viaFamily() ? '' : '<button class="linkbtn small" data-act="elevenEdit">Change key</button><button class="linkbtn small" data-act="elevenForget">Forget key</button>'}</div>`;
   },
 
   laptopVoiceHtml(rateBtn) {
