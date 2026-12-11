@@ -297,6 +297,7 @@ const noWebGL = () => {
   await waitFor(() => tv5.evaluate(() => Host.activePlayers().length === 2));
   await tv5.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   check(await tv5.evaluate(() => /Rules &amp; scores|Rules & scores/.test(document.querySelector('[data-act=speech][data-val=rules]')?.textContent || '') && document.querySelector('[data-act=speech][data-val=rules]').classList.contains('gold')), 'the TV menu has a "Rules & scores" speech setting');
+  await tv5.click('.lobby-right [data-act=settings]'); // ✓ Done: back to the games
   await tv5.click('[data-act=startGame][data-val=cake-quick]');
   await waitFor(() => tv5.evaluate(() => Host.game.phase === 'roll'), 9000);
   check(await tv5.evaluate(() => /board game/.test(window.__said.join(' '))), 'rules & scores: the TV still explains the game');

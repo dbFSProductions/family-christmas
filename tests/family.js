@@ -74,7 +74,7 @@ function wav() {
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('#hostHeader [data-act=settings]')), 'the voice settings aren\'t on the games menu: they\'re behind ⚙️ Settings');
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox')), 'no Worker address: ⚙️ Settings has the voice settings but no family pass box');
-  await tv.click('.speechbox [data-act=settings]');
+  await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
   check(await tv.evaluate(() => document.title === 'Barnes Family Games — TV'), 'and it\'s still the Barnes Family Games');
 
@@ -135,7 +135,7 @@ function wav() {
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
-  await tv.click('.speechbox [data-act=settings]');
+  await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done tucks them away again');
 
   // A reload remembers it all.
@@ -144,7 +144,7 @@ function wav() {
   check(await tv.evaluate(() => Family.on() && !document.querySelector('.speechbox') && document.title.startsWith('Smith')), 'after a reload: still the Smiths, settings still tucked away');
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached today’s limit of ElevenLabs voices')), 'and settings still say the ElevenLabs limit is reached');
-  await tv.click('.speechbox [data-act=settings]');
+  await tv.click('.lobby-right [data-act=settings]');
 
   // Azure stops working too: the laptop's voice.
   azureDown = true;

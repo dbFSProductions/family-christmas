@@ -527,25 +527,20 @@ const Host = {
     const players = this.players.length
       ? this.players.map(p => `
           <div class="p ${p.connected ? '' : 'off'}">
-            ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
-            ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
-            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Young player' : 'Young player?'}</button>
+            ${tokenHtml(p)}<span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
+            ${this.trophyCount(p) ? `<span class="trophies" title="Games won">🏆${this.trophyCount(p)}</span>` : ''}
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱<span class="lbl"> ${p.easy ? 'Young player' : 'Young player?'}</span></button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')
       : '<div class="muted">Scan the code with each phone, laptop or iPad to join.</div>';
     const speechBtn = (v, label) => `<button class="btn small ${Speech.mode === v ? 'gold' : ''}" data-act="speech" data-val="${v}">${label}</button>`;
-    return `
-      <div class="lobby">
-        <div>
-          <div class="joinbox">
-          <div class="section-h">Scan to join</div>
-          <div class="qr" id="qr"></div>
-          <div style="margin-top:.6em">or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, ''))}</span></div>
-          <div>and enter the code</div>
-          <div class="code">${esc(this.code)}</div>
-          </div>
-          ${this.settingsShown() ? `${this.familyHtml()}
+    // Left: the QR code, with the players under it (scrolling if there are lots).
+    // Right: the games, or ⚙️ Settings while that's open.
+    const right = this.settingsShown() ? `
+          <div class="section-h row" style="justify-content:space-between">⚙️ Settings
+            <button class="btn small gold" data-act="settings">✓ Done</button></div>
+          ${this.familyHtml()}
           <div class="speechbox">
             <div class="section-h row" style="justify-content:space-between">The TV's voice
               <span class="row" style="gap:.4em">${this.engineHtml()}</span></div>
@@ -553,17 +548,31 @@ const Host = {
               ${speechBtn('off', '🔇 Off')}${speechBtn('rules', '🗣️ Rules &amp; scores')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 + answers')}
             </div>
             ${this.voiceHtml()}
-            <div class="row" style="justify-content:flex-end;margin-top:.5em"><button class="btn small gold" data-act="settings">✓ Done</button></div>
-          </div>` : ''}
-        </div>
-        <div>
-          <div class="section-h row" style="justify-content:space-between">Players
-            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</div>
-          <div class="players-list ${this.players.length > 4 ? 'two' : ''}">${players}</div>
+          </div>` : `
           <div class="section-h">Choose a game</div>
           <div class="games">
             ${this.gameCardsHtml()}
+          </div>`;
+    return `
+      <div class="lobby ${this.settingsShown() ? 'settings-open' : ''}">
+        <div class="lobby-left">
+          <div class="joinbox">
+            <div class="qr" id="qr"></div>
+            <div class="join-txt">
+              <div class="section-h">Scan to join</div>
+              <div>or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, '').replace(/^https:\/\//, '').replace(/\/$/, '')).replace(/\//g, '/<wbr>')}</span></div>
+              <div>and enter the code</div>
+              <div class="code">${esc(this.code)}</div>
+            </div>
           </div>
+          <div class="playersbox">
+            <div class="section-h row" style="justify-content:space-between">Players${this.players.length ? ` (${this.players.length})` : ''}
+              <span class="row" style="gap:.6em">${this.players.length ? '<span class="easy-key">🌱 = young player</span>' : ''}
+              ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</span></div>
+            <div class="players-list">${players}</div>
+          </div>
+        </div>
+        <div class="lobby-right">${right}
         </div>
       </div>`;
   },
