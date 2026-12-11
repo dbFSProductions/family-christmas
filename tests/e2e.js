@@ -106,6 +106,7 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   check(await tv.evaluate(() => !Host.game && window.__said.length === 0), 'leaving a quiz during the reveal countdown says nothing: ' + JSON.stringify(await tv.evaluate(() => window.__said)));
 
   /* 5. Long speech is split up */
+  await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   await tv.click('[data-act=speech][data-val=all]');
   await tv.click('[data-act=startGame][data-val=bluff-5]');
   for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }

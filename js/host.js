@@ -177,6 +177,7 @@ const Host = {
   startGame(id) {
     const def = GAME_LIST.find(g => g.id === id);
     if (!def) return;
+    this.settingsOpen = false;
     Speech.stop();
     this.game?.destroy?.();
     this.game = null;
@@ -428,8 +429,8 @@ const Host = {
     this.noticeTimer = setTimeout(() => el.classList.remove('show'), 12000);
   },
 
-  /* The voice settings show until a family has signed in with a pass; then behind ⚙️. */
-  settingsShown() { return !Family.on() || !!this.settingsOpen; },
+  /* The voice settings (and the family pass) are kept off the games menu, behind ⚙️ Settings. */
+  settingsShown() { return !!this.settingsOpen; },
 
   /* ◀ ▶ next to the voice list: move to the next voice and hear it straight away. */
   stepVoice(dir) {
@@ -500,7 +501,7 @@ const Host = {
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
-        ${!this.game && Family.on() ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice and your family pass">⚙️ Settings</button>` : ''}
+        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice${Family.available() ? ' and your family pass' : ''}">⚙️ Settings</button>` : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen">⛶</button>
       </div>`;
   },
@@ -514,7 +515,7 @@ const Host = {
       const waiting = this.game?.chipWaiting ? this.game.chipWaiting(p) : false;
       const trophies = !this.game && this.trophyCount(p) ? ` <span title="Games won">🏆${this.trophyCount(p)}</span>` : '';
       return `<div class="chip ${p.connected ? '' : 'off'} ${waiting ? 'waiting' : ''}">
-        ${tokenHtml(p)} <span>${esc(p.name)}</span>${p.easy && this.game?.easyQuestions ? ' <span title="Easier questions">🌱</span>' : ''}${trophies}
+        ${tokenHtml(p)} <span>${esc(p.name)}</span>${p.easy && this.game?.easyQuestions ? ' <span title="Young player: easier questions">🌱</span>' : ''}${trophies}
         ${extra}
         ${score != null ? `<span class="score">${score}</span>` : ''}
         ${status ? `<span class="status ${String(status).startsWith('−') ? 'neg' : ''}">${status}</span>` : ''}
@@ -528,7 +529,7 @@ const Host = {
           <div class="p ${p.connected ? '' : 'off'}">
             ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
             ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
-            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Easier questions' : 'Easier?'}</button>
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Young player' : 'Young player?'}</button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')
@@ -552,6 +553,7 @@ const Host = {
               ${speechBtn('off', '🔇 Off')}${speechBtn('rules', '🗣️ Rules &amp; scores')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 + answers')}
             </div>
             ${this.voiceHtml()}
+            <div class="row" style="justify-content:flex-end;margin-top:.5em"><button class="btn small gold" data-act="settings">✓ Done</button></div>
           </div>` : ''}
         </div>
         <div>
@@ -605,8 +607,7 @@ const Host = {
     return `
       <div class="speechbox familybox">
         <div class="section-h row" style="justify-content:space-between">🎟️ Signed in as the ${esc(F.name)} family
-          <span class="row" style="gap:.4em"><button class="btn small" data-act="familyOut">Sign out</button>
-          <button class="btn small gold" data-act="settings">✓ Done</button></span></div>
+          <button class="btn small" data-act="familyOut">Sign out</button></div>
         ${line('eleven', '🎙️', 'ElevenLabs', 'the Azure voice')}
         ${line('azure', '☁️', 'Azure', 'the laptop’s voice')}
       </div>`;

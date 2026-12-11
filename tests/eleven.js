@@ -49,6 +49,7 @@ function wav() {
   const tv = await ctx.newPage();
   tv.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
   await tv.goto(`${BASE}?host&local&code=ELVN`);
+  await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   await tv.click('[data-act=engine][data-val=eleven]');
   check(await tv.evaluate(() => !!document.querySelector('#elevenForm')), 'choosing ElevenLabs asks for the key');
   await tv.fill('#elKey', 'BADKEY');
@@ -109,6 +110,7 @@ function wav() {
 
   // Reload: remembered.
   await tv.reload();
+  await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => ElevenVoice.ok && !!document.querySelector('#elevenVoicePick') && ElevenVoice.settings.mood === 'wild')), 'after a reload the key, voice and mood are remembered');
   check(await tv.evaluate(() => !AzureVoice.active()), 'Azure stays off while ElevenLabs is chosen');
 

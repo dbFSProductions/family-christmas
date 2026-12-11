@@ -71,10 +71,15 @@ function wav() {
 
   // Without a Worker address (as on the live site until it's set up), nothing changes.
   await tv.goto(`${BASE}?host&local&code=FAMS`);
-  check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox') && !document.querySelector('[data-act=settings]')), 'no Worker address: no family pass box, voice settings as before');
+  check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('#hostHeader [data-act=settings]')), 'the voice settings aren\'t on the games menu: they\'re behind ⚙️ Settings');
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox')), 'no Worker address: ⚙️ Settings has the voice settings but no family pass box');
+  await tv.click('.speechbox [data-act=settings]');
+  check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
   check(await tv.evaluate(() => document.title === 'Barnes Family Games — TV'), 'and it\'s still the Barnes Family Games');
 
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=${WORKER}`);
+  await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => !!document.querySelector('#familyForm') && !!document.querySelector('.speechbox:not(.familybox)')), 'with a Worker: the family pass box shows above the voice settings');
 
   await tv.fill('#famPass', 'wrong-pass');
@@ -125,21 +130,21 @@ function wav() {
   check(await waitFor(async () => said(mark, 'azure').length === 1), 'the next line goes straight to Azure');
   check(said(mark, 'eleven').length === 0 && await tv.evaluate(() => window.__notices === 0), '... without trying ElevenLabs again or another notice');
 
-  await tv.click('[data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached today’s limit of ElevenLabs voices')), 'settings say the daily ElevenLabs limit has been reached');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
-  await tv.click('.familybox [data-act=settings]');
+  await tv.click('.speechbox [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done tucks them away again');
 
   // A reload remembers it all.
   await tv.reload();
   await waitFor(() => tv.evaluate(() => Family.usage.azure.used > 0));
   check(await tv.evaluate(() => Family.on() && !document.querySelector('.speechbox') && document.title.startsWith('Smith')), 'after a reload: still the Smiths, settings still tucked away');
-  await tv.click('[data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached today’s limit of ElevenLabs voices')), 'and settings still say the ElevenLabs limit is reached');
-  await tv.click('.familybox [data-act=settings]');
+  await tv.click('.speechbox [data-act=settings]');
 
   // Azure stops working too: the laptop's voice.
   azureDown = true;
@@ -157,7 +162,7 @@ function wav() {
   check(await waitFor(async () => said(mark, 'eleven').length === 1), 'the next day ElevenLabs reads again');
 
   // Signing out.
-  await tv.click('[data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   await tv.click('[data-act=familyOut]');
   await tv.click('[data-dlg="1"]');
   check(await waitFor(() => tv.evaluate(() => !Family.on() && document.title === 'Barnes Family Games — TV' && !!document.querySelector('#familyForm'))), 'signing out goes back to the Barnes Family Games');

@@ -49,6 +49,7 @@ function wav() {
   tv.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
   tv.on('dialog', d => d.accept());
   await tv.goto(`${BASE}?host&local&code=AZUR`);
+  await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   await tv.click('[data-act=engine][data-val=azure]');
   check(await tv.evaluate(() => !!document.querySelector('#azureForm')), 'choosing Azure asks for the key and region');
   await tv.fill('#azKey', 'BADKEY');
@@ -83,6 +84,7 @@ function wav() {
   check(await tv.evaluate(() => !document.querySelector('#azureStylePick') && !AzureVoice.settings.style), "a voice without moods hides the list and drops the mood");
   // Reload: the key is remembered.
   await tv.reload();
+  await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => AzureVoice.ok && !!document.querySelector('#azureVoicePick'))), 'after a reload the key and voice are remembered');
   // Azure fails mid-game: the laptop voice takes over.
   ttsWorks = false;
