@@ -114,6 +114,8 @@ input { font: inherit; }
 .players-list .p .dot { width: .7em; height: .7em; border-radius: 50%; background: var(--good); }
 .players-list .p.off .dot { background: #777; }
 .players-list .p .x { background: transparent; color: var(--muted); font-size: .9em; }
+.players-list .p .easy { flex: none; font-size: .7em; }
+.players-list .p .easy:not(.gold) { opacity: .55; }
 .games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em; }
 .gamecard {
   background: var(--panel2); border-radius: var(--radius); padding: .5em .9em; text-align: left;

@@ -50,6 +50,7 @@ class SnakesGame {
     this.need = need;   // pieces at the finish to win: 1 (quick) or 2 (full)
     this.h = host;
     this.title = need === 1 ? 'Snakes & Questions — quick' : 'Snakes & Questions';
+    this.easyQuestions = true;   // players with 🌱 easier questions get the easier bank (see draw)
     this.pieces = {};    // pid -> [pos, pos]; 1 = start, 50 = finished
     this.phase = 'intro';
     this.dice = null;
@@ -311,9 +312,9 @@ class SnakesGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  draw(catId) {
-    const all = TRIVIA_QUESTIONS[catId];
-    const key = 'bdg-used-' + catId;
+  /* The question bank follows the player answering (🌱 easier questions or not). */
+  draw(catId, easy = false) {
+    const { all, key } = triviaBank(catId, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
     const ok = i => !/\b(of these|following)\b/i.test(all[i][0]);
@@ -326,7 +327,7 @@ class SnakesGame {
   }
 
   ask(catId) {
-    this.q = this.draw(catId);
+    this.q = this.draw(catId, !!this.h.player(this.turnPid)?.easy);
     this.phase = 'question';
     const c = this.cat(catId), who = this.name(this.turnPid);
     this.msg = '';

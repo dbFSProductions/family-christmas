@@ -92,6 +92,7 @@ class CakeGame {
     this.need = need;    // cake slices needed before the final question: 3 (quick) or 6 (full)
     this.h = host;
     this.title = need === 6 ? 'Triv Purs Board Game' : 'Triv Purs Board Game — quick';
+    this.easyQuestions = true;   // players with 🌱 easier questions get the easier bank (see draw)
     this.pos = {};       // pid -> square id
     this.won = {};       // pid -> category indexes won
     this.phase = 'intro';
@@ -279,8 +280,9 @@ class CakeGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  draw(i) {
-    const id = this.cat(i).id, all = TRIVIA_QUESTIONS[id], key = 'bdg-used-' + id;
+  /* The question bank follows the player answering (🌱 easier questions or not). */
+  draw(i, easy = false) {
+    const { all, key } = triviaBank(this.cat(i).id, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
     const ok = n => !/\b(of these|following)\b/i.test(all[n][0]);
@@ -293,7 +295,7 @@ class CakeGame {
   }
 
   ask(c, kind, intro = '') {
-    this.q = { ...this.draw(c), kind };
+    this.q = { ...this.draw(c, !!this.h.player(this.turnPid)?.easy), kind };
     this.phase = 'question';
     const k = this.cat(c), who = this.name(this.turnPid);
     const lead = kind === 'final' ? `${intro} Final question for ${who}, for the win!`
