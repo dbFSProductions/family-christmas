@@ -534,21 +534,13 @@ const Host = {
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')
       : '<div class="muted">Scan the code with each phone, laptop or iPad to join.</div>';
-    // One column for up to 4 players, two for up to 8, three after that. In two or three,
-    // the 🌱 switch is just the 🌱 (gold when on), so each player stays on one line.
-    const cols = this.players.length > 8 ? 3 : this.players.length > 4 ? 2 : 1;
     const speechBtn = (v, label) => `<button class="btn small ${Speech.mode === v ? 'gold' : ''}" data-act="speech" data-val="${v}">${label}</button>`;
-    return `
-      <div class="lobby ${this.settingsShown() ? 'settings-open' : ''}">
-        <div>
-          <div class="joinbox">
-          <div class="section-h">Scan to join</div>
-          <div class="qr" id="qr"></div>
-          <div style="margin-top:.6em">or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, ''))}</span></div>
-          <div>and enter the code</div>
-          <div class="code">${esc(this.code)}</div>
-          </div>
-          ${this.settingsShown() ? `${this.familyHtml()}
+    // Left: the QR code, with the players under it (scrolling if there are lots).
+    // Right: the games, or ⚙️ Settings while that's open.
+    const right = this.settingsShown() ? `
+          <div class="section-h row" style="justify-content:space-between">⚙️ Settings
+            <button class="btn small gold" data-act="settings">✓ Done</button></div>
+          ${this.familyHtml()}
           <div class="speechbox">
             <div class="section-h row" style="justify-content:space-between">The TV's voice
               <span class="row" style="gap:.4em">${this.engineHtml()}</span></div>
@@ -556,18 +548,31 @@ const Host = {
               ${speechBtn('off', '🔇 Off')}${speechBtn('rules', '🗣️ Rules &amp; scores')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 + answers')}
             </div>
             ${this.voiceHtml()}
-            <div class="row" style="justify-content:flex-end;margin-top:.5em"><button class="btn small gold" data-act="settings">✓ Done</button></div>
-          </div>` : ''}
-        </div>
-        <div>
-          <div class="section-h row" style="justify-content:space-between">Players
-            <span class="row" style="gap:.6em">${cols > 1 ? '<span class="easy-key">🌱 = young player (easier questions)</span>' : ''}
-            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</span></div>
-          <div class="players-list ${cols === 3 ? 'two three' : cols === 2 ? 'two' : ''}">${players}</div>
+          </div>` : `
           <div class="section-h">Choose a game</div>
           <div class="games">
             ${this.gameCardsHtml()}
+          </div>`;
+    return `
+      <div class="lobby ${this.settingsShown() ? 'settings-open' : ''}">
+        <div class="lobby-left">
+          <div class="joinbox">
+            <div class="qr" id="qr"></div>
+            <div class="join-txt">
+              <div class="section-h">Scan to join</div>
+              <div>or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, '').replace(/^https:\/\//, '').replace(/\/$/, '')).replace(/\//g, '/<wbr>')}</span></div>
+              <div>and enter the code</div>
+              <div class="code">${esc(this.code)}</div>
+            </div>
           </div>
+          <div class="playersbox">
+            <div class="section-h row" style="justify-content:space-between">Players${this.players.length ? ` (${this.players.length})` : ''}
+              <span class="row" style="gap:.6em">${this.players.length ? '<span class="easy-key">🌱 = young player</span>' : ''}
+              ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</span></div>
+            <div class="players-list">${players}</div>
+          </div>
+        </div>
+        <div class="lobby-right">${right}
         </div>
       </div>`;
   },

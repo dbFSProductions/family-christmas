@@ -102,9 +102,35 @@ input { font: inherit; }
 .host .actions .btn { font-size: 1.15em; }
 
 /* Lobby */
-.lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 2em; align-items: start; }
-/* With the settings closed the left side is just the QR code: the games get the room. */
-.lobby:not(.settings-open) { grid-template-columns: minmax(0, .75fr) minmax(0, 1.55fr); }
+/* Left: the QR code, and the players under it filling the rest of the height (scrolling
+   if there are lots). Right: the games, or ⚙️ Settings while it's open. */
+.lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 2em; flex: 1; min-height: 0; }
+.lobby-left { display: flex; flex-direction: column; min-height: 0; }
+.lobby-left .joinbox { flex: none; }
+.lobby-right { min-height: 0; overflow-y: auto; }
+.playersbox { flex: 1; min-height: 6em; display: flex; flex-direction: column; margin-top: 1em; }
+.playersbox .players-list { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 0; padding-right: .3em; scrollbar-width: thin; scrollbar-color: #48688c transparent; }
+.playersbox .players-list::-webkit-scrollbar { width: 8px; }
+.playersbox .players-list::-webkit-scrollbar-thumb { background: #48688c; border-radius: 4px; }
+.lobby-right .speechbox:first-of-type { margin-top: 0; }
+/* The QR code beside the join text, so the players get the height. */
+.lobby-left .joinbox { display: flex; align-items: center; gap: 1.2em; text-align: center; padding: .8em 1em; }
+.lobby-left .joinbox .qr { flex: none; }
+.lobby-left .joinbox .join-txt { flex: 1; min-width: 0; font-size: .85em; }
+.lobby-left .joinbox .join-txt .section-h { letter-spacing: .08em; }
+.lobby-left .joinbox .code { font-size: 2.5em; line-height: 1.1; letter-spacing: .1em; }
+.lobby-left .joinbox .qr img, .lobby-left .joinbox .qr svg { width: 8em; height: 8em; }
+.lobby-left .joinbox .url { word-break: normal; overflow-wrap: anywhere; }
+/* Compact player rows; the 🌱 switch is just the 🌱 (gold when on), with a key in the heading. */
+.playersbox .players-list .p { font-size: 1em; padding: .1em .6em; gap: .5em; }
+.playersbox .players-list .p .token { width: 1.6em; height: 1.6em; font-size: .85em; }
+.playersbox .easy .lbl { display: none; }
+.easy-key { font-size: .75em; letter-spacing: normal; text-transform: none; color: var(--muted); }
+/* The games have the whole right side now: full-size cards. */
+.lobby .lobby-right .gamecard { padding: .5em 1em; }
+.lobby .lobby-right .gamecard .t { font-size: 1.25em; }
+.lobby .lobby-right .gamecard .d { font-size: .9em; }
+.lobby .lobby-right .games { gap: .6em; }
 .joinbox { background: var(--panel); border-radius: var(--radius); padding: 1.2em; text-align: center; }
 .joinbox .qr { background: #fff; padding: .6em; border-radius: 12px; display: inline-block; line-height: 0; }
 .joinbox .qr img, .joinbox .qr svg { width: 11em; height: 11em; display: block; }
@@ -329,7 +355,8 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   .pbtn { font-size: 1em; }
 }
 @media (max-width: 900px) {
-  .lobby { grid-template-columns: 1fr; }
+  .lobby { grid-template-columns: 1fr; flex: none; }
+  .lobby-right, .playersbox .players-list { overflow: visible; }
 }
 
 /* ---------- Cheeses (Triv Purs) ---------- */
@@ -732,14 +759,8 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
 
-/* Player list on the TV menu: one line per player, however many there are and however
-   long their names (a long one ends in "…"). Two or three columns: the 🌱 switch is just 🌱. */
-.players-list .p { min-width: 0; }
+/* Player list on the TV menu: one line per player, however long their name (it ends in "…"). */
+.players-list .p { min-width: 0; flex: none; }
 .players-list .p .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .players-list .p .trophies { flex: none; white-space: nowrap; }
 .players-list .p .dot, .players-list .p .x { flex: none; }
-.players-list.two .p { gap: .45em; }
-.players-list.two .easy .lbl { display: none; }
-.players-list.three { grid-template-columns: 1fr 1fr 1fr; }
-.players-list.three .p { font-size: .9em; padding: .15em .5em; gap: .35em; }
-.easy-key { font-size: .7em; letter-spacing: normal; text-transform: none; color: var(--muted); }
