@@ -463,7 +463,7 @@ const Host = {
           <div class="p ${p.connected ? '' : 'off'}">
             ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
             ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
-            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Snakes &amp; Questions and the board game ask this player easier questions">🌱 ${p.easy ? 'Easier questions' : 'Easier?'}</button>
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Easier questions' : 'Easier?'}</button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')

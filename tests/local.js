@@ -237,6 +237,25 @@ const speechStub = () => {
     'ordinary quiz: a right answer scores 2 in that category (no cheese yet)');
   await tv.evaluate(() => Host.endGame());
 
+  /* ---------- 🌱 Easier questions: the chooser's level decides, for everyone ---------- */
+  check(await tv.evaluate(() => {
+    const out = [];
+    for (const hard of [false, true]) {
+      Host.startGame(hard ? 'trivia-hard' : 'trivia-quick');
+      const g = Host.game, me = Host.player(g.chooser), was = me.easy;
+      me.easy = true;
+      out.push([...Array(15)].every(() => { const q = g.draw('sport'); return q.easy && TRIVIA_EASY.sport.some(x => x[0] === q.q) && (!hard || Blind.canBuzz(q.opts[q.correct])); }));
+      me.easy = false;
+      out.push([...Array(15)].every(() => { const q = g.draw('sport'); return !q.easy && TRIVIA_QUESTIONS.sport.some(x => x[0] === q.q); }));
+      me.easy = true;
+      Host.onAction(HOST_ACTOR, 'pickCat', 'geo');
+      out.push(/cat-banner[^>]*>[^<]*🌱 easier/.test(g.renderHost()));
+      me.easy = was;
+      Host.endGame();
+    }
+    return out.every(Boolean) ? true : out.join();
+  }) === true, "Triv Purs: a 🌱 chooser's pick is an easier question (marked on the TV), anyone else's is from the main bank, in both versions");
+
   /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'), 8000), 'buzz-in Music Quiz starts with the buzzer');
