@@ -103,6 +103,8 @@ input { font: inherit; }
 
 /* Lobby */
 .lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 2em; align-items: start; }
+/* With the settings closed the left side is just the QR code: the games get the room. */
+.lobby:not(.settings-open) { grid-template-columns: minmax(0, .75fr) minmax(0, 1.55fr); }
 .joinbox { background: var(--panel); border-radius: var(--radius); padding: 1.2em; text-align: center; }
 .joinbox .qr { background: #fff; padding: .6em; border-radius: 12px; display: inline-block; line-height: 0; }
 .joinbox .qr img, .joinbox .qr svg { width: 11em; height: 11em; display: block; }
@@ -729,3 +731,15 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
   font-weight: 700; text-align: center; opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none;
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
+
+/* Player list on the TV menu: one line per player, however many there are and however
+   long their names (a long one ends in "…"). Two or three columns: the 🌱 switch is just 🌱. */
+.players-list .p { min-width: 0; }
+.players-list .p .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.players-list .p .trophies { flex: none; white-space: nowrap; }
+.players-list .p .dot, .players-list .p .x { flex: none; }
+.players-list.two .p { gap: .45em; }
+.players-list.two .easy .lbl { display: none; }
+.players-list.three { grid-template-columns: 1fr 1fr 1fr; }
+.players-list.three .p { font-size: .9em; padding: .15em .5em; gap: .35em; }
+.easy-key { font-size: .7em; letter-spacing: normal; text-transform: none; color: var(--muted); }

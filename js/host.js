@@ -527,16 +527,19 @@ const Host = {
     const players = this.players.length
       ? this.players.map(p => `
           <div class="p ${p.connected ? '' : 'off'}">
-            ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
-            ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
-            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Young player' : 'Young player?'}</button>
+            ${tokenHtml(p)}<span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
+            ${this.trophyCount(p) ? `<span class="trophies" title="Games won">🏆${this.trophyCount(p)}</span>` : ''}
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱<span class="lbl"> ${p.easy ? 'Young player' : 'Young player?'}</span></button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')
       : '<div class="muted">Scan the code with each phone, laptop or iPad to join.</div>';
+    // One column for up to 4 players, two for up to 8, three after that. In two or three,
+    // the 🌱 switch is just the 🌱 (gold when on), so each player stays on one line.
+    const cols = this.players.length > 8 ? 3 : this.players.length > 4 ? 2 : 1;
     const speechBtn = (v, label) => `<button class="btn small ${Speech.mode === v ? 'gold' : ''}" data-act="speech" data-val="${v}">${label}</button>`;
     return `
-      <div class="lobby">
+      <div class="lobby ${this.settingsShown() ? 'settings-open' : ''}">
         <div>
           <div class="joinbox">
           <div class="section-h">Scan to join</div>
@@ -558,8 +561,9 @@ const Host = {
         </div>
         <div>
           <div class="section-h row" style="justify-content:space-between">Players
-            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</div>
-          <div class="players-list ${this.players.length > 4 ? 'two' : ''}">${players}</div>
+            <span class="row" style="gap:.6em">${cols > 1 ? '<span class="easy-key">🌱 = young player (easier questions)</span>' : ''}
+            ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</span></div>
+          <div class="players-list ${cols === 3 ? 'two three' : cols === 2 ? 'two' : ''}">${players}</div>
           <div class="section-h">Choose a game</div>
           <div class="games">
             ${this.gameCardsHtml()}
