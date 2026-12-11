@@ -140,11 +140,17 @@ const Family = {
   /* A Worker refusal, as an Error the voices understand (limit: true = today's allowance
      has run out), or null if this answer isn't one. */
   async problem(r) {
-    if (r.status === 401 && this.on()) return new Error('The family pass was refused.');
-    if (r.status !== 429) return null;
+    if (!this.on() || !String(r.url || '').startsWith(this.url() + '/')) return null; // your own key's answer
+    if (r.status === 401) return new Error('The family pass was refused.');
     let j = null;
-    try { j = await r.clone().json(); } catch { /* not the Worker's */ }
-    if (j?.error !== 'daily_limit') return null;
-    return Object.assign(new Error('Today’s allowance has run out.'), { limit: true });
+    try { j = await r.clone().json(); } catch { /* not JSON */ }
+    if (r.status === 429 && j?.error === 'daily_limit') return Object.assign(new Error('Today’s allowance has run out.'), { limit: true });
+    if (j?.error === 'upstream_refused') {
+      const name = j.service === 'eleven' ? 'ElevenLabs' : 'Azure';
+      if (j.detail === 'quota_exceeded') return new Error(`The ${name} account’s allowance has run out.`);
+      if (j.detail === 'detected_unusual_activity') return new Error(`${name} has paused free use on the account.`);
+      return new Error(`${name} turned the request down (${j.detail || j.status}).`);
+    }
+    return null;
   },
 };

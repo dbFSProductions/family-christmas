@@ -28,30 +28,39 @@ function wav() {
     window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
   });
 
-  // The pretend Worker. Smith's pass: 60 characters of ElevenLabs a day, plenty of Azure.
-  const calls = [];
-  const used = { eleven: 0, azure: 0 };
-  const limit = { eleven: 60, azure: 100000 };
+  // The real Worker (worker/index.js), run here in Node, with pretend Azure and ElevenLabs
+  // behind it. Smith's pass: 60 characters of ElevenLabs a day, plenty of Azure.
+  const { default: worker, Usage } = await import(require('url').pathToFileURL(require('path').join(__dirname, '../worker/index.js')));
+  const objects = new Map();
+  const USAGE = {
+    idFromName: n => n,
+    get(id) {
+      if (!objects.has(id)) {
+        const m = new Map();
+        objects.set(id, new Usage({ storage: { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() } }));
+      }
+      const o = objects.get(id);
+      return { fetch: (url, init) => o.fetch(new Request(url, init)) };
+    },
+  };
+  const env = { AZURE_KEY: 'AZ', ELEVEN_KEY: 'EL', AZURE_REGION: 'uksouth', USAGE,
+    FAMILIES: JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 60, azure: 100000 }]) };
   let azureDown = false;
-  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Expose-Headers': 'X-Used, X-Limit, X-Service' };
+  const upstreamFetch = async url => {
+    url = String(url);
+    if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
+    if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] }]);
+    if (url.endsWith('/cognitiveservices/v1') && azureDown) return new Response('boom', { status: 500 });
+    return new Response(wav(), { headers: { 'Content-Type': 'audio/wav' } });
+  };
+  globalThis.fetch = upstreamFetch; // the Worker's calls to Azure and ElevenLabs (nothing else here uses fetch)
+  const calls = [];
   await ctx.route(`${WORKER}/**`, async route => {
     const req = route.request();
-    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const path = new URL(req.url()).pathname;
-    calls.push({ path, body: req.postData() || '' });
-    const json = (status, obj) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(obj) });
-    if (req.headers()['x-family-pass'] !== 'plum-lantern-crisp') return json(401, { error: 'bad_pass' });
-    if (path === '/status') return json(200, { name: 'Smith', day: new Date().toISOString().slice(0, 10), eleven: { used: used.eleven, limit: limit.eleven }, azure: { used: used.azure, limit: limit.azure } });
-    if (path === '/eleven/voices') return json(200, { voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
-    if (path === '/azure/voices') return json(200, [{ ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] }]);
-    const speak = async (service, n) => {
-      if (used[service] + n > limit[service]) return json(429, { error: 'daily_limit', service, used: used[service], limit: limit[service] });
-      used[service] += n;
-      return route.fulfill({ status: 200, headers: { ...cors, 'content-type': 'audio/wav', 'X-Used': String(used[service]), 'X-Limit': String(limit[service]), 'X-Service': service }, body: wav() });
-    };
-    if (path.startsWith('/eleven/speak/')) return speak('eleven', JSON.parse(req.postData()).text.length);
-    if (path === '/azure/speak') return azureDown ? json(500, { error: 'boom' }) : speak('azure', req.postData().replace(/<[^>]*>/g, '').length);
-    return json(404, { error: 'not_found' });
+    if (req.method() !== 'OPTIONS') calls.push({ path, body: req.postData() || '' });
+    const r = await worker.fetch(new Request(req.url(), { method: req.method(), headers: req.headers(), body: ['GET', 'OPTIONS'].includes(req.method()) ? undefined : req.postDataBuffer() }), env);
+    return route.fulfill({ status: r.status, headers: Object.fromEntries(r.headers), body: Buffer.from(await r.arrayBuffer()) });
   });
   const said = (from, kind) => calls.slice(from).filter(c => c.path.startsWith(kind === 'eleven' ? '/eleven/speak/' : '/azure/speak'));
   const noticeText = () => tv.evaluate(() => document.getElementById('notice')?.classList.contains('show') ? document.getElementById('notice').textContent : '');
@@ -81,6 +90,8 @@ function wav() {
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
   check(await tv.evaluate(() => Speech.engine === 'eleven'), 'the TV uses ElevenLabs first');
   check(await waitFor(async () => said(mark, 'eleven').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the ElevenLabs voice');
+  check(!calls.some(c => c.path === '/eleven/speak/' || c.path === '/eleven/speak'), 'the welcome waits for the voice list (no request without a voice)');
+  check(await tv.evaluate(() => !document.getElementById('notice')?.classList.contains('show')), 'signing in shows no "stopped working" message');
   check(await tv.evaluate(() => Host.joinUrl().includes('fam=Smith')), 'the QR code tells phones whose games these are');
   check(await tv.evaluate(() => !JSON.stringify(localStorage).includes('xi-api-key')), 'no keys on this laptop, only the pass');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-lobby.png` });
@@ -139,7 +150,7 @@ function wav() {
   azureDown = false;
 
   // A new day: the allowance is back.
-  used.eleven = 0;
+  objects.clear();
   await tv.evaluate(() => { Family.reached.eleven = '2000-01-01'; Family.save(); for (const c of Speech.clouds()) c.failedAt = 0; });
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Good morning!'));

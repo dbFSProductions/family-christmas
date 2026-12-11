@@ -226,7 +226,7 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
       const fam = this.viaFamily();
       this.ensure();
       const r = await fetch(fam ? `${Family.url()}/azure/voices` : `${this.base()}/voices/list`, { headers: this.auth({ 'Ocp-Apim-Subscription-Key': this.settings.key }) });
-      if (fam && r.status === 401) throw new Error('The family pass was refused.');
+      if (fam && !r.ok) throw (await Family.problem(r)) || new Error(`The voice service answered ${r.status}.`);
       if (r.status === 401 || r.status === 403) throw new Error('Azure didn’t accept that key for that region.');
       if (!r.ok) throw new Error(`Azure answered ${r.status}.`);
       const list = await r.json();

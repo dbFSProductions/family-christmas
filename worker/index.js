@@ -87,6 +87,16 @@ export function ssmlChars(ssml) {
     .replace(/&(amp|lt|gt|quot|apos);/g, 'x').trim().length;
 }
 
+/* Pass on an Azure or ElevenLabs answer. If they turned the request down (a wrong key
+   of yours, or the account's own allowance), say so as a 502, so the TV never takes
+   it for a wrong family pass (which is always a 401 from this Worker). */
+async function passOn(r, service, extra = {}) {
+  if (r.ok) return new Response(r.body, { status: 200, headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'application/octet-stream', ...extra } });
+  let detail = '';
+  try { const j = await r.json(); detail = String(j?.detail?.status || j?.error?.code || '').slice(0, 60); } catch { /* not JSON */ }
+  return json(502, { error: 'upstream_refused', service, status: r.status, detail });
+}
+
 async function speak(env, fam, service, chars, send) {
   const limit = fam.limits[service];
   if (!limit) return json(403, { error: 'not_allowed', service });
@@ -101,12 +111,9 @@ async function speak(env, fam, service, chars, send) {
   if (!r || !r.ok) {
     await c.give(day, service, chars);  // nothing was read out: don't count it
     if (!r) return json(502, { error: 'upstream_unreachable', service });
-    return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'text/plain' } });
+    return passOn(r, service);
   }
-  return new Response(r.body, {
-    status: 200,
-    headers: { ...CORS, 'Content-Type': r.headers.get('Content-Type') || 'audio/mpeg', 'X-Used': String(t.used), 'X-Limit': String(limit), 'X-Service': service },
-  });
+  return passOn(r, service, { 'X-Used': String(t.used), 'X-Limit': String(limit), 'X-Service': service });
 }
 
 async function handle(req, env) {
@@ -126,8 +133,7 @@ async function handle(req, env) {
 
   if (req.method === 'GET' && path === '/azure/voices') {
     if (!fam.limits.azure) return json(403, { error: 'not_allowed', service: 'azure' });
-    const r = await fetch(`${azure}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': env.AZURE_KEY } });
-    return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    return passOn(await fetch(`${azure}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': env.AZURE_KEY } }), 'azure');
   }
 
   if (req.method === 'POST' && path === '/azure/speak') {
@@ -147,8 +153,7 @@ async function handle(req, env) {
 
   if (req.method === 'GET' && path === '/eleven/voices') {
     if (!fam.limits.eleven) return json(403, { error: 'not_allowed', service: 'eleven' });
-    const r = await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': env.ELEVEN_KEY } });
-    return new Response(r.body, { status: r.status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+    return passOn(await fetch('https://api.elevenlabs.io/v1/voices', { headers: { 'xi-api-key': env.ELEVEN_KEY } }), 'eleven');
   }
 
   const m = path.match(/^\/eleven\/speak\/([A-Za-z0-9]{1,40})$/);

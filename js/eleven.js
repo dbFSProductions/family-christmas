@@ -98,7 +98,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
       const fam = this.viaFamily();
       this.ensure();
       const r = await fetch(fam ? `${Family.url()}/eleven/voices` : `${ELEVEN_API}/voices`, { headers: this.auth({ 'xi-api-key': this.settings.key }) });
-      if (!r.ok) throw new Error(await this.problem(r));
+      if (!r.ok) throw (fam && await Family.problem(r)) || new Error(await this.problem(r));
       const list = (await r.json()).voices || [];
       const british = v => /brit|english|uk/i.test(v.labels?.accent || '');
       this.voices = list.map(v => {

@@ -155,7 +155,7 @@ const Speech = {
     const chunks = phrases ? phrases.flatMap(t => this.chunks(t)) : this.chunks(text);
     this.cancelBrowser();
     const chain = this.cloudChain();
-    for (const c of this.clouds()) if (!chain.includes(c)) c.stop();
+    for (const c of this.clouds()) if (c !== chain[0]) c.stop();
     if (chain.length) {
       // The cloud voices have no length limit, so send each phrase in one go (fewer
       // requests, which matters on the free tiers: Azure allows 20 a minute).

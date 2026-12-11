@@ -33,10 +33,11 @@ const env = {
 
 // Pretend upstreams.
 const upstream = [];
-let azureFails = false;
+let azureFails = false, elevenQuota = false;
 globalThis.fetch = async (url, init = {}) => {
   upstream.push({ url: String(url), init });
   if (String(url).includes('tts.speech.microsoft.com') && String(url).endsWith('/v1') && azureFails) return new Response('busy', { status: 429 });
+  if (String(url).includes('/text-to-speech/') && elevenQuota) return new Response(JSON.stringify({ detail: { status: 'quota_exceeded' } }), { status: 401 });
   if (String(url).endsWith('/voices/list') || String(url).endsWith('/v1/voices')) return new Response('[]', { headers: { 'Content-Type': 'application/json' } });
   return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/mpeg' } });
 };
@@ -86,7 +87,17 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   r = await call('/azure/speak', { method: 'POST', body: ssml('Not counted') });
   azureFails = false;
   s = await (await call('/status')).json();
-  check(r.status === 429 && s.azure.used === 33, 'a line Azure didn\'t read isn\'t counted');
+  check(r.status === 502 && s.azure.used === 33, 'a line Azure didn\'t read isn\'t counted');
+  check((await r.json()).error === 'upstream_refused', '... and Azure turning it down is a 502, never mixed up with a wrong pass');
+  // ElevenLabs says your account's month is used up (it answers 401): not the pass's fault.
+  const env2 = { ...env, FAMILIES: JSON.stringify([{ name: 'Quota', pass: 'quota-pass-1' }]) };
+  elevenQuota = true;
+  r = await worker.fetch(new Request(W + '/eleven/speak/abc123', { method: 'POST', body: JSON.stringify({ text: 'Hi there' }), headers: { 'X-Family-Pass': 'quota-pass-1' } }), env2);
+  elevenQuota = false;
+  const q = await r.json();
+  check(r.status === 502 && q.error === 'upstream_refused' && q.detail === 'quota_exceeded', 'ElevenLabs refusing your key is a 502 saying why, not a 401');
+  r = await worker.fetch(new Request(W + '/status', { headers: { 'X-Family-Pass': 'quota-pass-1' } }), env2);
+  check((await r.json()).eleven.used === 0, '... and isn\'t counted');
 
   check((await call('/azure/speak', { method: 'POST', body: 'plain text' })).status === 400, 'Azure only takes SSML');
   check((await say('y'.repeat(3000))).status === 413, 'a very long line is refused');

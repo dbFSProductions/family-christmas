@@ -382,14 +382,18 @@ const Host = {
 
   /* A family pass was accepted: their name on everything, the shared voices on
      (ElevenLabs if their pass has it, otherwise Azure), and the settings tucked away. */
-  signedIn() {
+  async signedIn() {
     this.familyDraft = '';
     this.settingsOpen = false;
     this.azureEditing = this.elevenEditing = false;
-    for (const c of Speech.clouds()) { c.stop(); c.clearCache(); c.failedAt = 0; c.ensure(); if (c.configured()) c.loadVoices(); }
     Speech.setEngine(Family.allows('eleven') ? 'eleven' : Family.allows('azure') ? 'azure' : Speech.engine);
     document.title = `${familyTitle()} — TV`;
     this.lastViews.clear();
+    this.update();
+    // The voice lists first: until then there's no voice to read with.
+    const clouds = Speech.clouds();
+    for (const c of clouds) { c.stop(); c.clearCache(); c.failedAt = 0; c.ensure(); }
+    await Promise.all(clouds.filter(c => c.configured()).map(c => c.loadVoices()));
     Speech.say(`Welcome to the ${familyTitle()}!`, { force: true });
     this.update();
   },
