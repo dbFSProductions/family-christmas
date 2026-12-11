@@ -78,7 +78,7 @@ const Host = {
   save() {
     store.set('bdg-host', {
       code: this.code,
-      players: this.players.map(({ pid, name, token }) => ({ pid, name, token })),
+      players: this.players.map(({ pid, name, token, easy }) => ({ pid, name, token, easy: !!easy })),
       trophies: this.trophies,
     });
   },
@@ -273,6 +273,7 @@ const Host = {
       switch (act) {
         case 'speech': Speech.mode = val; store.set('bdg-speech', val); if (val !== 'off') Speech.say('Speech is on.', { force: true }); this.update(); return;
         case 'remove': this.removePlayer(val); return;
+        case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
         case 'menu':
@@ -448,7 +449,7 @@ const Host = {
       const waiting = this.game?.chipWaiting ? this.game.chipWaiting(p) : false;
       const trophies = !this.game && this.trophyCount(p) ? ` <span title="Games won">🏆${this.trophyCount(p)}</span>` : '';
       return `<div class="chip ${p.connected ? '' : 'off'} ${waiting ? 'waiting' : ''}">
-        ${tokenHtml(p)} <span>${esc(p.name)}</span>${trophies}
+        ${tokenHtml(p)} <span>${esc(p.name)}</span>${p.easy && this.game?.easyQuestions ? ' <span title="Easier questions">🌱</span>' : ''}${trophies}
         ${extra}
         ${score != null ? `<span class="score">${score}</span>` : ''}
         ${status ? `<span class="status ${String(status).startsWith('−') ? 'neg' : ''}">${status}</span>` : ''}
@@ -462,6 +463,7 @@ const Host = {
           <div class="p ${p.connected ? '' : 'off'}">
             ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
             ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Snakes &amp; Questions and the board game ask this player easier questions">🌱 ${p.easy ? 'Easier questions' : 'Easier?'}</button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')
