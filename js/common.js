@@ -4,7 +4,7 @@
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
    file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v54 · 11 Dec 2026';
+const APP_VERSION = 'v55 · 11 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -154,13 +154,22 @@ const Speech = {
     const phrases = Array.isArray(text) ? text.map(String).filter(t => t.trim()) : null;
     const chunks = phrases ? phrases.flatMap(t => this.chunks(t)) : this.chunks(text);
     this.cancelBrowser();
-    const cloud = this.clouds().find(c => c.active());
-    for (const c of this.clouds()) if (c !== cloud) c.stop();
-    if (cloud) {
+    const chain = this.cloudChain();
+    for (const c of this.clouds()) if (c !== chain[0]) c.stop();
+    if (chain.length) {
       // The cloud voices have no length limit, so send each phrase in one go (fewer
       // requests, which matters on the free tiers: Azure allows 20 a minute).
-      const parts = (phrases || [text]).map(t => cloud.join(this.chunks(t)));
-      cloud.say(parts, rest => this.browserSay(rest.flatMap(t => this.chunks(t))), phrases ? gap : 0);
+      // If one can't read it (or today's allowance has run out), the next voice in
+      // line carries on from the same place, and after them the laptop's own.
+      const run = (i, texts) => {
+        const cloud = chain[i];
+        if (!cloud) {
+          if (phrases && gap) return this.browserPhrases(texts.map(t => this.chunks(t)), gap);
+          return this.browserSay(texts.flatMap(t => this.chunks(t)));
+        }
+        cloud.say(texts.map(t => cloud.join(this.chunks(t))), rest => run(i + 1, rest), phrases ? gap : 0, chain[i + 1]?.title || '');
+      };
+      run(0, phrases || [text]);
       return;
     }
     if (phrases && gap) return this.browserPhrases(phrases.map(t => this.chunks(t)), gap);
@@ -254,6 +263,14 @@ const Speech = {
     this.finishing = false;
     this.cancelBrowser();
     for (const c of this.clouds()) c.stop();
+  },
+  /* The cloud voices to try, in order: the chosen one, then (for ElevenLabs) Azure as
+     its stand-in. Empty: the laptop's own voice. */
+  cloudChain() {
+    const find = e => this.clouds().find(c => c.engine === e);
+    const chain = [find(this.engine)];
+    if (this.engine === 'eleven') chain.push(find('azure'));
+    return chain.filter(c => c && c.usable());
   },
   /* The cloud voices (Azure, ElevenLabs), on the TV page that loads them. */
   clouds() { return typeof CLOUD_VOICES !== 'undefined' ? CLOUD_VOICES : []; },

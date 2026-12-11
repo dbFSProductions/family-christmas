@@ -1,0 +1,6 @@
+{
+  "name": "family-games-voice",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker that lets families use the owner's Azure and ElevenLabs voices with a pass, within daily limits."
+}

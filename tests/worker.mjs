@@ -1,0 +1,131 @@
+// Checks the voice Worker (worker/index.js) in Node, with pretend Azure and ElevenLabs.
+// Run: node tests/worker.mjs
+import worker, { Usage, ssmlChars, today } from '../worker/index.js';
+
+let failures = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };
+
+// A stand-in for Cloudflare's Durable Objects: one Usage per family, kept in memory.
+function fakeUsage() {
+  const objects = new Map();
+  return {
+    idFromName: n => n,
+    get(id) {
+      if (!objects.has(id)) {
+        const m = new Map();
+        const storage = { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() };
+        objects.set(id, new Usage({ storage }));
+      }
+      const obj = objects.get(id);
+      return { fetch: (url, init) => obj.fetch(new Request(url, init)) };
+    },
+  };
+}
+
+const env = {
+  AZURE_KEY: 'AZ-SECRET', ELEVEN_KEY: 'EL-SECRET', AZURE_REGION: 'uksouth', USAGE: fakeUsage(),
+  FAMILIES: JSON.stringify([
+    { name: 'Barnes', pass: 'barnes-pass-1', eleven: 100, azure: 1000 },
+    { name: 'Smith', pass: 'smith-pass-1', eleven: 0, azure: 50 },
+    { name: 'Short', pass: 'abc' }, // too short a pass: ignored
+  ]),
+};
+
+// Pretend upstreams.
+const upstream = [];
+let azureFails = false, elevenQuota = false;
+globalThis.fetch = async (url, init = {}) => {
+  upstream.push({ url: String(url), init });
+  if (String(url).includes('tts.speech.microsoft.com') && String(url).endsWith('/v1') && azureFails) return new Response('busy', { status: 429 });
+  if (String(url).includes('/text-to-speech/') && elevenQuota) return new Response(JSON.stringify({ detail: { status: 'quota_exceeded' } }), { status: 401 });
+  if (String(url).endsWith('/voices/list') || String(url).endsWith('/v1/voices')) return new Response('[]', { headers: { 'Content-Type': 'application/json' } });
+  return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/mpeg' } });
+};
+
+const W = 'https://voice.test';
+const call = (path, { pass = 'barnes-pass-1', method = 'GET', body } = {}) =>
+  worker.fetch(new Request(W + path, { method, body, headers: pass ? { 'X-Family-Pass': pass } : {} }), env);
+const say = (text, pass) => call('/eleven/speak/abc123', { pass, method: 'POST', body: JSON.stringify({ text, stability: 0.3, speed: 5 }) });
+const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody rate="+0%">${t}</prosody></voice></speak>`;
+
+(async () => {
+  let r = await worker.fetch(new Request(W + '/status', { method: 'OPTIONS' }), env);
+  check(r.status === 204 && r.headers.get('Access-Control-Allow-Headers').includes('X-Family-Pass'), 'the browser\'s preflight check is answered');
+
+  check((await call('/status', { pass: '' })).status === 401, 'no pass: refused');
+  check((await call('/status', { pass: 'wrong-pass' })).status === 401, 'a wrong pass: refused');
+  check((await call('/status', { pass: 'abc' })).status === 401, 'a pass shorter than 6 letters is never accepted');
+
+  r = await call('/status');
+  let s = await r.json();
+  check(r.status === 200 && s.name === 'Barnes' && s.eleven.limit === 100 && s.eleven.used === 0 && s.azure.limit === 1000, 'the right pass gives the family name and its limits');
+  check(!JSON.stringify(s).includes('SECRET'), 'the keys are never sent back');
+
+  r = await say('Hello there, Barnes family!');
+  check(r.status === 200 && r.headers.get('X-Used') === '27' && r.headers.get('X-Service') === 'eleven', 'ElevenLabs speaks and says how much is used today');
+  const el = upstream.at(-1);
+  const sent = JSON.parse(el.init.body);
+  check(el.url === 'https://api.elevenlabs.io/v1/text-to-speech/abc123' && el.init.headers['xi-api-key'] === 'EL-SECRET', 'the Worker adds the ElevenLabs key');
+  check(sent.model_id === 'eleven_multilingual_v2' && sent.voice_settings.speed === 1.2 && sent.voice_settings.stability === 0.3, 'the model is fixed and the speed kept in range');
+
+  r = await say('x'.repeat(80));
+  check(r.status === 429 && (await r.json()).error === 'daily_limit', 'going over the ElevenLabs limit is refused with "daily_limit"');
+  const before = upstream.length;
+  r = await say('x'.repeat(73));
+  check(r.status === 200 && upstream.length === before + 1, 'a line that still fits is read');
+  r = await say('Hi');
+  check(r.status === 429, 'once the allowance is used up, nothing more');
+  s = await (await call('/status')).json();
+  check(s.eleven.used === 100, 'status shows the allowance used up');
+
+  r = await call('/azure/speak', { method: 'POST', body: ssml('Which river flows through London?') });
+  check(r.status === 200 && r.headers.get('X-Service') === 'azure' && r.headers.get('X-Used') === '33', 'Azure still speaks, counted by its words not its tags');
+  check(upstream.at(-1).url === 'https://uksouth.tts.speech.microsoft.com/cognitiveservices/v1' && upstream.at(-1).init.headers['Ocp-Apim-Subscription-Key'] === 'AZ-SECRET', 'the Worker adds the Azure key');
+  check(ssmlChars(ssml('Tom &amp; Jerry')) === 11, 'an &amp; counts as one character');
+
+  azureFails = true;
+  r = await call('/azure/speak', { method: 'POST', body: ssml('Not counted') });
+  azureFails = false;
+  s = await (await call('/status')).json();
+  check(r.status === 502 && s.azure.used === 33, 'a line Azure didn\'t read isn\'t counted');
+  check((await r.json()).error === 'upstream_refused', '... and Azure turning it down is a 502, never mixed up with a wrong pass');
+  // ElevenLabs says your account's month is used up (it answers 401): not the pass's fault.
+  const env2 = { ...env, FAMILIES: JSON.stringify([{ name: 'Quota', pass: 'quota-pass-1' }]) };
+  elevenQuota = true;
+  r = await worker.fetch(new Request(W + '/eleven/speak/abc123', { method: 'POST', body: JSON.stringify({ text: 'Hi there' }), headers: { 'X-Family-Pass': 'quota-pass-1' } }), env2);
+  elevenQuota = false;
+  const q = await r.json();
+  check(r.status === 502 && q.error === 'upstream_refused' && q.detail === 'quota_exceeded', 'ElevenLabs refusing your key is a 502 saying why, not a 401');
+  r = await worker.fetch(new Request(W + '/status', { headers: { 'X-Family-Pass': 'quota-pass-1' } }), env2);
+  check((await r.json()).eleven.used === 0, '... and isn\'t counted');
+
+  check((await call('/azure/speak', { method: 'POST', body: 'plain text' })).status === 400, 'Azure only takes SSML');
+  check((await say('y'.repeat(3000))).status === 413, 'a very long line is refused');
+
+  // Smith: no ElevenLabs, a small Azure allowance.
+  check((await say('Hello', 'smith-pass-1')).status === 403, 'a family without ElevenLabs can\'t use it');
+  check((await call('/eleven/voices', { pass: 'smith-pass-1' })).status === 403, '... nor list its voices');
+  r = await call('/azure/speak', { pass: 'smith-pass-1', method: 'POST', body: ssml('x'.repeat(40)) });
+  check(r.status === 200, 'Smith can use Azure');
+  r = await call('/azure/speak', { pass: 'smith-pass-1', method: 'POST', body: ssml('x'.repeat(20)) });
+  check(r.status === 429, 'Smith has their own Azure limit');
+  s = await (await call('/status')).json();
+  check(s.azure.used === 33, 'one family\'s use doesn\'t count against another');
+
+  check((await call('/azure/voices')).status === 200 && upstream.at(-1).url.endsWith('/voices/list'), 'the Azure voice list is passed on');
+  check((await call('/eleven/voices')).status === 200 && upstream.at(-1).url === 'https://api.elevenlabs.io/v1/voices', 'the ElevenLabs voice list is passed on');
+  check((await call('/eleven/../v1/user')).status === 404, 'anything else is refused');
+  check((await call('/eleven/speak/abc/../../user', { method: 'POST', body: '{}' })).status === 404, '... including other ElevenLabs paths');
+  check((await call('/eleven/history')).status === 404, '... such as the account\'s history');
+
+  // A new day: the counts start again.
+  const realNow = Date.now;
+  Date.now = () => realNow() + 86400000;
+  s = await (await call('/status')).json();
+  check(s.eleven.used === 0 && s.azure.used === 0 && s.day === today(Date.now()), 'the next day the counts start again');
+  check((await say('Good morning')).status === 200, 'and ElevenLabs works again');
+  Date.now = realNow;
+
+  console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
+  process.exit(failures ? 1 : 0);
+})();

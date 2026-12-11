@@ -1,0 +1,18 @@
+# The voice Worker for the Family Games (see the README, "Sharing your voices with other families").
+# No keys or passes in this file: they're secrets, set with `npx wrangler secret put ...`.
+name = "family-games-voice"
+main = "index.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# The region of your Azure Speech resource (Azure portal ▸ Keys and Endpoint).
+AZURE_REGION = "uksouth"
+
+# Keeps each family's count of characters used today.
+[[durable_objects.bindings]]
+name = "USAGE"
+class_name = "Usage"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Usage"]

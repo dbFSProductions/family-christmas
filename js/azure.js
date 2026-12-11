@@ -36,7 +36,30 @@ function cloudVoice(title, engine, own) {
 
     // After it fails, use the laptop voice for a minute rather than trying (and waiting
     // for) the cloud before every line; then give it another go, in case it was a blip.
-    active() { return Speech.engine === this.engine && this.configured() && !(Date.now() - this.failedAt < 60000); },
+    active() { return Speech.engine === this.engine && this.usable(); },
+    /* Ready to read (whether chosen or as the stand-in for another voice)? Not while
+       today's allowance on a family pass has run out (js/family.js). */
+    usable() { return this.configured() && !(Date.now() - this.failedAt < 60000) && !this.limitReached(); },
+    viaFamily() { return typeof Family !== 'undefined' && Family.allows(this.engine); },
+    limitReached() { return this.viaFamily() && Family.limitReached(this.engine); },
+    /* Where requests go, and with what: your own key, or the family pass to the Worker. */
+    auth(own) { return this.viaFamily() ? Family.headers() : own; },
+
+    /* It couldn't read a line. Say so on the TV once (not every line), and say who
+       reads instead (next: the next voice's name). */
+    failed(e, next) {
+      const instead = next ? `the ${next} voice` : 'the laptop’s voice';
+      if (e.limit) {
+        this.status = `You’ve reached today’s limit of ${this.title} voices: using ${instead} until tomorrow.`;
+        if (Family.reach(this.engine)) Host.notice?.(`🎙️ That’s today’s ${this.title} voices used up, so ${instead} takes over until tomorrow.`);
+      } else {
+        if (this.ok || !this.told) Host.notice?.(`⚠️ ${this.title} stopped working, so ${instead} takes over.`);
+        this.told = true;
+        this.status = `${this.title} stopped working: using ${instead}. ` + (e.message || '');
+        this.ok = false;
+        this.failedAt = Date.now();
+      }
+    },
 
     unlock() {
       const a = this.audio;
@@ -56,7 +79,8 @@ function cloudVoice(title, engine, own) {
         const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         const timer = ctl && setTimeout(() => ctl.abort(), 8000);
         const p = request(ctl?.signal).then(async r => {
-          if (!r.ok) throw new Error(await errorFor(r));
+          if (typeof Family !== 'undefined') Family.track(r);
+          if (!r.ok) throw (typeof Family !== 'undefined' && await Family.problem(r)) || new Error(await errorFor(r));
           return r.blob();
         }).then(b => { clearTimeout(timer); return URL.createObjectURL(b); },
           e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error(`${this.title} took too long to answer.`) : e; });
@@ -74,8 +98,9 @@ function cloudVoice(title, engine, own) {
     /* Join a phrase's sentences into one request. "..." makes a pause on Azure. */
     join(chunks) { return chunks.join(' ... '); },
 
-    /* Speak the pieces in order, gap ms apart; if the cloud fails, fallback() gets what's left. */
-    say(chunks, fallback, gap = 0) {
+    /* Speak the pieces in order, gap ms apart; if the cloud fails, fallback() gets what's
+       left (for next, the voice that fallback uses: '' for the laptop's). */
+    say(chunks, fallback, gap = 0, next = '') {
       this.stop();
       const gen = this.gen;
       this.playing = true;
@@ -90,11 +115,9 @@ function cloudVoice(title, engine, own) {
         this.waiting = true;
         try { url = await get(i); get(i + 1)?.catch(() => {}); } catch (e) {
           this.waiting = false;
-          console.warn(`${this.title} speech failed, using the laptop voice`, e);
+          console.warn(`${this.title} speech failed, using ${next || 'the laptop'} voice`, e);
           if (gen !== this.gen) return;
-          this.status = `${this.title} stopped working: using the laptop’s voice. ` + (e.message || '');
-          this.ok = false;
-          this.failedAt = Date.now();
+          this.failed(e, next);
           Host.update?.();
           this.playing = false;
           return fallback(parts.slice(i).map(p => p.text));
@@ -143,8 +166,10 @@ function cloudVoice(title, engine, own) {
 const AzureVoice = cloudVoice('Azure', 'azure', {
   storeKey: 'bdg-azure', // settings: { region, key, voice, style }; voices: [{ name, label, locale, styles }]
 
-  configured() { return !!(this.settings?.key && this.settings?.region); },
+  configured() { return this.viaFamily() || !!(this.settings?.key && this.settings?.region); },
   base() { return `https://${encodeURIComponent(this.settings.region)}.tts.speech.microsoft.com/cognitiveservices`; },
+  /* With a family pass there may be no settings yet: start with Sonia. */
+  ensure() { if (!this.settings) this.settings = { voice: 'en-GB-SoniaNeural', style: '' }; return this.settings; },
 
   save(region, key) {
     region = String(region || '').trim().toLowerCase().replace(/\s+/g, '');
@@ -198,7 +223,10 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
     this.status = 'Checking your Azure key…';
     Host.update?.();
     try {
-      const r = await fetch(`${this.base()}/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': this.settings.key } });
+      const fam = this.viaFamily();
+      this.ensure();
+      const r = await fetch(fam ? `${Family.url()}/azure/voices` : `${this.base()}/voices/list`, { headers: this.auth({ 'Ocp-Apim-Subscription-Key': this.settings.key }) });
+      if (fam && !r.ok) throw (await Family.problem(r)) || new Error(`The voice service answered ${r.status}.`);
       if (r.status === 401 || r.status === 403) throw new Error('Azure didn’t accept that key for that region.');
       if (!r.ok) throw new Error(`Azure answered ${r.status}.`);
       const list = await r.json();
@@ -209,7 +237,8 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
       if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = (this.voices.find(v => v.locale === 'en-GB') || this.voices[0])?.name;
       this.ok = true;
       this.failedAt = 0;
-      this.status = `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
+      this.told = false;
+      this.status = fam ? `Connected with your family pass (${this.voices.length} English voices)` : `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
     } catch (e) {
       this.ok = false;
       // Use the laptop voice for a while rather than trying (and waiting for) Azure first.
@@ -235,14 +264,15 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
 
   /* Get the audio for one piece of text. */
   fetchAudio(text) {
+    this.ensure();
+    const fam = this.viaFamily();
     const key = `${this.settings.voice}|${this.settings.style || ''}|${Speech.rate}|${text}`;
-    return this.cached(key, signal => fetch(`${this.base()}/v1`, {
+    return this.cached(key, signal => fetch(fam ? `${Family.url()}/azure/speak` : `${this.base()}/v1`, {
       signal,
       method: 'POST',
       headers: {
-        'Ocp-Apim-Subscription-Key': this.settings.key,
+        ...this.auth({ 'Ocp-Apim-Subscription-Key': this.settings.key, 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3' }),
         'Content-Type': 'application/ssml+xml',
-        'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3',
       },
       body: this.ssml(text),
     }), r => r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');

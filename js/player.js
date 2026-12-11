@@ -19,7 +19,9 @@ const Player = {
   removed: false, // the TV removed us: stay quiet until "Join again"
 
   start(code) {
-    document.title = 'Barnes Family Games';
+    // The TV's QR code says whose games these are (?fam=Smith); so does every screen it sends.
+    if (PARAMS.get('fam')) store.set('bdg-family-name', String(PARAMS.get('fam')).slice(0, 30));
+    document.title = familyTitle();
     this.pid = idStore.get('bdg-pid', null) || makeId();
     idStore.set('bdg-pid', this.pid);
     this.name = idStore.get('bdg-name', '');
@@ -42,7 +44,7 @@ const Player = {
       <div class="player">
         <div class="content">
           <form class="joinform" id="joinForm" autocomplete="off">
-            <div class="title" style="font-size:1.6em">🎄 Barnes Family Games</div>
+            <div class="title" style="font-size:1.6em">🎄 ${esc(familyTitle())}</div>
             <label for="nameIn">Your name</label>
             <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>
             <label for="codeIn">Game code (on the TV)</label>
@@ -114,6 +116,10 @@ const Player = {
     if (m.type === 'view') {
       if (this.checkVersion(m.view.appVersion)) return;
       this.view = m.view;
+      if (m.view.family && m.view.family !== familyName()) {
+        store.set('bdg-family-name', String(m.view.family).slice(0, 30));
+        document.title = familyTitle();
+      }
       this.render();
     }
     else if (m.type === 'who') this.hello();
