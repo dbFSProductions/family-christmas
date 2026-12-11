@@ -18,6 +18,7 @@ const GAME_LIST = [
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
     card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
+  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10) },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
     card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
@@ -79,7 +80,7 @@ const Host = {
   save() {
     store.set('bdg-host', {
       code: this.code,
-      players: this.players.map(({ pid, name, token }) => ({ pid, name, token })),
+      players: this.players.map(({ pid, name, token, easy }) => ({ pid, name, token, easy: !!easy })),
       trophies: this.trophies,
     });
   },
@@ -275,6 +276,7 @@ const Host = {
       switch (act) {
         case 'speech': Speech.mode = val; store.set('bdg-speech', val); if (val !== 'off') Speech.say('Speech is on.', { force: true }); this.update(); return;
         case 'remove': this.removePlayer(val); return;
+        case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
         case 'menu':
@@ -512,7 +514,7 @@ const Host = {
       const waiting = this.game?.chipWaiting ? this.game.chipWaiting(p) : false;
       const trophies = !this.game && this.trophyCount(p) ? ` <span title="Games won">🏆${this.trophyCount(p)}</span>` : '';
       return `<div class="chip ${p.connected ? '' : 'off'} ${waiting ? 'waiting' : ''}">
-        ${tokenHtml(p)} <span>${esc(p.name)}</span>${trophies}
+        ${tokenHtml(p)} <span>${esc(p.name)}</span>${p.easy && this.game?.easyQuestions ? ' <span title="Easier questions">🌱</span>' : ''}${trophies}
         ${extra}
         ${score != null ? `<span class="score">${score}</span>` : ''}
         ${status ? `<span class="status ${String(status).startsWith('−') ? 'neg' : ''}">${status}</span>` : ''}
@@ -526,6 +528,7 @@ const Host = {
           <div class="p ${p.connected ? '' : 'off'}">
             ${tokenHtml(p)}<span class="name">${esc(p.name)}</span>
             ${this.trophyCount(p) ? `<span title="Games won">🏆 ${this.trophyCount(p)}</span>` : ''}
+            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱 ${p.easy ? 'Easier questions' : 'Easier?'}</button>
             <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
             <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
           </div>`).join('')

@@ -31,6 +31,7 @@ class TriviaGame {
     this.winners = [];
     this.over = false;
     this.chooser = this.findChooser();
+    this.easyQuestions = true;   // a 🌱 player's pick is an easier question for everyone (see draw)
     const N = TriviaGame.NEED;
     Speech.say(hard
       ? `Triv Purs, buzz-in rules! Answers are hidden. Buzz and give the first letter for 3 points. Wrong or too slow loses a point, and you sit out that question. Play it safe, and if nobody gets it you can pick from the four answers for 1 point. ${N} points in a category wins its cheese. First to ${target} cheeses wins. ${this.chooserName()}, choose a category.`
@@ -63,19 +64,22 @@ class TriviaGame {
   }
 
   /* Draw a question we haven't used recently (remembered between games).
-     Buzz-in games only use questions whose answer starts with a letter. */
+     Buzz-in games only use questions whose answer starts with a letter.
+     Everyone answers the same question, so the chooser's level decides: when a
+     player with 🌱 easier questions picks the category, it comes from the easier bank. */
   draw(catId) {
-    const all = TRIVIA_QUESTIONS[catId];
+    const easy = !!this.h.player(this.chooser)?.easy;
+    const { all, key } = triviaBank(catId, easy);
     const ok = i => !this.hard || Blind.canBuzz(all[i][1]);
-    let used = store.get('bdg-used-' + catId, []);
+    let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }
     const i = pickRandom(avail);
     used.push(i);
-    store.set('bdg-used-' + catId, used);
+    store.set(key, used);
     const [q, correct, ...wrong] = all[i];
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct) };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: all !== TRIVIA_QUESTIONS[catId] };
   }
 
   pick(catId) {
@@ -302,7 +306,7 @@ class TriviaGame {
         <div class="actions"><button class="btn" data-act="pickCat" data-val="random">🎁 Surprise us</button></div>`;
     }
     const c = this.cat(this.q.cat);
-    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}</span>`;
+    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easy ? ' · 🌱 easier' : ''}</span>`;
     if (this.phase === 'blind') {
       return `
         ${banner}

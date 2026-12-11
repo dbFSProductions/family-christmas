@@ -303,6 +303,31 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await G(() => /sent .* back to the start/.test(Host.game.msg) && !/Someone/.test(Host.game.msg)),
     'the remaining victim, not the removed player, is bumped');
 
+  // 🌱 Easier questions: the switch in the TV's player list picks the bank for whoever answers.
+  check(await tv.evaluate(() => {
+    const g = Host.game, me = Host.players[0], was = me.easy, turn = g.turnPid, q = g.q, ph = g.phase;
+    g.turnPid = me.pid;
+    me.easy = true;
+    const inEasy = [...Array(20)].every(() => { g.ask('geo'); return TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
+    me.easy = false;
+    const inMain = [...Array(20)].every(() => { g.ask('geo'); return TRIVIA_QUESTIONS.geo.some(x => x[0] === g.q.q); });
+    me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; Host.update();
+    return inEasy && inMain;
+  }), 'a player with easier questions gets the easy bank, and one without gets the main bank');
+  check(await tv.evaluate(async () => {
+    const p = Host.players[0], was = !!p.easy;
+    const click = async () => {
+      document.querySelector('#app').insertAdjacentHTML('beforeend', '<div id="__lob">' + Host.renderLobby() + '</div>');
+      document.querySelector(`#__lob [data-act=easy][data-val="${p.pid}"]`).click();
+      await new Promise(r => setTimeout(r, 50));
+      document.getElementById('__lob')?.remove();
+    };
+    await click();
+    const on = Host.player(p.pid).easy === !was && store.get('bdg-host').players[0].easy === !was;
+    await click();
+    return on && Host.player(p.pid).easy === was;
+  }), 'the lobby switch toggles easier questions, and the TV remembers it');
+
   // stop() must forget the old roll id, so the same roll can be shown again
   // (a WebGL context restore, or a phone leaving and rejoining mid-roll).
   check(await tv.evaluate(async () => {
