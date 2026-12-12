@@ -38,7 +38,7 @@ const BROTHERS_QUIZ = [
   ['The Pointer Sisters', 'sisters', 'yes', 'Ruth, Anita, Bonnie and June Pointer were real sisters.'],
   ['Sister Sledge', 'sisters', 'yes', 'Debbie, Joni, Kim and Kathy Sledge are real sisters.'],
   ['The Andrews Sisters', 'sisters', 'yes', 'LaVerne, Maxene and Patty Andrews were real sisters.'],
-  ['Shakespears Sister', 'sisters', 'no', "Siobhan Fahey and Marcella Detroit weren't related. The name comes from a Smiths song.", { duo: true, artist: "Shakespear's Sister" }],
+  ['Shakespears Sister', 'sisters', 'no', "Siobhan Fahey and Marcella Detroit weren't sisters, and neither is related to Shakespeare. The name comes from a Smiths song.", { duo: true, artist: "Shakespear's Sister" }],
   ['The Nolans', 'sisters', 'yes', 'The Nolans were all sisters, from a family of eight children.'],
   ['The Beverley Sisters', 'sisters', 'yes', 'Joy, Teddie and Babs were real sisters. Teddie and Babs were twins.'],
   ['The Kaye Sisters', 'sisters', 'no', "The 1950s and 60s trio weren't related, and none of them were called Kaye."],
