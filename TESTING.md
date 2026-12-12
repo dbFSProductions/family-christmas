@@ -144,3 +144,9 @@ node -e "require('peer').PeerServer({port:9000,path:'/',host:'127.0.0.1'})" &
 python3 -m http.server 8080 &    # in this folder
 node tests/e2e.js                # takes about 1.5 minutes
 ```
+
+## Code review on pull requests
+
+From December 2026 a Codex reviewer is set up to comment on new pull
+requests. Check that its review has arrived before merging, and either fix
+each finding on the branch or say in the pull request why it was declined.
