@@ -6,8 +6,8 @@ devices on your home Wi-Fi**, so it can only be checked by hand.
 
 ## Before you start
 
-The changes are on the `claude/cool-tesla-2i4ocw` branch. The live (GitHub Pages)
-link only gets them once that branch is merged into `main`. After merging, wait
+New changes arrive as pull requests. The live (GitHub Pages) link only gets
+them once the pull request is merged into `main`. After merging, wait
 about 10 minutes and **reload the page on the TV and on every phone**.
 The quickest way to see you're on the new version is section 3: on the old
 version, a removed player is back within 5 seconds.
