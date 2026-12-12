@@ -144,7 +144,11 @@ input { font: inherit; }
 .players-list .p .x { background: transparent; color: var(--muted); font-size: .9em; }
 .players-list .p .easy { flex: none; font-size: .7em; }
 .players-list .p .easy:not(.gold) { opacity: .55; }
+/* One game per row, across the whole width, with its buttons in a row on the right.
+   Cards marked .half (the two music quizzes) share a row, buttons stacked. */
 .games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em; }
+.games .gamecard { grid-column: 1 / -1; }
+.games .gamecard.half { grid-column: auto; }
 .gamecard {
   background: var(--panel2); border-radius: var(--radius); padding: .5em .9em; text-align: left;
   border: 3px solid transparent; font-size: 1em;
@@ -153,13 +157,11 @@ input { font: inherit; }
 .gamecard.pair { cursor: pointer; }
 .gamecard.pair { display: flex; align-items: center; gap: .5em; }
 .gamecard.pair .pair-txt { flex: 1; min-width: 0; }
-.gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: column; gap: .25em; }
-.gamecard.pair .pair-btns .btn { padding: .12em .7em; font-size: .85em; }
+.gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: row; gap: .4em; }
+.gamecard.pair .pair-btns .btn { padding: .2em .9em; font-size: .95em; }
+.gamecard.pair.half .pair-btns { flex-direction: column; gap: .3em; }
 /* The TV's voice settings: four speech buttons on one row. */
 .speechbox .btn.small { padding-left: .55em; padding-right: .55em; }
-/* A card across both columns, its buttons in a row (three versions don't fit down the side). */
-.gamecard.pair.wide { grid-column: 1 / -1; }
-.gamecard.pair.wide .pair-btns { flex-direction: row; }
 .gamecard .t { font-weight: 800; font-size: 1.2em; }
 .gamecard .d { color: var(--muted); font-size: .85em; margin-top: .1em; }
 .section-h { font-size: 1em; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: .3em 0; }
