@@ -39,6 +39,10 @@ When Finbar says this:
    Codex posts as a bot account (usually `chatgpt-codex-connector[bot]`; check
    the login rather than assuming). A 👍 reaction from it with no comments
    usually means it found nothing.
+   Ignore the bot's "create an environment for this repo" notices: they aren't
+   reviews. Comments headed "Codex Dot review" (posted under Finbar's own
+   account) come from an old setup that's now switched off: ignore them, but
+   tell Finbar if one appears.
 2. Verify each finding against the code. Don't take it on trust.
 3. Fix the real ones. Add a regression test where practical.
 4. Run the tests again, push, and report what passed and failed.
