@@ -285,7 +285,7 @@ class CakeGame {
     const { all, key } = triviaBank(this.cat(i).id, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
-    const ok = n => !/\b(of these|following)\b/i.test(all[n][0]);
+    const ok = n => !Blind.needsChoices(all[n][0]);
     let avail = all.map((_, n) => n).filter(n => ok(n) && !used.includes(n));
     if (!avail.length) { used = []; avail = all.map((_, n) => n).filter(ok); }
     const n = pickRandom(avail);

@@ -109,7 +109,7 @@ const Host = {
     if (!/^[a-z0-9-]{1,40}$/i.test(pid) || pid in Object.prototype) return;
     let p = this.player(pid);
     if (msg.type === 'hello') {
-      const name = cleanName(msg.name) || 'Player';
+      const name = this.uniqueName(cleanName(msg.name) || 'Player', pid);
       if (!p) {
         p = { pid, name, token: this.freeToken(), connected: true, lastSeen: Date.now() };
         this.players.push(p);
@@ -143,6 +143,17 @@ const Host = {
     const now = Date.now();
     for (const p of this.players) {
       if (p.connected && !LOCAL_MODE && now - p.lastSeen > 13000) this.setConnected(p.pid, false);
+    }
+  },
+
+  /* Two players can't share a name (trophies are kept by name): the second Alex to
+     join becomes "Alex 2". Their phone is told, and asks for that name from then on. */
+  uniqueName(name, pid) {
+    const taken = n => this.players.some(q => q.pid !== pid && q.name.toLowerCase() === n.toLowerCase());
+    if (!taken(name)) return name;
+    for (let k = 2; ; k++) {
+      const n = `${name.slice(0, 15 - String(k).length).trimEnd()} ${k}`;
+      if (!taken(n)) return n;
     }
   },
 

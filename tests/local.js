@@ -410,6 +410,94 @@ const speechStub = () => {
   check(said.length >= 5 && said.every(s => s.length < 200), `Bluff options read as ${said.length} short pieces`);
   await tv.evaluate(() => Host.endGame());
 
+  /* ---------- Triv Purs: whose turn to choose, when players come and go ---------- */
+  // A pretend TV with just A, B, C and D, so the real players are left alone.
+  const order = await tv.evaluate(() => {
+    const players = ['A', 'B', 'C', 'D'].map(n => ({ pid: 'p' + n, name: n, connected: true }));
+    const h = Object.create(Host, {
+      players: { get: () => players }, update: { value() {} }, finishGame: { value() {} },
+    });
+    const g = new TriviaGame(h, 3);
+    const who = () => g.h.player(g.chooser)?.name || null;
+    const turn = () => { g.next(); return who(); };
+    const out = {};
+    out.start = who();                                   // A
+    out.second = turn();                                 // B
+    players[0].connected = false;                        // A drops out during B's question
+    out.afterEarlierLeft = turn();                       // C, not B again
+    players[0].connected = true;
+    players[3].connected = false;                        // D (still to come) drops out
+    out.skipsOffline = turn();                           // A (D skipped)
+    players[3].connected = true;
+    out.next = turn();                                   // B
+    players.splice(1, 1);                                // B, the chooser, is removed
+    out.afterChooserRemoved = turn();                    // C
+    players.forEach(p => { p.connected = false; });
+    out.nobody = turn();                                 // null
+    players.forEach(p => { p.connected = true; });
+    g.phase = 'pick'; g.chooser = null; g.chooserIdx = -1; g.onPlayersChanged();
+    out.afterReconnect = who();                          // A, the first in joining order
+    // The chooser drops out while choosing: the next one along chooses.
+    g.setChooser('pC'); players[1].connected = false; g.onPlayersChanged();
+    out.chooserLeftWhilePicking = who();                 // D
+    g.destroy();
+    return out;
+  });
+  check(order.start === 'A' && order.second === 'B', `Triv Purs: A chooses first, then B (${order.start}, ${order.second})`);
+  check(order.afterEarlierLeft === 'C', `A dropping out during B's turn: C chooses next, not B twice (${order.afterEarlierLeft})`);
+  check(order.skipsOffline === 'A' && order.next === 'B', `an offline player is skipped (${order.skipsOffline}, ${order.next})`);
+  check(order.afterChooserRemoved === 'C', `the chooser removed: the next in joining order chooses (${order.afterChooserRemoved})`);
+  check(order.nobody === null && order.afterReconnect === 'A', `nobody connected: nobody chooses; when they're back, A does (${order.nobody}, ${order.afterReconnect})`);
+  check(order.chooserLeftWhilePicking === 'D', `the chooser drops out while choosing: the next one along chooses (${order.chooserLeftWhilePicking})`);
+
+  /* ---------- Buzz-in: no "Which of these…" questions without the four answers ---------- */
+  const draws = await tv.evaluate(() => {
+    const all = TRIVIA_QUESTIONS.geo, key = 'bdg-used-geo';
+    const spain = all.findIndex(q => /of these countries/.test(q[0]));
+    const saved = store.get(key, []);
+    const onlySpainLeft = () => store.set(key, all.map((_, i) => i).filter(i => i !== spain));
+    const h = Object.create(Host, { players: { value: [{ pid: 'pA', name: 'A', connected: true }] }, update: { value() {} } });
+    const out = {};
+    const hard = new TriviaGame(h, 3, true);
+    onlySpainLeft();
+    const q = hard.draw('geo');
+    out.hardSkips = !/of these/.test(q.q);
+    out.hardRecycles = !store.get(key, []).includes(spain) || store.get(key, []).length === 1;
+    hard.destroy();
+    const easy = new TriviaGame(h, 3, false);
+    onlySpainLeft();
+    out.normalAsks = /of these/.test(easy.draw('geo').q);
+    easy.destroy();
+    out.blindRule = !Blind.canAsk(all[spain][0], all[spain][1]) && Blind.canAsk('Which city is home to the Alhambra?', 'Granada');
+    store.set(key, saved);
+    return out;
+  });
+  check(draws.hardSkips && draws.hardRecycles, 'buzz-in quiz: with only "Which of these countries…" left, it starts the other questions again instead');
+  check(draws.normalAsks, '… while the ordinary quiz still asks it (it shows the four answers)');
+  check(draws.blindRule, '… and the rule is the same one the board games use');
+
+  /* ---------- Two players with the same name ---------- */
+  const twin = await page({ width: 375, height: 700 });
+  await twin.goto(`${BASE}?join=TEST&local`);
+  await twin.fill('#nameIn', 'gran');
+  await twin.click('.pbig[type=submit]');
+  check(await waitFor(() => tv.evaluate(() => Host.players.some(p => p.name === 'gran 2'))), 'a second "Gran" joins as "gran 2"');
+  check(await tv.evaluate(() => Host.players.filter(p => p.name.toLowerCase() === 'gran').length === 1), '… and there\'s still just one Gran');
+  check(await waitFor(() => twin.evaluate(() => Player.name === 'gran 2' && sessionStorage.getItem('bdg-name') === '"gran 2"')), '… and their phone knows its new name');
+  await tv.evaluate(() => Host.finishGame([Host.players.find(p => p.name === 'Gran').pid]));
+  check(await tv.evaluate(() => { const t = n => Host.trophyCount(Host.players.find(p => p.name === n)); return t('Gran') === 1 && t('gran 2') === 0; }),
+    'Gran\'s win is hers alone: "gran 2" has no trophy');
+  await twin.reload();
+  await waitFor(() => tv.evaluate(() => Host.players.find(p => p.name === 'gran 2')?.connected));
+  await sleep(500);
+  check(await tv.evaluate(() => Host.players.filter(p => /^gran( \d+)?$/i.test(p.name)).map(p => p.name).sort().join() === 'Gran,gran 2'),
+    'after their phone reloads, they\'re still "gran 2" (not a third name)');
+  await tv.evaluate(() => { Host.trophies = {}; Host.removePlayer(Host.players.find(p => p.name === 'gran 2').pid); Host.save(); });
+  check(await tv.evaluate(() => Host.uniqueName('Christopher Lee', 'x') === 'Christopher Lee' && (() => {
+    const ps = Host.players; ps.push({ pid: 'l1', name: 'Abcdefghijklmnop' });
+    const n = Host.uniqueName('abcdefghijklmnop', 'l2'); ps.pop(); return n === 'abcdefghijklmn 2';
+  })()), 'a 16-letter name is shortened to make room for the 2');
+
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
   process.exit(failures ? 1 : 0);

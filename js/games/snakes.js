@@ -317,7 +317,7 @@ class SnakesGame {
     const { all, key } = triviaBank(catId, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
-    const ok = i => !/\b(of these|following)\b/i.test(all[i][0]);
+    const ok = i => !Blind.needsChoices(all[i][0]);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = []; avail = all.map((_, i) => i).filter(ok); }
     const i = pickRandom(avail);

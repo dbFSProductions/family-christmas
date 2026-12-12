@@ -66,7 +66,7 @@ class MusicQuizGame {
   draw(dec) {
     const all = MUSIC_QUIZ[dec];
     const key = 'bdg-used-mq-' + dec;
-    const ok = i => !this.hard || Blind.canBuzz(all[i][1]);
+    const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }

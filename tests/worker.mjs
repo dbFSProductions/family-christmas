@@ -126,6 +126,30 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   check((await say('Good morning')).status === 200, 'and ElevenLabs works again');
   Date.now = realNow;
 
+  // A line that fails just after midnight UTC gives back characters booked "yesterday".
+  // That refund mustn't wipe today's counts (it used to clear them all).
+  {
+    const m = new Map();
+    const u = new Usage({ storage: { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() } });
+    const op = async b => (await u.fetch(new Request('https://usage/', { method: 'POST', body: JSON.stringify(b) }))).json();
+    await op({ op: 'take', day: '2026-12-24', service: 'azure', n: 8, limit: 100 });
+    await op({ op: 'take', day: '2026-12-24', service: 'eleven', n: 5, limit: 100 });
+    await op({ op: 'take', day: '2026-12-25', service: 'azure', n: 20, limit: 100 });
+    await op({ op: 'take', day: '2026-12-25', service: 'eleven', n: 7, limit: 100 });
+    await op({ op: 'give', day: '2026-12-24', service: 'azure', n: 8 });
+    await op({ op: 'give', day: '2026-12-24', service: 'eleven', n: 5 });
+    let g = await op({ op: 'get', day: '2026-12-25' });
+    check(g.azure === 20 && g.eleven === 7, 'a late refund for yesterday leaves today\'s counts alone');
+    await op({ op: 'take', day: '2026-12-24', service: 'azure', n: 3, limit: 100 });
+    g = await op({ op: 'get', day: '2026-12-25' });
+    check(g.azure === 23 && g.eleven === 7, 'a line booked a moment before midnight counts towards today, without a reset');
+    await op({ op: 'give', day: '2026-12-25', service: 'azure', n: 20 });
+    g = await op({ op: 'get', day: '2026-12-25' });
+    check(g.azure === 3, 'today\'s refunds still work');
+    g = await op({ op: 'get', day: '2026-12-26' });
+    check(g.azure === 0 && g.eleven === 0, 'and the next day still starts again from nothing');
+  }
+
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
   process.exit(failures ? 1 : 0);
 })();
