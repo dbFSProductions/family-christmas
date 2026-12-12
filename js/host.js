@@ -16,9 +16,9 @@ const GAME_LIST = [
     card: { title: '🤥 Bluff', desc: 'Fake meanings for odd words: fool the family. Most points wins.', btn: '5 words' } },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
-    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' } },
+    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' }, half: true },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
-  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10) },
+  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10), half: true },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
     card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
@@ -589,15 +589,16 @@ const Host = {
   },
 
   /* One card per game. A game with several versions (quick, full, buzz in…) gets one card with a
-     button for each: the first version has the card's title, the ones straight after it just a button. */
+     button for each: the first version has the card's title, the ones straight after it just a button.
+     Cards are full width; two next to each other marked half: true share a row. */
   gameCardsHtml() {
     return GAME_LIST.map((g, i) => {
-      if (!g.card) return `<button class="gamecard" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`;
+      if (!g.card) return `<button class="gamecard${g.half ? ' half' : ''}" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`;
       if (!g.card.title) return '';   // a later version: a button on the card before
       // The whole card starts its first version (clicking the title or blurb); its buttons start their own.
       const pair = [g];
       for (let k = i + 1; GAME_LIST[k]?.card && !GAME_LIST[k].card.title; k++) pair.push(GAME_LIST[k]);
-      return `<div class="gamecard pair" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
+      return `<div class="gamecard pair${g.half ? ' half' : ''}" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
         <div class="pair-btns">${pair.map(x => `<button class="btn small gold" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}">${esc(x.card.btn)}</button>`).join('')}</div></div>`;
     }).join('');
   },
