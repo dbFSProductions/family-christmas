@@ -6,10 +6,10 @@ const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
 const GAME_LIST = [
   { id: 'cake-quick',   title: '🍰 Triv Purs Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
-    card: { title: '🍰 Triv Purs Board Game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick', wide: true } },
+    card: { title: '🍰 Triv Purs Board Game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick' } },
   { id: 'cake',         title: '🍰 Triv Purs Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3),
-    card: { title: '🎓 Triv Purs Questions Only', desc: 'Everyone answers every question. 6 points in a category wins its 🧀: first to 3 (or all 6) wins.', btn: 'Quick', wide: true } },
+    card: { title: '🎓 Triv Purs Questions Only', desc: 'Everyone answers every question. 6 points in a category wins its 🧀: first to 3 (or all 6) wins.', btn: 'Quick' } },
   { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-hard',  title: '🧠 Triv Purs Questions Only — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true), card: { btn: 'Buzz in' } },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5),
@@ -597,7 +597,7 @@ const Host = {
       // The whole card starts its first version (clicking the title or blurb); its buttons start their own.
       const pair = [g];
       for (let k = i + 1; GAME_LIST[k]?.card && !GAME_LIST[k].card.title; k++) pair.push(GAME_LIST[k]);
-      return `<div class="gamecard pair ${g.card.wide ? 'wide' : ''}" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
+      return `<div class="gamecard pair" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
         <div class="pair-btns">${pair.map(x => `<button class="btn small gold" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}">${esc(x.card.btn)}</button>`).join('')}</div></div>`;
     }).join('');
   },
