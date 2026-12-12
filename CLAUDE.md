@@ -21,6 +21,7 @@ If you skip any, say which and why.
 
 ```sh
 python3 -m http.server 8080 &          # serve this folder; stop it afterwards
+export FONTCONFIG_FILE=$PWD/tests/fonts.conf   # same font as on GitHub
 node tests/worker.mjs
 for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes; do
   node tests/$t.js || echo "FAILED: $t"
@@ -29,6 +30,10 @@ done
 
 `tests/e2e.js` also needs a local PeerJS server: see the bottom of `TESTING.md`.
 Each test prints `PASS`/`FAIL` lines and exits non-zero if anything failed.
+
+GitHub runs the same tests on every PR (`.github/workflows/tests.yml`, shown as
+"Run tests" on the PR). If you add a test file, add it there and to the list
+above. A red cross on the PR means a test failed: read the log and fix it.
 
 ### "Check the Codex review"
 When Finbar says this:
