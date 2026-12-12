@@ -247,17 +247,21 @@ const noWebGL = () => {
   check(await rollNow(), 'restart test: the first game shows the 3D dice');
   await G4(() => Host.onAction(HOST_ACTOR, 'menu'));
   await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
+  // On a slow computer (like GitHub's) each step here can take seconds, and the dice's own
+  // timers would end the roll before the checks below. So this roll keeps tumbling until the
+  // test lands it, and has no safety timer.
+  await G4(() => { window.__roll = Dice3D.roll; Dice3D.roll = function (id, v, ms, o) { const r = window.__roll.call(this, id, v, 1e9, o); clearTimeout(this.safety); return r; }; });
   check(await rollNow(), '…and so does the first roll of the same game started again');
   const aimed = await G4(() => { const b = document.querySelector('#cbStage').getBoundingClientRect(); return [Dice3D.ax - (b.left + b.width / 2), Dice3D.ay - (b.top + b.height / 2), Dice3D.ax - innerWidth / 2]; });
   check(Math.abs(aimed[0]) < 2 && Math.abs(aimed[1]) < 2 && Math.abs(aimed[2]) > 20, `the dice lands over the middle of the board, not of the screen (${aimed.map(Math.round)})`);
   check(await waitFor(() => G4(() => Host.game.phase === 'choose')), '…(choosing)');
   // (The test browser draws a few frames a second, so jump the tumble to its last frame.)
-  await G4(() => { window.__realSpeaking = Speech.speakingSince; Speech.speakingSince = () => false; Dice3D.roll_.t = Dice3D.roll_.ms - 1; });   // a cloud voice still fetching
+  await G4(() => { window.__realSpeaking = Speech.speakingSince; Speech.speakingSince = () => false; Dice3D.roll_.stay = 60000; Dice3D.roll_.t = Dice3D.roll_.ms - 1; });   // a cloud voice still fetching: only the voice starting can fade it
   await sleep(500);
   check(await G4(() => Dice3D.cv.classList.contains('on') && !Dice3D.cv.classList.contains('fade')), 'the dice stays on the TV after it lands while the voice gets ready');
   await G4(() => { Dice3D.roll_.stay = 60000; clearTimeout(Dice3D.safety); Speech.speakingSince = () => true; });   // the voice starts (and only that can fade it now)
   check(await waitFor(() => G4(() => !Dice3D.roll_ || Dice3D.cv.classList.contains('fade') || !Dice3D.cv.classList.contains('on')), 1500), '…and fades as soon as the voice starts');
-  await G4(() => { Speech.speakingSince = window.__realSpeaking; });
+  await G4(() => { Speech.speakingSince = window.__realSpeaking; Dice3D.roll = window.__roll; });
   check(await G4(() => Host.game.listId === 'cake-quick' && Host.game.gameId !== 'cake-quick'), "…(the host keeps the game's own id)");
   // From a lane square next to the road, a 6 reaches 7 squares: on a laptop, a letter key picks one.
   await waitFor(() => G4(() => Host.game.phase === 'choose'));
