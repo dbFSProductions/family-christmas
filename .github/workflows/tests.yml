@@ -16,6 +16,9 @@ jobs:
     name: Run tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Use a phone-like font so the "fits on the screen" checks match real devices.
+      FONTCONFIG_FILE: ${{ github.workspace }}/tests/fonts.conf
     steps:
       - uses: actions/checkout@v4
 
@@ -27,6 +30,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
+          fc-match system-ui || true
 
       - name: Serve the game
         run: |

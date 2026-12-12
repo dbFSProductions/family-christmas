@@ -21,6 +21,7 @@ If you skip any, say which and why.
 
 ```sh
 python3 -m http.server 8080 &          # serve this folder; stop it afterwards
+export FONTCONFIG_FILE=$PWD/tests/fonts.conf   # same font as on GitHub
 node tests/worker.mjs
 for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes; do
   node tests/$t.js || echo "FAILED: $t"
