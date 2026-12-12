@@ -228,6 +228,10 @@ const noWebGL = () => {
   check(await waitFor(() => bob.evaluate(() => /The TV is reading it out/.test(document.body.innerText))), "…the other phone says the TV is reading it");
   check(await ann.evaluate(() => /Listen to the TV/.test(document.body.innerText)), "…and Ann's says to listen to the TV");
 
+  // Close the TVs and phones finished with, so a slow computer (like GitHub's) isn't also
+  // drawing their 3D boards while the next checks run.
+  await Promise.all([ctx.close(), ctx2.close(), ctx3.close()]);
+
   // Restarting after a single roll: the new game's first roll still shows the dice on the TV.
   const ctx4 = await newCtx();
   const tv4 = await page(ctx4);
@@ -289,6 +293,8 @@ const noWebGL = () => {
   await waitFor(() => G4(() => Host.game.phase !== 'moving'), 8000);
   await sleep(1500);
   await shot(tv4, 'cake-tv-after-move');
+
+  await ctx4.close();
 
   // "Rules & scores": the TV speaks everything but the questions, which the phones say to read out.
   const ctx5 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
