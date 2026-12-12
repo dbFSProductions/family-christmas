@@ -112,7 +112,10 @@ const Family = {
   /* On start: is the pass still good, and how much is used today? */
   async refresh() {
     if (!this.on()) return;
-    const res = await this.check(this.pass);
+    const pass = this.pass;
+    const res = await this.check(pass);
+    // Signed out, or changed family, while we waited: this answer is about an old pass.
+    if (this.pass !== pass) return;
     if (res.refused) {
       this.signOut();
       this.status = 'Your family pass has stopped working. Ask for a new one.';

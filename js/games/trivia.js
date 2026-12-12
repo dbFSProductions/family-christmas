@@ -22,7 +22,7 @@ class TriviaGame {
     this.wedges = {};   // pid -> [catId] cheeses won, in the order won
     this.catPts = {};   // pid -> { catId: points }
     this.points = {};   // pid -> total points (only used to break a tie)
-    this.turn = 0;
+    this.chooserIdx = -1; // the chooser's place in the joining order, in case they're removed
     this.phase = 'pick';
     this.q = null;
     this.buzz = null;   // BuzzRound while the question is "blind"
@@ -30,7 +30,7 @@ class TriviaGame {
     this.results = {};
     this.winners = [];
     this.over = false;
-    this.chooser = this.findChooser();
+    this.setChooser(this.findChooser(null));
     this.easyQuestions = true;   // a 🌱 player's pick is an easier question for everyone (see draw)
     const N = TriviaGame.NEED;
     Speech.say(hard
@@ -57,20 +57,34 @@ class TriviaGame {
   chooserName() { return this.h.player(this.chooser)?.name || 'Someone'; }
   answerText() { return this.q.opts[this.q.correct]; }
 
-  findChooser() {
-    const ps = this.h.activePlayers();
-    if (!ps.length) return null;
-    return ps[this.turn % ps.length].pid;
+  /* The next connected player after pid, in joining order (the first one if pid is null).
+     Counting round from the last chooser, rather than counting turns, means someone
+     dropping out doesn't make the same person choose twice in a row. */
+  findChooser(pid) {
+    const ps = this.h.players;
+    let i = pid ? ps.findIndex(p => p.pid === pid) : -1;
+    // The chooser has been removed: carry on from their place in the order.
+    if (i < 0 && pid && pid === this.chooser && this.chooserIdx >= 0) i = this.chooserIdx - 1;
+    for (let k = 1; k <= ps.length; k++) {
+      const p = ps[(i + k + ps.length) % ps.length];
+      if (p.connected) return p.pid;
+    }
+    return null;
+  }
+  setChooser(pid) {
+    this.chooser = pid;
+    this.chooserIdx = this.h.players.findIndex(p => p.pid === pid);
   }
 
   /* Draw a question we haven't used recently (remembered between games).
-     Buzz-in games only use questions whose answer starts with a letter.
+     Buzz-in games only use questions whose answer starts with a letter, and not ones
+     that make no sense without the four answers ("Which of these…").
      Everyone answers the same question, so the chooser's level decides: when a
      player with 🌱 easier questions picks the category, it comes from the easier bank. */
   draw(catId) {
     const easy = !!this.h.player(this.chooser)?.easy;
     const { all, key } = triviaBank(catId, easy);
-    const ok = i => !this.hard || Blind.canBuzz(all[i][1]);
+    const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }
@@ -141,7 +155,7 @@ class TriviaGame {
   }
 
   onPlayersChanged() {
-    if (this.phase === 'pick' && !this.h.player(this.chooser)?.connected) this.chooser = this.findChooser();
+    if (this.phase === 'pick' && !this.h.player(this.chooser)?.connected) this.setChooser(this.findChooser(this.chooser));
     if (this.phase === 'blind') this.buzz.playersChanged();
     if (this.phase === 'question') this.maybeReveal();
   }
@@ -203,8 +217,7 @@ class TriviaGame {
       this.h.update();
       return;
     }
-    this.turn++;
-    this.chooser = this.findChooser();
+    this.setChooser(this.findChooser(this.chooser));
     this.phase = 'pick';
     Speech.say(`${this.chooserName()}, choose a category.`);
     this.h.update();

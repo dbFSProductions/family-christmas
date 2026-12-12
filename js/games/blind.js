@@ -37,6 +37,10 @@ const Blind = {
   },
 
   canBuzz(answer) { return this.letters(answer).length > 0; },
+  /* Read out with no options, "Which of these…" questions can't be answered. */
+  needsChoices(question) { return /\b(of these|following)\b/i.test(question); },
+  /* Can this question be asked with the answers hidden? */
+  canAsk(question, answer) { return this.canBuzz(answer) && !this.needsChoices(question); },
 };
 
 /* One question's buzzer. The game passes in callbacks:

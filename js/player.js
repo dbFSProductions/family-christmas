@@ -116,6 +116,9 @@ const Player = {
     if (m.type === 'view') {
       if (this.checkVersion(m.view.appVersion)) return;
       this.view = m.view;
+      // The TV renamed us (someone else already has our name): use that name from now on.
+      const given = m.view.me?.name;
+      if (given && given !== this.name) { this.name = given; idStore.set('bdg-name', given); }
       if (m.view.family && m.view.family !== familyName()) {
         store.set('bdg-family-name', String(m.view.family).slice(0, 30));
         document.title = familyTitle();

@@ -191,9 +191,15 @@ export class Usage {
   async fetch(req) {
     const { op, day, service, n = 0, limit = 0 } = await req.json();
     const res = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
-    if ((await this.storage.get('day')) !== day) {
+    const kept = await this.storage.get('day');
+    // Days are YYYY-MM-DD, so they compare as strings. Only a later day starts the
+    // counts again. A message about an earlier day (a refund for a line that failed
+    // just after midnight UTC) mustn't wipe today's counts.
+    if (!kept || day > kept) {
       await this.storage.deleteAll();
       await this.storage.put('day', day);
+    } else if (day < kept && op === 'give') {
+      return res({ ok: true, used: 0 });   // yesterday's count is gone already: nothing to give back
     }
     if (op === 'get') return res({ eleven: (await this.storage.get('eleven')) || 0, azure: (await this.storage.get('azure')) || 0 });
     if (service !== 'eleven' && service !== 'azure') return res({ ok: false, used: 0 });

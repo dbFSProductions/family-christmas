@@ -161,12 +161,20 @@ function wav() {
   await tv.evaluate(() => Speech.say('Good morning!'));
   check(await waitFor(async () => said(mark, 'eleven').length === 1), 'the next day ElevenLabs reads again');
 
-  // Signing out.
+  // Signing out, while the start-up check of the pass is still waiting for its answer.
+  await tv.evaluate(() => {
+    const real = Family.check.bind(Family);
+    Family.check = pass => new Promise(res => { window.__answer = () => res(real(pass)); });
+    window.__refreshed = Family.refresh();
+  });
   await tv.click('#hostHeader [data-act=settings]');
   await tv.click('[data-act=familyOut]');
   await tv.click('[data-dlg="1"]');
   check(await waitFor(() => tv.evaluate(() => !Family.on() && document.title === 'Barnes Family Games — TV' && !!document.querySelector('#familyForm'))), 'signing out goes back to the Barnes Family Games');
   check(await tv.evaluate(() => Speech.engine === 'browser' && !localStorage.getItem('bdg-family')), '... with the laptop\'s voice, and the pass forgotten');
+  await tv.evaluate(async () => { window.__answer(); await window.__refreshed; await new Promise(r => setTimeout(r, 100)); });
+  check(await tv.evaluate(() => !Family.name && !localStorage.getItem('bdg-family-name') && document.title === 'Barnes Family Games — TV'),
+    'the old pass\'s answer, arriving after signing out, doesn\'t bring the Smiths\' name back');
 
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
