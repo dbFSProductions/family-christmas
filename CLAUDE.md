@@ -1,0 +1,55 @@
+# Notes for Claude Code
+
+The repo owner (Finbar) is a product manager with no coding background.
+Explain anything they need to do in plain language, one step at a time.
+
+## Pull request workflow
+
+The routine: Finbar asks for a change → Claude opens a PR → Codex reviews it on
+GitHub → Finbar says "check the Codex review" → Claude fixes → Finbar merges once
+the tests pass and the review is clean.
+
+### Branches and PRs
+- Always work on a feature branch. Never commit or push to `main`.
+- One focused change per pull request. If a request covers several unrelated
+  things, say so and suggest splitting it.
+- **Never merge.** Finbar always merges. Don't enable auto-merge either.
+
+### Tests before opening a PR
+Run the tests and report what passed and what failed (with the failing lines).
+If you skip any, say which and why.
+
+```sh
+python3 -m http.server 8080 &          # serve this folder; stop it afterwards
+node tests/worker.mjs
+for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes; do
+  node tests/$t.js || echo "FAILED: $t"
+done
+```
+
+`tests/e2e.js` also needs a local PeerJS server: see the bottom of `TESTING.md`.
+Each test prints `PASS`/`FAIL` lines and exits non-zero if anything failed.
+
+### "Check the Codex review"
+When Finbar says this:
+1. Read all of Codex's feedback on the PR, in all three places:
+   - reviews: `gh api repos/{owner}/{repo}/pulls/{n}/reviews`
+   - inline comments: `gh api repos/{owner}/{repo}/pulls/{n}/comments`
+   - general comments: `gh api repos/{owner}/{repo}/issues/{n}/comments`
+   Codex posts as a bot account (usually `chatgpt-codex-connector[bot]`; check
+   the login rather than assuming). A 👍 reaction from it with no comments
+   usually means it found nothing.
+2. Verify each finding against the code. Don't take it on trust.
+3. Fix the real ones. Add a regression test where practical.
+4. Run the tests again, push, and report what passed and failed.
+5. Explain, in plain language, any finding you disagree with and why.
+6. Resolve the review threads you fixed. Leave the ones you disagree with open
+   (with your explanation as a reply) so Finbar can decide. `main` requires all
+   conversations to be resolved before merging.
+
+### Follow-up reviews
+- Comment `@codex review` only if Codex hasn't already reviewed the latest
+  commit. Check by comparing the `commit_id` of Codex's latest review with the
+  PR's head commit (`gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`).
+- **Maximum 3 review rounds per PR.** After the third, stop and summarise the
+  open issues for Finbar instead of fixing further.
