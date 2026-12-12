@@ -52,8 +52,18 @@ When Finbar says this:
    conversations to be resolved before merging.
 
 ### Follow-up reviews
+- Codex reviews automatically only when a PR is opened (or a draft is marked
+  ready). It does **not** re-review after new pushes, so after pushing fixes,
+  ask for a follow-up review yourself.
 - Comment `@codex review` only if Codex hasn't already reviewed the latest
-  commit. Check by comparing the `commit_id` of Codex's latest review with the
-  PR's head commit (`gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`).
+  commit. Get the head commit with
+  `gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`, then look for it in
+  either place:
+  - a review from Codex whose `commit_id` matches (Codex posts a formal review
+    only when it has findings), or
+  - a Codex comment saying `Reviewed commit:` with the start of that commit id
+    (posted when it finds nothing, alongside a 👍), or the
+    `codex-review-state` summary comment whose `commit_sha` matches.
+  If Codex is still running (👀 reaction), wait rather than asking again.
 - **Maximum 3 review rounds per PR.** After the third, stop and summarise the
   open issues for Finbar instead of fixing further.
