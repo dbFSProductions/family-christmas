@@ -1,0 +1,49 @@
+# Runs the automated tests on every pull request, and after each merge to main.
+# See CLAUDE.md for what the tests cover. tests/e2e.js is left out: it needs a
+# local PeerJS server and is the most likely to fail at random.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Run tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Serve the game
+        run: |
+          python3 -m http.server 8080 > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8080/index.html > /dev/null && exit 0; sleep 0.5; done
+          echo "The local web server didn't start"; exit 1
+
+      - name: Run the tests
+        run: |
+          failed=""
+          echo "::group::worker"
+          node tests/worker.mjs || failed="$failed worker"
+          echo "::endgroup::"
+          for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes; do
+            echo "::group::$t"
+            node tests/$t.js || failed="$failed $t"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
+          echo "All tests passed"

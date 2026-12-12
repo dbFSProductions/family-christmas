@@ -30,6 +30,10 @@ done
 `tests/e2e.js` also needs a local PeerJS server: see the bottom of `TESTING.md`.
 Each test prints `PASS`/`FAIL` lines and exits non-zero if anything failed.
 
+GitHub runs the same tests on every PR (`.github/workflows/tests.yml`, shown as
+"Run tests" on the PR). If you add a test file, add it there and to the list
+above. A red cross on the PR means a test failed: read the log and fix it.
+
 ### "Check the Codex review"
 When Finbar says this:
 1. Read all of Codex's feedback on the PR, in all three places:
