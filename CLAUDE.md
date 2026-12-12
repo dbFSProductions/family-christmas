@@ -34,7 +34,20 @@ Each test prints `PASS`/`FAIL` lines and exits non-zero if anything failed.
 
 GitHub runs the same tests on every PR (`.github/workflows/tests.yml`, shown as
 "Run tests" on the PR). If you add a test file, add it there and to the list
-above. A red cross on the PR means a test failed: read the log and fix it.
+above. A red cross on the PR means a test failed: follow the steps below.
+
+### When a test fails
+Here or on GitHub:
+1. Gather the evidence first: the failing lines from the log, and how the same
+   test did on `main` and in earlier runs (timings too, if it looks slow).
+2. **Ask the advisor before deciding the cause.** Share the evidence and the
+   possible explanations. Don't call a failure "flaky", "timing" or "unrelated
+   to this change" without evidence, such as the same failure on `main`.
+3. Reproduce the failure, then show the same check passing after the fix.
+4. Ask the advisor again before pushing, to check the fix.
+5. Tell Finbar in plain language what the advisor said, including anything it
+   disagreed with.
+6. Never skip, remove or weaken a test to get a green tick.
 
 ### "Check the Codex review"
 When Finbar says this:
