@@ -56,8 +56,15 @@ const noWebGL = () => {
   const G = (fn, arg) => tv.evaluate(fn, arg);
   const pid = n => G(n => Host.players.find(p => p.name === n).pid, n);
   const [granId, benId] = [await pid('Gran'), await pid('Ben')];
+  // A slow voice (a cloud voice still reading the introduction): nobody can roll until it's finished.
+  await G(() => { window.__real = { say: Speech.say, busy: Speech.busy, mode: Speech.mode }; window.__busy = true;
+    Speech.say = () => {}; Speech.busy = () => window.__busy; Speech.mode = 'question'; });
   await tv.click('[data-act=startGame][data-val=cake-quick]');
-  check(await waitFor(() => G(() => Host.game.phase === 'roll')), 'the game starts with a roll');
+  await new Promise(r => setTimeout(r, 7500));
+  check(await G(() => Host.game.phase === 'intro' && !Host.game.turnPid), 'the voice is still reading the introduction after 7½ seconds: no turn yet');
+  await G(() => { window.__busy = false; });
+  check(await waitFor(() => G(() => Host.game.phase === 'roll'), 2000), 'the game starts with a roll as soon as the voice has finished');
+  await G(() => { Object.assign(Speech, window.__real); });
   check(await G(id => Host.game.turnPid === id, granId), "it's Gran's turn first");
   check(await G(() => Host.players.every(p => Host.game.at(p.pid) === 'hub')), 'every piece starts in the market square');
   check(await waitFor(() => G(() => Board3D.state === 'ready'), 20000), 'the TV loads the 3D board');
