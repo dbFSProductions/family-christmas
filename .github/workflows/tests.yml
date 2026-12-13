@@ -12,6 +12,11 @@ on:
   schedule:
     - cron: "17 3 * * *" # every night at 03:17 UTC
   workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+    inputs:
+      try_fix_job:
+        description: "Also run the 'Ask Claude to fix' job, even if the tests pass (to check it works)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -65,7 +70,11 @@ jobs:
   fix:
     name: Ask Claude to fix
     needs: tests
-    if: failure() && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: |
+      always() && github.ref == 'refs/heads/main' && (
+        (needs.tests.result == 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.try_fix_job)
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -98,9 +107,15 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
           prompt: |
-            The nightly tests failed on main.
-            The failed run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            The nightly tests on main finished with result: ${{ needs.tests.result }}.
+            The run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Trial run requested by hand: ${{ inputs.try_fix_job || false }}.
+            If this is a trial run and the result is "success", only open an issue
+            titled "Nightly fix job: trial run" listing which tests you ran and
+            whether they passed, then stop.
 
             Follow CLAUDE.md, including its section on running on GitHub. The game
             is already served on port 8080 and Playwright is installed.
@@ -111,7 +126,7 @@ jobs:
             2. Run the tests listed in CLAUDE.md (node tests/<name>.js) and note
                which fail, with the failing lines.
             3. Find the cause. If it's in the game or in a test, fix it on a new
-               branch named claude/nightly-fix-<date>, run the tests again, and
+               branch named claude/nightly-fix-${{ github.run_id }}, run the tests again, and
                open a pull request titled "Nightly tests failed: <short cause>".
                Explain in plain language what failed, why, and what passed after
                the fix.
