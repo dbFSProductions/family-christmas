@@ -69,8 +69,8 @@ function wav() {
   tv.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
   tv.on('dialog', d => d.accept());
 
-  // Without a Worker address (as on the live site until it's set up), nothing changes.
-  await tv.goto(`${BASE}?host&local&code=FAMS`);
+  // Without a Worker address (?worker= with nothing after it), nothing changes.
+  await tv.goto(`${BASE}?host&local&code=FAMS&worker=`);
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('#hostHeader [data-act=settings]')), 'the voice settings aren\'t on the games menu: they\'re behind ⚙️ Settings');
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox')), 'no Worker address: ⚙️ Settings has the voice settings but no family pass box');
