@@ -13,7 +13,7 @@
 // Your voice Worker's address, once it's deployed (see the README), e.g.
 // 'https://family-games-voice.your-name.workers.dev'. While it's empty, the TV
 // doesn't offer family passes at all.
-const VOICE_WORKER = '';
+const VOICE_WORKER = 'https://family-games-voice.dbfsproductions.workers.dev';
 
 /* The family the games are named after: the TV's family pass, or (on a phone) the TV
    it last joined. Without either: Barnes, as the games always were. */
@@ -32,10 +32,11 @@ const Family = {
   status: '',    // shown in settings
   busy: false,   // signing in
 
-  /* The Worker's address. A test on this computer can use a pretend one (?worker=…). */
+  /* The Worker's address. A test on this computer can use a pretend one (?worker=…),
+     or none at all (?worker= with nothing after it). */
   url() {
-    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && PARAMS.get('worker');
-    return String(local || VOICE_WORKER).replace(/\/+$/, '');
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && PARAMS.has('worker');
+    return String(local ? PARAMS.get('worker') : VOICE_WORKER).replace(/\/+$/, '');
   },
   available() { return !!this.url(); },
   on() { return !!(this.available() && this.pass); },
