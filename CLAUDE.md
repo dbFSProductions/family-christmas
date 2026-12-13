@@ -19,6 +19,14 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 - Codex's own PRs (`codex/` branches) are still reviewed by Claude
   automatically.
 
+### Agy fixes on request (`/agy fix`)
+A comment starting `/agy fix` on a pull request has Agy (Antigravity CLI with
+Gemini, `.github/workflows/agy-fix.yml`) write a fix and push it to that PR's
+branch: what's written after `/agy fix`, or else the real problems the latest
+reviews found. Only Finbar asks for it. Treat Agy's commit like any other
+change on the PR: check it, and ask Gemini to review again afterwards.
+Agy's push starts the "Run tests" check by itself.
+
 ### Branches and PRs
 - Always work on a feature branch. Never commit or push to `main`.
 - One focused change per pull request. If a request covers several unrelated

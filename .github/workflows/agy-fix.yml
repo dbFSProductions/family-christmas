@@ -1,0 +1,299 @@
+# Agy (Antigravity CLI with Gemini) fixes a pull request, only when asked:
+# comment "/agy fix" on the pull request, optionally followed by what to fix,
+# e.g. "/agy fix the family test that fails on the capital letters".
+# With nothing after "/agy fix", Agy fixes the real problems the latest
+# reviews (Claude's, Gemini's, Codex's) found.
+#
+# Runs on GitHub's computers. Two separate jobs, so the AI never holds a key
+# that can change the repository:
+#   1. "Agy writes the fix": Agy edits a copy of the pull request's files. It
+#      may read and write files there, but can't run commands or open web pages.
+#   2. "Push Agy's fix": no AI here. Checks the change, commits it to the pull
+#      request's branch, starts the "Run tests" check on it and comments what
+#      changed (or why nothing was pushed).
+#
+# Needs the GEMINI_API_KEY repository secret (the same one Gemini's review uses).
+# Only people with write access can start it, and only on pull requests from
+# branches in this repository (never main). It never touches .github/,
+# CLAUDE.md, GEMINI.md or AGENTS.md.
+name: Agy fix
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agy-fix-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    name: Agy writes the fix
+    if: |
+      github.event.issue.pull_request &&
+      github.event.sender.type == 'User' &&
+      startsWith(github.event.comment.body, '/agy fix') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write          # the 👀 reaction and "can't do this here" comments
+      pull-requests: read
+    outputs:
+      branch: ${{ steps.pr.outputs.branch }}
+      sha: ${{ steps.pr.outputs.sha }}
+      changed: ${{ steps.patch.outputs.changed }}
+      refused: ${{ steps.pr.outputs.refused }}
+    steps:
+      - name: Show Agy has started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes --silent || true
+
+      # Only a branch in this repository, and never main.
+      - name: Check the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" > "$RUNNER_TEMP/pr.json"
+          repo=$(jq -r '.head.repo.full_name // ""' "$RUNNER_TEMP/pr.json")
+          branch=$(jq -r '.head.ref' "$RUNNER_TEMP/pr.json")
+          state=$(jq -r '.state' "$RUNNER_TEMP/pr.json")
+          if [ "$repo" != "$GITHUB_REPOSITORY" ] || [ "$branch" = "main" ] || [ "$state" != "open" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent \
+              -f body="Agy can only fix open pull requests from a branch in this repository (not main), so it didn't start."
+            echo "refused=true" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$(jq -r '.head.sha' "$RUNNER_TEMP/pr.json")" >> "$GITHUB_OUTPUT"
+
+      # The pull request's files, at the commit checked above. Agy edits these.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.pr.outputs.sha }}
+          persist-credentials: false
+
+      # The rules always come from main, not from the pull request.
+      - uses: actions/checkout@v6
+        with:
+          path: .agy-rules
+          sparse-checkout: |
+            CLAUDE.md
+            GEMINI.md
+            AGENTS.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Fetch the pull request's details and reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          REQUEST: ${{ github.event.comment.body }}
+        run: |
+          mkdir -p .agy-context
+          cp "$RUNNER_TEMP/pr.json" .agy-context/pr.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" > .agy-context/reviews.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/comments?per_page=100" > .agy-context/review-comments.json
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" > .agy-context/comments.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" -H "Accept: application/vnd.github.diff" > .agy-context/diff.patch
+          printf '%s\n' "$REQUEST" > .agy-context/request.txt
+
+      - name: Install Antigravity CLI
+        run: |
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agy" --version
+
+      # Same as Gemini's review, except that Agy may write files.
+      # Still no commands and no web pages.
+      - name: Configure Antigravity CLI (write files only)
+        run: |
+          mkdir -p "$HOME/.gemini/antigravity-cli"
+          cat > "$HOME/.gemini/antigravity-cli/settings.json" <<'EOF'
+          {
+            "modelProvider": "gemini",
+            "agentMode": "default",
+            "permissions": {
+              "deny": [
+                "command(*)",
+                "read_url(*)",
+                "execute_url(*)"
+              ]
+            }
+          }
+          EOF
+
+      - name: Run Agy
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PR: ${{ github.event.issue.number }}
+          MODEL: gemini-4-hydrogen-high
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/agy"
+          mkdir -p "$OUT"
+          # Agy can't reach the git history, so nothing it writes can change how
+          # the fix is recorded.
+          mv .git "$RUNNER_TEMP/pr.git"
+
+          PROMPT=$(cat <<EOF
+          Fix pull request #${PR} in ${GITHUB_REPOSITORY}. You are editing the pull request's own files in this folder.
+
+          What to fix: read .agy-context/request.txt. It starts with "/agy fix"; any words after that say what Finbar wants fixed. If there are none, fix the real problems that the most recent reviews on this pull request found (Claude's review, Gemini review, Codex), after checking each against the code.
+
+          Follow the coding guidelines in .agy-rules/GEMINI.md and .agy-rules/AGENTS.md, and the test rules in .agy-rules/CLAUDE.md. In particular:
+          - Change only what the fix needs. Never skip, remove or weaken a test to make it pass.
+          - If you change the game (js/, css/, data/, index.html), keep APP_VERSION in js/common.js and every ?v= in index.html and 3d-test.html matching. If this pull request already raised the version, don't raise it again.
+          - Don't change anything in .github/, CLAUDE.md, GEMINI.md, AGENTS.md, .agy-rules/ or .agy-context/.
+          - You can't run commands: the "Run tests" check runs on your fix after it's pushed.
+
+          The pull request's details are in .agy-context/: pr.json, reviews.json, review-comments.json (comments on lines of code), comments.json (general comments, including Claude's review) and diff.patch.
+
+          When you've finished, reply ONLY with a short summary in plain language for Finbar, who doesn't code, starting with "## Agy fix": what was wrong, what you changed (file names), and anything you chose not to change and why. If nothing needed changing, say so.
+          EOF
+          )
+
+          set +e
+          agy -p "$PROMPT" --model "$MODEL" --output-format json --print-timeout 15m \
+            > "$OUT/result.json" 2> "$OUT/stderr.log"
+          code=$?
+          set -e
+          status=$(jq -r '.status // ""' "$OUT/result.json" 2>/dev/null || true)
+          jq -r '.response // ""' "$OUT/result.json" > "$OUT/summary.md" 2>/dev/null || true
+          if [ "$code" -ne 0 ] || [ "$status" != "SUCCESS" ]; then
+            echo "::error title=Agy didn't finish::exit $code, status ${status:-none}"
+            cat "$OUT/stderr.log"; cat "$OUT/result.json" || true
+            exit 1
+          fi
+
+      # The change as a patch, leaving out the context and rules folders.
+      - name: Make the patch
+        id: patch
+        run: |
+          set -euo pipefail
+          G="git --git-dir=$RUNNER_TEMP/pr.git --work-tree=. -c core.hooksPath=/dev/null"
+          $G add -A -- . ':!.agy-context' ':!.agy-rules'
+          $G diff --cached --binary --no-ext-diff --no-textconv > "$RUNNER_TEMP/agy/fix.patch"
+          if [ -s "$RUNNER_TEMP/agy/fix.patch" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+          $G diff --cached --stat
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: agy-fix
+          path: ${{ runner.temp }}/agy
+          if-no-files-found: ignore
+
+  push:
+    name: Push Agy's fix
+    needs: agent
+    if: needs.agent.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write        # commit to the pull request's branch
+      actions: write         # start the "Run tests" check on it
+      issues: write          # comment on the pull request
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: agy-fix
+          path: ${{ runner.temp }}/agy
+
+      - name: Nothing to change
+        if: needs.agent.outputs.changed != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          { cat "$RUNNER_TEMP/agy/summary.md" 2>/dev/null || true
+            printf '\n\n_Agy didn'"'"'t change any files, so nothing was pushed._\n'; } > "$RUNNER_TEMP/body.md"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@"$RUNNER_TEMP/body.md"
+
+      - uses: actions/checkout@v6
+        if: needs.agent.outputs.changed == 'true'
+        with:
+          ref: ${{ needs.agent.outputs.branch }}
+          fetch-depth: 1
+
+      # Refuse a change to the workflows or the rules files, and push only if
+      # nobody has pushed to the branch since Agy started.
+      - name: Check, commit and push
+        if: needs.agent.outputs.changed == 'true'
+        env:
+          BRANCH: ${{ needs.agent.outputs.branch }}
+          START_SHA: ${{ needs.agent.outputs.sha }}
+        run: |
+          set -euo pipefail
+          P="$RUNNER_TEMP/agy/fix.patch"
+          if [ "$(git rev-parse HEAD)" != "$START_SHA" ]; then
+            echo "REASON=Someone pushed to the branch while Agy was working, so its fix wasn't pushed. Ask again with /agy fix." >> "$GITHUB_ENV"
+            exit 1
+          fi
+          # Every path the patch touches, before and after (renames included).
+          files=$(sed -n 's|^diff --git a/\(.*\) b/\(.*\)$|\1\n\2|p' "$P"; sed -n 's/^rename \(from\|to\) //p' "$P")
+          echo "$files"
+          if echo "$files" | grep -qE '^(\.github/|CLAUDE\.md$|GEMINI\.md$|AGENTS\.md$|\.agy-)'; then
+            echo "REASON=Agy's change touched the workflows or the rules files, which it isn't allowed to change, so nothing was pushed." >> "$GITHUB_ENV"
+            exit 1
+          fi
+          git apply --index "$P"
+          git -c core.hooksPath=/dev/null \
+            -c user.name="Agy (Antigravity)" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Agy fix: changes asked for on the pull request"
+          git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/$BRANCH"
+          echo "NEW_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      # A push made by this workflow doesn't start other workflows by itself,
+      # so start "Run tests" on the branch (it appears on the pull request).
+      - name: Start the tests
+        if: needs.agent.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ needs.agent.outputs.branch }}
+        run: gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH"
+
+      - name: Say what Agy changed
+        if: needs.agent.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          { cat "$RUNNER_TEMP/agy/summary.md" 2>/dev/null || true
+            printf '\n\n_Pushed as commit %s. The "Run tests" check is running on it. Ask for a review again when it'"'"'s green (for example "@gemini-cli /review")._\n' "${NEW_SHA:0:7}"; } > "$RUNNER_TEMP/body.md"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@"$RUNNER_TEMP/body.md"
+
+      - name: Say why nothing was pushed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent \
+            -f body="${REASON:-Agy's fix couldn't be pushed.} Details: $RUN"
+
+  # Agy itself failed (an error, its usage limit, or it timed out).
+  report:
+    name: Say if Agy failed
+    needs: agent
+    if: failure() && needs.agent.result == 'failure' && needs.agent.outputs.refused != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent \
+            -f body="Agy didn't finish a fix this time (it may have hit an error or its usage limit). Details: $RUN"

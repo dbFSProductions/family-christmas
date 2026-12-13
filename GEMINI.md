@@ -21,6 +21,17 @@ Claude reviews every `gemini/` pull request automatically when it's opened, and
 posts a comment starting "Claude's review". Check each finding against the code,
 fix the real ones, and say why if you disagree.
 
+## Fixing on GitHub (when someone comments `/agy fix` on a pull request)
+
+You edit the pull request's files on GitHub's computers (`.github/workflows/agy-fix.yml`).
+Fix what the comment asks for after `/agy fix`; if it asks for nothing in particular,
+fix the real problems the latest reviews found, after checking each against the code.
+The coding guidelines above still apply. You can write files but not run commands:
+the "Run tests" check runs on your fix once it's pushed. Never change `.github/`,
+`CLAUDE.md`, `GEMINI.md` or `AGENTS.md` (the push is refused if you do). Finish
+with a short plain-language summary starting "## Agy fix", which is posted on the
+pull request.
+
 ## Reviewing (when someone comments `@gemini-cli` on a pull request)
 
 You're also asked to review others' pull requests, as a stand-in for Codex.
