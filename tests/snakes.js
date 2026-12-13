@@ -90,9 +90,16 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await sleep(500);
   await shot(gran, 'snakes-phone-3d-rolling');
   await shot(ben, 'snakes-phone-3d-rolling-other');
-  check(await waitFor(() => gran.evaluate(n => !Dice3D.roll_?.idle && Dice3D.roll_?.t >= Dice3D.roll_?.ms && Dice3D.FACES[Dice3D.NORMALS.findIndex(v => {
-    const q = Dice3D.die.quaternion, T = Dice3D.T; return new T.Vector3(...v).applyQuaternion(q).y > 0.99; })] === n, 5), 3000, 50),
-    "the 3D dice on Gran's phone lands showing a 5");
+  // What the dice is doing: its tumble clock (t of ms), and the face on top.
+  const diceState = () => gran.evaluate(() => {
+    const r = Dice3D.roll_, q = Dice3D.die?.quaternion, T = Dice3D.T;
+    const top = q ? Dice3D.FACES[Dice3D.NORMALS.findIndex(v => new T.Vector3(...v).applyQuaternion(q).y > 0.99)] : undefined;
+    return r ? { id: r.id, idle: !!r.idle, hiding: !!r.hiding, value: r.value, t: Math.round(r.t), ms: r.ms, top, showing: Dice3D.showing() } : { roll: null, top };
+  });
+  const landStart = Date.now();
+  const landed = await waitFor(() => diceState().then(d => !d.idle && d.t >= d.ms && d.top === 5), 3000, 50);
+  check(landed, "the 3D dice on Gran's phone lands showing a 5");
+  if (!landed || process.env.DICE_DEBUG) console.log('  dice after', Date.now() - landStart, 'ms:', JSON.stringify(await diceState()));
   check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
     '…and stays up showing the 5 on the result screen, instead of the flat dice');
   // Both of Gran's pieces are on square 1, so there's nothing to choose: it just moves.
