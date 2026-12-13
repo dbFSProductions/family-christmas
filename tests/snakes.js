@@ -72,6 +72,15 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   // Gran rolls a 5: piece 1 goes from 1 to 6.
   await G(() => { Host.game.nextDice = [5]; });
+  // The TV moves the piece 2.7s after the roll, by the clock, and that takes the dice away.
+  // The phone's dice only lands once it has drawn enough frames, and a test computer with
+  // no graphics chip (like GitHub's) may draw just a few a second. So hold the TV's move
+  // until the dice has been checked, or the check races the clock rather than the dice.
+  await G(() => {
+    const g = Host.game;
+    g.__later = g.later;
+    g.later = function (ms, fn) { if (this.phase === 'choose') { window.__heldMove = fn; return; } return this.__later(ms, fn); };
+  });
   // Watch Gran's phone for the whole roll: the screens go by faster than the checks below.
   await gran.evaluate(() => {
     window.__seen = { moving: false, buttons: false };
@@ -97,11 +106,17 @@ async function waitFor(fn, ms = 15000, step = 100) {
     return r ? { id: r.id, idle: !!r.idle, hiding: !!r.hiding, value: r.value, t: Math.round(r.t), ms: r.ms, top, showing: Dice3D.showing() } : { roll: null, top };
   });
   const landStart = Date.now();
-  const landed = await waitFor(() => diceState().then(d => !d.idle && d.t >= d.ms && d.top === 5), 3000, 50);
+  const landed = await waitFor(() => diceState().then(d => !d.idle && d.t >= d.ms && d.top === 5), 15000, 50);
   check(landed, "the 3D dice on Gran's phone lands showing a 5");
+  // With the move held, check by the numbers that a phone drawing normally lands it in time:
+  // its tumble (1.1s) is shorter than the TV's wait before moving the piece (1.1s + 1.6s).
+  check((await diceState()).ms < 1100 + 1600, "…and its tumble is shorter than the TV's wait before moving the piece");
   if (!landed || process.env.DICE_DEBUG) console.log('  dice after', Date.now() - landStart, 'ms:', JSON.stringify(await diceState()));
   check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
     '…and stays up showing the 5 on the result screen, instead of the flat dice');
+  // Now let the TV move the piece.
+  check(await G(() => { const g = Host.game; delete g.later; delete g.__later; const f = window.__heldMove; window.__heldMove = null; if (f) g.later(0, f); return !!f; }),
+    "…(the TV was holding Gran's move until then)");
   // Both of Gran's pieces are on square 1, so there's nothing to choose: it just moves.
   check(await waitFor(() => gran.evaluate(() => window.__seen.moving)), "both pieces on one square: Gran's phone says where it's moving");
   check(!(await gran.evaluate(() => window.__seen.buttons)), '…with no piece buttons to choose from');
