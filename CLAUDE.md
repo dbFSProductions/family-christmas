@@ -86,3 +86,13 @@ When Finbar says this:
   If Codex is still running (👀 reaction), wait rather than asking again.
 - **Maximum 3 review rounds per PR.** After the third, stop and summarise the
   open issues for Finbar instead of fixing further.
+
+## When running on GitHub (the @claude workflow)
+`.github/workflows/claude.yml` runs Claude when someone writes `@claude` in an
+issue or pull request. The rules above still apply, with these differences:
+- The game is already being served on port 8080 and Playwright is installed:
+  run the tests with `node tests/<name>.js` (no need to start a server).
+- There is no advisor on GitHub. Where the rules above say "ask the advisor",
+  write the evidence and your reasoning in your reply instead, so Finbar and
+  Codex can check it.
+- Reply on the issue or pull request in plain language. Never merge.
