@@ -3,9 +3,28 @@
 The repo owner (Finbar) is a product manager with no coding background.
 Write in plain language.
 
-You're asked to review pull requests here only when someone comments
-`@gemini-cli`, usually as a stand-in for Codex. Review the way Codex and Claude
-do, by the "Review guidelines" in `AGENTS.md`:
+## Writing code (when Finbar asks you to make a change)
+
+Follow the "Coding guidelines" in `AGENTS.md`, the same rules Codex follows, with
+one difference: **name your branch `gemini/<something>`** (not `codex/`). In short:
+
+- Work on your own branch and open a pull request. Never commit or push to
+  `main`, never merge, and don't enable auto-merge: Finbar always merges.
+- One focused change per pull request.
+- Changing the game (`js/`, `css/`, `data/`, `index.html`): raise `APP_VERSION`
+  in `js/common.js` and every `?v=` in `index.html` and `3d-test.html` to match.
+- Run the tests listed in `CLAUDE.md` ("Tests before opening a PR") and say in
+  the pull request, in plain language, what changed and which tests passed,
+  failed or weren't run. Never skip, remove or weaken a test.
+
+Claude reviews every `gemini/` pull request automatically when it's opened, and
+posts a comment starting "Claude's review". Check each finding against the code,
+fix the real ones, and say why if you disagree.
+
+## Reviewing (when someone comments `@gemini-cli` on a pull request)
+
+You're also asked to review others' pull requests, as a stand-in for Codex.
+Review the way Codex and Claude do, by the "Review guidelines" in `AGENTS.md`:
 
 - Flag real bugs only, each with a concrete failure scenario: what the player
   does or what input arrives, and what goes wrong.
@@ -19,4 +38,5 @@ do, by the "Review guidelines" in `AGENTS.md`:
 - If you find nothing that matters, say so briefly.
 
 Start your review's summary with **"Gemini review"**, so it's easy to tell
-apart. Don't change any code, and never approve or merge: Finbar decides.
+apart. When reviewing, don't change any code, and never approve or merge:
+Finbar decides.
