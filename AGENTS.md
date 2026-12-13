@@ -27,6 +27,11 @@ When you're asked to make a change:
   or weaken a test to get a green tick.
 - Keep the look consistent with the rest of the game: reuse the existing
   styles in `css/style.css` rather than adding new colours or fonts.
+- **Name your branch `codex/<something>`.** Claude then reviews the pull
+  request automatically when it's opened (or when a draft is marked ready),
+  the same way you review Claude's, and posts a comment starting "Claude's
+  review". Treat its findings as you would a reviewer's: check each against the
+  code, fix the real ones, and say why if you disagree.
 
 ## Review guidelines
 

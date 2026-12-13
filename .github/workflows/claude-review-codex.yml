@@ -1,0 +1,82 @@
+# Claude reviews every pull request Codex opens (branches starting "codex/"),
+# once, when it's opened or a draft is marked ready, the same way Codex
+# reviews Claude's. Later reviews are on request: comment "@claude review".
+# Claude only comments here: it never changes Codex's code by itself.
+name: Claude reviews Codex
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Claude's review
+    if: startsWith(github.event.pull_request.head.ref, 'codex/') && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: claude-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    env:
+      FONTCONFIG_FILE: ${{ github.workspace }}/tests/fonts.conf
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The same set-up as the "Run tests" check, so Claude can run the tests.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Serve the game
+        run: |
+          python3 -m http.server 8080 > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8080/index.html > /dev/null && exit 0; sleep 0.5; done
+          echo "The local web server didn't start"; exit 1
+
+      - name: Run Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
+          prompt: |
+            Codex has opened pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            Review it. Read its title, description and changes with gh pr view and
+            gh pr diff; the pull request's code is checked out here, and the game is
+            served on port 8080 with Playwright installed.
+
+            How to review: follow "Review guidelines" in AGENTS.md (real bugs only,
+            each with what the player does and what goes wrong; changes that break
+            existing behaviour; a test that would catch each bug; no style or
+            preference) and the rules in CLAUDE.md. Also check the pull request
+            follows AGENTS.md's coding guidelines, for example the APP_VERSION and
+            ?v= numbers when the game changes. Run the tests that cover what changed
+            (node tests/<name>.js, as listed in CLAUDE.md) and report what passed and
+            failed, with the failing lines.
+
+            Then post ONE comment on the pull request with gh pr comment, in plain
+            language for Finbar (a product manager with no coding background):
+            what the change does, any real problems with a concrete example, the
+            test results, and what you'd suggest. If you found nothing that
+            matters, say so briefly. Start it with "Claude's review".
+
+            Don't change, commit or push any code, and don't merge. Finbar decides
+            what happens next.
+          claude_args: |
+            --allowedTools "Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(node tests/*),Bash(git diff *),Bash(git log *),Read,Glob,Grep"
