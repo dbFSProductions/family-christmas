@@ -66,6 +66,13 @@ const speechStub = () => {
   check(await gran.evaluate(() => !document.getElementById('installHelp')), 'steps close');
   await tv.evaluate(() => { Host.trophies = { Gran: 2, Ben: 1 }; Host.update(); });
   await sleep(200);
+  check(await tv.evaluate(async () => {
+    const images = [...document.querySelectorAll('.game-art, .portrait img')];
+    await Promise.all(images.map(img => img.decode()));
+    const games = [...document.querySelectorAll('.games button')].map(btn => btn.dataset.val);
+    return images.length === 7 + Host.players.length && games.length === GAME_LIST.length &&
+      GAME_LIST.every(g => games.includes(g.id)) && !!document.querySelector('#qr svg');
+  }), 'the lobby loads seven illustrations, every player portrait, all game versions and the QR code');
   await shot(tv, 'tv-lobby');
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }),
     'TV menu fits with 8 players, 10 voices and trophies');
@@ -75,10 +82,35 @@ const speechStub = () => {
     const cut = await tv.evaluate(() => [...document.querySelectorAll('.gamecard .t, .gamecard .d')].filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.innerText.slice(0, 30)));
     const fit = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
     check(!cut.length && fit, `${w}×${h}: every game tile's text fits${cut.length ? ' (cut: ' + cut.join(' | ') + ')' : ''}${fit ? '' : ', but the menu scrolls'}`);
+    check(await tv.evaluate(() => {
+      const list = document.querySelector('.players-list');
+      const cards = [...document.querySelectorAll('.gamecard')];
+      return list.scrollHeight <= list.clientHeight + 1 && cards.every(card => {
+        const art = card.querySelector('.game-art').getBoundingClientRect();
+        const text = card.querySelector('.pair-txt').getBoundingClientRect();
+        return art.right <= text.left && card.scrollWidth <= card.clientWidth + 1 &&
+          card.getBoundingClientRect().bottom <= innerHeight;
+      });
+    }), `${w}×${h}: all eight players fit and illustrations stay clear of game titles and controls`);
   }
+  await tv.setViewportSize({ width: 390, height: 844 });
+  check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=settings]').getBoundingClientRect().right <= innerWidth),
+    'Settings stays reachable in a narrow TV window');
   await tv.setViewportSize({ width: 1366, height: 768 });
   await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   check(await tv.evaluate(() => document.querySelectorAll('#voicePick option').length === 11), 'voice list shows the laptop\'s English voices');
+  for (const [width, height] of [[1280, 720], [1920, 1080], [1366, 768]]) {
+    await tv.setViewportSize({ width, height });
+    check(await tv.evaluate(() => {
+      const panel = document.querySelector('.lobby-right');
+      const picker = document.querySelector('#voicePick').getBoundingClientRect();
+      const test = document.querySelector('[data-act=testVoice]').getBoundingClientRect();
+      const speed = document.querySelector('[data-act=rate]').getBoundingClientRect();
+      return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1 &&
+        picker.width > panel.clientWidth / 3 && test.top === picker.top && speed.top > picker.bottom;
+    }), `${width}×${height}: Settings fits with a wide voice picker, preview alongside it and speed below`);
+  }
+  await shot(tv, 'tv-settings');
   await tv.selectOption('#voicePick', 'Google UK English Male');
   check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');
   await tv.click('.lobby-right [data-act=settings]'); // ✓ Done: back to the games
