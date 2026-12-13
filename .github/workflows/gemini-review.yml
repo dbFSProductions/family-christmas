@@ -32,6 +32,14 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      # 👀 on the "@gemini-cli" comment, so you can see Gemini has started.
+      - name: Show Gemini has started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes --silent || true
+          echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
       # main's copy, for GEMINI.md and AGENTS.md: Gemini reads the pull request's
       # changes through GitHub, so none of its code runs here.
       - uses: actions/checkout@v6
@@ -80,3 +88,19 @@ jobs:
             3. Post your review on the pull request using `event: "COMMENT"` only (never "APPROVE" or "REQUEST_CHANGES"), starting the review body with "Gemini review":
                - If you have inline bug comments to add: call `mcp_github_pull_request_review_write` with `method: "create"` (and no `event`) to open a pending review (if one already exists, delete it first with `method: "delete_pending"`), add each inline comment with `mcp_github_add_comment_to_pending_review`, then call `mcp_github_pull_request_review_write` with `method: "submit_pending"`, `event: "COMMENT"`, and your summary `body`.
                - If you found nothing that matters (no inline comments): call `mcp_github_pull_request_review_write` once with `method: "create"`, `event: "COMMENT"`, and a brief summary `body` starting with "Gemini review".
+
+      # If Gemini failed, or finished without posting a review, say so on the
+      # pull request rather than leaving nothing.
+      - name: Say if Gemini posted nothing
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          posted=$(gh api "repos/${{ github.repository }}/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.submitted_at >= \"$STARTED\" and (.body | startswith(\"Gemini review\")))] | length" || echo 0)
+          if [ "${posted:-0}" = "0" ]; then
+            gh api "repos/${{ github.repository }}/issues/$PR/comments" --silent \
+              -f body="Gemini didn't post a review this time (it may have hit an error or its usage limit). Details: $RUN"
+          fi
