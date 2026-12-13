@@ -67,10 +67,12 @@ class SnakesGame {
     // If the TV loses (or gets back) its 3D, switch between it and the flat dice.
     Dice3D.onState = () => { if (this.h.game === this) this.h.update(); };
     Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
-    this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 4000);
+    // The first turn waits for the introduction to finish (see the board game).
+    this.timer = Speech.afterSpeech(() => { if (this.h.game === this) this.startTurn(this.h.activePlayers()[0]?.pid); },
+      { min: Speech.mode === 'off' ? 600 : 4000, max: 45000 });
   }
 
-  destroy() { clearTimeout(this.timer); clearInterval(this.dieTimer); Dice3D.stop(); Dice3D.onState = null; }
+  destroy() { clearTimeout(this.timer); clearInterval(this.timer); clearInterval(this.dieTimer); Dice3D.stop(); Dice3D.onState = null; }
 
   P(pid) { return this.pieces[pid] || (this.pieces[pid] = [1, 1]); }
   name(pid) { return this.h.player(pid)?.name || 'Someone'; }
@@ -86,7 +88,7 @@ class SnakesGame {
     }
     return out;
   }
-  later(ms, fn) { clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.h.game === this) fn(); }, ms); }
+  later(ms, fn) { clearTimeout(this.timer); clearInterval(this.timer); this.timer = setTimeout(() => { if (this.h.game === this) fn(); }, ms); }
 
   /* ------------------------- Turns ------------------------- */
   startTurn(pid, again = false) {

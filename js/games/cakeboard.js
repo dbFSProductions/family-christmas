@@ -111,11 +111,14 @@ class CakeGame {
     Speech.say(`Trivial Pursuit, the board game! Roll the dice on your phone and choose where to go. Answer right to roll again. Win a slice of cake on each cake square. ${need === 6
       ? 'With all six slices, head for the market square in the middle for the final question.'
       : 'With three slices, head for the market square in the middle for the final question.'}`, { finish: true });
-    this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 6000);
+    // The first turn waits for the introduction to finish: a cloud voice can take a few
+    // seconds to start, so a fixed wait let players roll while it was still talking.
+    this.timer = Speech.afterSpeech(() => { if (this.h.game === this) this.startTurn(this.h.activePlayers()[0]?.pid); },
+      { min: Speech.mode === 'off' ? 600 : 6000, max: 45000 });
   }
 
   destroy() {
-    clearTimeout(this.timer); clearInterval(this.dieTimer);
+    clearTimeout(this.timer); clearInterval(this.timer); clearInterval(this.dieTimer);
     Dice3D.stop(); Dice3D.onState = null;
     Board3D.detach(); Board3D.onState = null;
   }
@@ -126,7 +129,7 @@ class CakeGame {
   cat(i) { return TRIVIA_CATEGORIES[i]; }
   sq(id) { return CAKE_BOARD.sq[id]; }
   ready(pid) { return this.W(pid).length >= this.need; }
-  later(ms, fn) { clearTimeout(this.timer); this.timer = setTimeout(() => { if (this.h.game === this) fn(); }, ms); }
+  later(ms, fn) { clearTimeout(this.timer); clearInterval(this.timer); this.timer = setTimeout(() => { if (this.h.game === this) fn(); }, ms); }
   scoreFor() { return null; }
 
   /* What a square is, in words, and where it is. */
