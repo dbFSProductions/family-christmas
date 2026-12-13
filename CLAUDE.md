@@ -59,7 +59,9 @@ When Finbar says this:
    the login rather than assuming). A 👍 reaction from it with no comments
    usually means it found nothing.
    Ignore the bot's "create an environment for this repo" notices: they aren't
-   reviews. Comments headed "Codex Dot review" (posted under Finbar's own
+   reviews. A review whose summary starts "Gemini review" (asked for with
+   `@gemini-cli`, posted by `github-actions[bot]`) counts as a reviewer's too:
+   treat its findings exactly like Codex's. Comments headed "Codex Dot review" (posted under Finbar's own
    account) come from an old setup that's now switched off: ignore them, but
    tell Finbar if one appears.
 2. Verify each finding against the code. Don't take it on trust.
