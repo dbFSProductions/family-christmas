@@ -1,6 +1,6 @@
 {
-  "name": "Barnes Family Games",
-  "short_name": "Barnes Games",
+  "name": "Fin’s Family Games",
+  "short_name": "Fin’s Games",
   "description": "Family party games: play on your phone, watch on the TV.",
   "start_url": "./?join",
   "scope": "./",

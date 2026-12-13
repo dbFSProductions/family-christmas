@@ -16,12 +16,15 @@
 const VOICE_WORKER = 'https://family-games-voice.dbfsproductions.workers.dev';
 
 /* The family the games are named after: the TV's family pass, or (on a phone) the TV
-   it last joined. Without either: Barnes, as the games always were. */
+   it last joined. Without either: Fin's, until a family types their pass. */
+const DEFAULT_FAMILY = 'Fin\u2019s';
 function familyName() {
   if (Family.on() && Family.name) return Family.name;
-  return String(store.get('bdg-family-name', '') || 'Barnes').slice(0, 30);
+  return String(store.get('bdg-family-name', '') || DEFAULT_FAMILY).slice(0, 30);
 }
 function familyTitle() { return `${familyName()} Family Games`; }
+/* For sentences: "the Smith Family Games", but "Fin’s Family Games" (no "the"). */
+function theFamilyTitle() { return /[’']s$/i.test(familyName()) ? familyTitle() : `the ${familyTitle()}`; }
 
 const Family = {
   pass: '',

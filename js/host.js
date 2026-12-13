@@ -346,7 +346,7 @@ const Host = {
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
         case 'settings': this.settingsOpen = !this.settingsOpen; this.update(); return;
         case 'familyOut':
-          if (!(await Dialog.confirm(`Sign out of the ${familyTitle()} on this laptop? The TV goes back to its own voice.`, 'Sign out'))) return;
+          if (!(await Dialog.confirm(`Sign out of ${theFamilyTitle()} on this laptop? The TV goes back to its own voice.`, 'Sign out'))) return;
           Family.signOut(); this.signedOut(); return;
         case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = Object.create(null); this.save(); this.update(); } return;
       }
@@ -361,13 +361,13 @@ const Host = {
       }
       if (e.target.id === 'azureStylePick') {
         AzureVoice.setStyle(e.target.value);
-        Speech.say(`Welcome to the ${familyTitle()}! Here comes your next question.`, { force: true });
+        Speech.say(`Welcome to ${theFamilyTitle()}! Here comes your next question.`, { force: true });
         e.target.blur();
         this.update();
       }
       if (e.target.id === 'elevenMoodPick') {
         ElevenVoice.setMood(e.target.value);
-        Speech.say(`Welcome to the ${familyTitle()}! Here comes your next question.`, { force: true });
+        Speech.say(`Welcome to ${theFamilyTitle()}! Here comes your next question.`, { force: true });
         e.target.blur();
         this.update();
       }
@@ -442,7 +442,7 @@ const Host = {
     const clouds = Speech.clouds();
     for (const c of clouds) { c.stop(); c.clearCache(); c.failedAt = 0; c.ensure(); }
     await Promise.all(clouds.filter(c => c.configured()).map(c => c.loadVoices()));
-    Speech.say(`Welcome to the ${familyTitle()}!`, { force: true });
+    Speech.say(`Welcome to ${theFamilyTitle()}!`, { force: true });
     this.update();
   },
 

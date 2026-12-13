@@ -1,4 +1,4 @@
-# 🎄 Barnes Family Games
+# 🎄 Fin’s Family Games
 
 Party games for the family, played in a web browser with nothing to install.
 One laptop is plugged into the **TV** and everyone else uses their **own phone, iPad or laptop** as a controller.
@@ -91,7 +91,7 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
 
 **Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is only a few games, so set the monthly `eleven` numbers with your plan in mind. ElevenLabs may also refuse **free** accounts' requests that come from a cloud service such as Cloudflare ("unusual activity"), so sharing ElevenLabs probably needs a paid plan. Try your own pass first: if ElevenLabs refuses, the TV says so and Azure reads instead. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
 
-The family name also shows on a phone's join screen once it has joined (or opened the QR link). A phone's Home Screen icon stays *Barnes Games*, as that name is fixed in `manifest.webmanifest`.
+The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a pass, the games are called **Fin’s Family Games**. A phone's Home Screen icon stays *Fin’s Games*, as that name is fixed in `manifest.webmanifest`.
 
 ## What it needs
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.
