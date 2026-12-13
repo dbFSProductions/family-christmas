@@ -429,12 +429,12 @@ const Host = {
   },
 
   /* A family pass was accepted: their name on everything, the shared voices on
-     (ElevenLabs if their pass has it, otherwise Azure), and the settings tucked away. */
+     (Azure if their pass has it, otherwise ElevenLabs), and the settings tucked away. */
   async signedIn() {
     this.familyDraft = '';
     this.settingsOpen = false;
     this.azureEditing = this.elevenEditing = false;
-    Speech.setEngine(Family.allows('eleven') ? 'eleven' : Family.allows('azure') ? 'azure' : Speech.engine);
+    Speech.setEngine(Family.allows('azure') ? 'azure' : Family.allows('eleven') ? 'eleven' : Speech.engine);
     document.title = `${familyTitle()} — TV`;
     this.lastViews.clear();
     this.update();

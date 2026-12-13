@@ -169,15 +169,22 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
 
   configured() { return this.viaFamily() || !!(this.settings?.key && this.settings?.region); },
   base() { return `https://${encodeURIComponent(this.settings.region)}.tts.speech.microsoft.com/cognitiveservices`; },
-  /* With a family pass there may be no settings yet: start with Sonia. */
-  ensure() { if (!this.settings) this.settings = { voice: 'en-GB-SoniaNeural', style: '' }; return this.settings; },
+  /* With a family pass there may be no settings yet: the voice is chosen when the list arrives. */
+  ensure() { if (!this.settings) this.settings = { voice: '', style: '' }; return this.settings; },
+  /* The voice to start with: Sonia's HD (Dragon HD Latest) voice if Azure has it, else Sonia,
+     else the first British voice. */
+  preferred() {
+    return this.voices.find(v => /^en-GB-Sonia\b.*DragonHDLatest/i.test(v.name))
+      || this.voices.find(v => v.name === 'en-GB-SoniaNeural')
+      || this.voices.find(v => v.locale === 'en-GB') || this.voices[0];
+  },
 
   save(region, key) {
     region = String(region || '').trim().toLowerCase().replace(/\s+/g, '');
     key = String(key || '').trim();
     if (!region || !key) { this.status = 'Enter both the key and the region.'; return Promise.resolve(false); }
     const prev = this.ok ? { settings: this.settings, voices: this.voices } : null;
-    this.settings = { region, key, voice: this.settings?.voice || 'en-GB-SoniaNeural' };
+    this.settings = { region, key, voice: this.settings?.voice || '' };
     store.set('bdg-azure', this.settings);
     return this.loadVoices().then(ok => {
       if (ok) this.clearCache();
@@ -235,7 +242,7 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
         .filter(v => /^en-/.test(v.Locale) && /neural/i.test(v.ShortName))
         .map(v => ({ name: v.ShortName, locale: v.Locale, styles: v.StyleList || [], label: `${v.LocalName || v.DisplayName} (${v.Locale}, ${v.Gender === 'Female' ? 'F' : v.Gender === 'Male' ? 'M' : '–'})` }))
         .sort((a, b) => (b.locale === 'en-GB') - (a.locale === 'en-GB') || a.locale.localeCompare(b.locale) || a.label.localeCompare(b.label));
-      if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = (this.voices.find(v => v.locale === 'en-GB') || this.voices[0])?.name;
+      if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = this.preferred()?.name;
       this.ok = true;
       this.failedAt = 0;
       this.told = false;
