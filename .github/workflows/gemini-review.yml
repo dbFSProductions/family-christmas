@@ -99,7 +99,7 @@ jobs:
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           posted=$(gh api "repos/${{ github.repository }}/pulls/$PR/reviews?per_page=100" \
-            --jq "[.[] | select(.submitted_at >= \"$STARTED\" and (.body | startswith(\"Gemini review\")))] | length" || echo 0)
+            --jq "[.[] | select(.submitted_at >= \"$STARTED\" and .user.login == \"github-actions[bot]\" and (.body | contains(\"Gemini review\")))] | length" || echo 0)
           if [ "${posted:-0}" = "0" ]; then
             gh api "repos/${{ github.repository }}/issues/$PR/comments" --silent \
               -f body="Gemini didn't post a review this time (it may have hit an error or its usage limit). Details: $RUN"
