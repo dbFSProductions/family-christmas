@@ -137,14 +137,18 @@ jobs:
             whether they passed, then stop.
 
             Setting up the test tools (Playwright and Chromium) in this job: ${{ steps.install.outcome }}.
-            If that is "failure", the tests can't run here, so don't try them. Do step 1
-            below; otherwise open an issue titled "Nightly tests failed: test tools
-            didn't install", saying in plain language what failed, with the error lines.
-            Change no code, then stop. The end of the set-up's output:
-            ${{ steps.installlog.outputs.tail }}
+            - If that is "success": ignore the rest of this paragraph and carry on
+              with steps 1 to 4 below as usual.
+            - Only if that is "failure": the tests can't run here, so don't try them,
+              and don't do steps 2 to 4. Instead: if an open pull request or issue
+              titled "Nightly tests failed" exists, comment there; if not, open an
+              issue titled "Nightly tests failed: test tools didn't install". Either
+              way, say in plain language what failed, with the error lines from the
+              set-up's output below. Change no code, then stop.
+              The end of the set-up's output: ${{ steps.installlog.outputs.tail }}
 
             Follow CLAUDE.md, including its section on running on GitHub. The game
-            is already served on port 8080 and Playwright is installed.
+            is already served on port 8080 and, when set-up succeeded, Playwright is installed.
 
             1. First check for an open pull request or issue titled
                "Nightly tests failed". If there is one, add a comment there with
