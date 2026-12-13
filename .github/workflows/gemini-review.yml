@@ -18,9 +18,14 @@ jobs:
     name: Gemini's review
     if: |
       github.event.issue.pull_request &&
-      github.event.sender.type == 'User' &&
-      (startsWith(github.event.comment.body, '/agy') || startsWith(github.event.comment.body, '@gemini-cli')) &&
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+      (
+        (github.event.sender.type == 'User' && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) ||
+        github.event.sender.login == 'claude[bot]'
+      ) &&
+      (
+        (startsWith(github.event.comment.body, '/agy') && !startsWith(github.event.comment.body, '/agy fix')) ||
+        startsWith(github.event.comment.body, '@gemini-cli')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:

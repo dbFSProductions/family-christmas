@@ -19,7 +19,10 @@ one difference: **name your branch `gemini/<something>`** (not `codex/`). In sho
 
 Claude reviews every `gemini/` pull request automatically when it's opened, and
 posts a comment starting "Claude's review". Check each finding against the code,
-fix the real ones, and say why if you disagree.
+fix the real ones, and say why if you disagree. Finbar (or Claude, on a
+`gemini/` pull request) can also comment `/agy fix ...` on GitHub to have
+Antigravity CLI apply the fix, run the relevant tests, and push to the pull
+request branch automatically.
 
 ## Reviewing (when someone comments `/agy` on a pull request)
 

@@ -12,6 +12,10 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 ### Who reviews (Claude asks; nothing reviews Claude's PRs by itself)
 - **Gemini, every time.** It's free. Right after opening a PR, comment
   `/agy` on it. After pushing fixes, ask again the same way.
+- **Fixing Gemini's PRs on GitHub:** When reviewing a `gemini/` PR, if there's
+  a clear bug or failing test to fix, comment `/agy fix ...` with the exact
+  instruction and Gemini will edit the branch, run tests, and push the fix
+  (capped at 2 automatic fixes per PR).
 - **Codex, only occasionally:** its tokens are scarce. Comment `@codex review`
   only when Finbar asks, or for a big or risky change (the voice Worker, scoring
   or game rules, the GitHub workflows), at most once per PR, and tell Finbar you
