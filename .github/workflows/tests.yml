@@ -1,4 +1,6 @@
-# Runs the automated tests on every pull request, and after each merge to main.
+# Runs the automated tests on every pull request, after each merge to main,
+# and every night. If the nightly run fails, Claude looks into it and opens a
+# pull request with a fix (the "fix" job at the bottom).
 # See CLAUDE.md for what the tests cover. tests/e2e.js is left out: it needs a
 # local PeerJS server and is the most likely to fail at random.
 name: Tests
@@ -7,6 +9,14 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 3 * * *" # every night at 03:17 UTC
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+    inputs:
+      try_fix_job:
+        description: "Also run the 'Ask Claude to fix' job, even if the tests pass (to check it works)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,3 +64,76 @@ jobs:
           done
           if [ -n "$failed" ]; then echo "::error::Failed:$failed"; exit 1; fi
           echo "All tests passed"
+
+  # Only after a nightly (or hand-started) run on main has failed: Claude
+  # repeats the tests, finds the cause and opens a pull request with a fix.
+  fix:
+    name: Ask Claude to fix
+    needs: tests
+    if: |
+      always() && github.ref == 'refs/heads/main' && (
+        (needs.tests.result == 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')) ||
+        (github.event_name == 'workflow_dispatch' && inputs.try_fix_job)
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    env:
+      FONTCONFIG_FILE: ${{ github.workspace }}/tests/fonts.conf
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: Serve the game
+        run: |
+          python3 -m http.server 8080 > /dev/null 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8080/index.html > /dev/null && exit 0; sleep 0.5; done
+          echo "The local web server didn't start"; exit 1
+
+      - name: Run Claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
+          prompt: |
+            The nightly tests on main finished with result: ${{ needs.tests.result }}.
+            The run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Trial run requested by hand: ${{ inputs.try_fix_job || false }}.
+            If this is a trial run and the result is "success", only open an issue
+            titled "Nightly fix job: trial run" listing which tests you ran and
+            whether they passed, then stop.
+
+            Follow CLAUDE.md, including its section on running on GitHub. The game
+            is already served on port 8080 and Playwright is installed.
+
+            1. First check for an open pull request or issue titled
+               "Nightly tests failed". If there is one, add a comment there with
+               today's result instead of opening another.
+            2. Run the tests listed in CLAUDE.md (node tests/<name>.js) and note
+               which fail, with the failing lines.
+            3. Find the cause. If it's in the game or in a test, fix it on a new
+               branch named claude/nightly-fix-${{ github.run_id }}, run the tests again, and
+               open a pull request titled "Nightly tests failed: <short cause>".
+               Explain in plain language what failed, why, and what passed after
+               the fix.
+            4. If every test passes when you run them, or the cause is outside
+               the code (for example a download that failed), don't change any
+               code: open an issue titled "Nightly tests failed: <short cause>"
+               with the evidence instead.
+            Never skip, remove or weaken a test. Never merge.
+          claude_args: |
+            --allowedTools "Bash(node tests/*),Bash(git *),Bash(gh pr list *),Bash(gh pr create *),Bash(gh pr comment *),Bash(gh issue list *),Bash(gh issue create *),Bash(gh issue comment *),Bash(gh run view *),Edit,Write,Read"
