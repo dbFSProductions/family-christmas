@@ -121,7 +121,7 @@ function wav() {
   check(await waitFor(() => phone.evaluate(() => document.title === 'Smith Family Games')), 'once joined, the phone says Smith Family Games');
   const phone2 = await ctx.newPage();
   await phone2.goto(`${BASE}?join=FAMS&local&fam=Smith`);
-  check(await phone2.evaluate(() => document.body.innerText.includes('Smith Family Games')), 'a phone opening the QR link sees the name on the join form');
+  check(await phone2.evaluate(() => document.querySelector('.entry-head')?.textContent.includes('Smith Family Games')), 'a phone opening the QR link sees the name on the join form');
   await phone2.close();
 
   // The family switches to ElevenLabs, and its allowance runs out partway through the day.
