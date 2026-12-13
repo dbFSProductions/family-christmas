@@ -64,6 +64,16 @@ const speechStub = () => {
   await shot(gran, 'phone-install');
   await gran.click('[data-install-close]');
   check(await gran.evaluate(() => !document.getElementById('installHelp')), 'steps close');
+  await shot(gran, 'phone-lobby');
+  check(await gran.evaluate(() => {
+    const cards = [...document.querySelectorAll('.plobby-card')];
+    const btns = [...document.querySelectorAll('.plobby-btn')];
+    const ids = btns.map(b => b.dataset.gameVal);
+    const fits = document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+      cards.every(c => c.scrollWidth <= c.clientWidth + 1);
+    return cards.length === 7 && btns.length === GAME_LIST.length &&
+      GAME_LIST.every(g => ids.includes(g.id)) && fits;
+  }), 'phone lobby shows seven game cards, all game versions and fits a phone width');
   await tv.evaluate(() => { Host.trophies = { Gran: 2, Ben: 1 }; Host.update(); });
   await sleep(200);
   check(await tv.evaluate(async () => {
@@ -143,6 +153,21 @@ const speechStub = () => {
     await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
     await sleep(150);
   }
+
+  // Phone lobby: tapping a multi-mode card outside its buttons leaves the menu open;
+  // tapping a mode button or a single-mode card starts that game.
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('.phone-lobby')));
+  await gran.click('.plobby-card[data-art=village] .t');
+  await sleep(200);
+  check(await tv.evaluate(() => !Host.game), 'phone lobby: tapping a multi-mode card title leaves the choice of mode open');
+  await gran.click('.plobby-card[data-art=music-quiz] button[data-game-val=musicquiz-hard]');
+  check(await waitFor(() => tv.evaluate(() => Host.game?.listId === 'musicquiz-hard')), 'phone lobby: tapping a mode button starts that version');
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('.phone-lobby')));
+  await gran.click('.plobby-card[data-art=brothers] .t');
+  check(await waitFor(() => tv.evaluate(() => Host.game?.listId === 'brothers')), 'phone lobby: tapping a single-mode card starts the game');
+  await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('.phone-lobby')));
 
   // Only Gran and Ben take part in the game flows; the rest leave to keep it simple.
   // (Closing a local-mode page alone doesn't tell the TV: leave first, or the game waits for them.)

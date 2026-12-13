@@ -163,7 +163,7 @@ const Player = {
   },
 
   /* ------------------------- Rendering ------------------------- */
-  shell(inner) {
+  shell(inner, cls = '') {
     const me = this.view?.me;
     const bar = me
       ? `<div class="bar"><span class="token" style="background:${me.color}">${me.emoji}</span>
@@ -172,7 +172,7 @@ const Player = {
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
            <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span></div>`
       : '';
-    return `<div class="player">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
+    return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
   },
 
   /* Triv Purs, the board game: the cake slices I've won, as the cherries on my piece. */
@@ -186,7 +186,8 @@ const Player = {
     const v = this.view;
     if (!v) return;
     clearInterval(this.countTimer);
-    if (v.kind === 'choice') this.renderChoice(v);
+    if (v.kind === 'lobby') this.renderLobby(v);
+    else if (v.kind === 'choice') this.renderChoice(v);
     else if (v.kind === 'buzzer') this.renderBuzzer(v);
     else if (v.kind === 'roll') this.renderRoll(v);
     else if (v.kind === 'text') this.renderText(v);
@@ -241,6 +242,37 @@ const Player = {
       return `<div class="pp-cell ${c.hl ? 'hl' : ''}"><div class="pp-fill" style="height:${w}%;background:${c.color}"></div><span class="ic">${c.icon}</span><b>${c.pts < 0 ? '−' + -c.pts : c.pts}<small>/${pr.need}</small></b>${d}</div>`;
     }).join('');
     return `<div class="pprog"><div class="pp-head">🧀 ${pr.have} of ${pr.target} cheeses</div><div class="pp-row">${cells}</div></div>`;
+  },
+
+  /* Phone lobby: matches the TV's grouped coloured cards and glossy mode pills,
+     without the large illustrations. Single-mode cards can be tapped anywhere;
+     multi-mode cards require tapping one of their mode buttons. */
+  renderLobby(v) {
+    const cards = (v.games || []).map(g => {
+      const modes = g.modes || [];
+      const whole = modes.length === 1 ? ` data-game-val="${esc(modes[0].value)}"` : '';
+      const btns = modes.map(m =>
+        `<button type="button" class="plobby-btn" data-game-val="${esc(m.value)}" title="${esc(m.title)}" aria-label="${esc(g.title)} – ${esc(m.label)}">${esc(m.label)}</button>`
+      ).join('');
+      return `<div class="plobby-card" data-art="${esc(g.art)}"${whole}>
+        <div class="plobby-top">
+          <span class="plobby-icon" aria-hidden="true">${esc(g.emoji)}</span>
+          <div class="plobby-txt">
+            <div class="t">${esc(g.title)}</div>
+            <div class="d">${esc(g.desc)}</div>
+          </div>
+        </div>
+        <div class="plobby-btns">${btns}</div>
+      </div>`;
+    }).join('');
+    $('#app').innerHTML = this.shell(`
+      <div class="plobby-header">
+        ${v.title ? `<div class="plobby-head">${esc(v.title)}</div>` : ''}
+        ${v.prompt ? `<div class="plobby-sub">${esc(v.prompt)}</div>` : ''}
+      </div>
+      <div class="plobby-list">${cards}</div>
+      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`, 'phone-lobby');
+    this.currentButtons = [];
   },
 
   renderChoice(v) {
@@ -372,6 +404,12 @@ const Player = {
     });
     $('#app').addEventListener('click', e => {
       const v = this.view;
+      const game = e.target.closest('[data-game-val]');
+      if (game && v?.kind === 'lobby') {
+        if (navigator.vibrate) navigator.vibrate(30);
+        this.send(v.action, game.dataset.gameVal);
+        return;
+      }
       const roll = e.target.closest('[data-roll]');
       if (roll && v?.kind === 'roll' && !v.rolling) {
         roll.classList.add('rolling');
