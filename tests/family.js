@@ -78,11 +78,15 @@ function wav() {
   check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox')), 'no Worker address: ⚙️ Settings has the voice settings but no family pass box');
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a family pass?" button');
   check(await tv.evaluate(() => document.title === 'Fin’s Family Games — TV' && theFamilyTitle() === 'Fin’s Family Games'), 'with no pass it\'s Fin’s Family Games (and no "the" when the TV says it)');
 
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=${WORKER}`);
-  await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(() => !!document.querySelector('#familyForm') && !!document.querySelector('.speechbox:not(.familybox)')), 'with a Worker: the family pass box shows above the voice settings');
+  check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=passSignIn]')?.textContent.includes('Got a family pass?')), 'with a Worker and no pass: the TV asks "Got a family pass? Sign in"');
+  await tv.click('#hostHeader [data-act=passSignIn]');
+  check(await tv.evaluate(() => !!document.querySelector('#familyForm') && !!document.querySelector('.speechbox:not(.familybox)')), 'it opens ⚙️ Settings: the family pass box shows above the voice settings');
+  check(await tv.evaluate(() => document.activeElement?.id === 'famPass'), '... with the cursor in the pass box');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), '... and the button steps aside while Settings is open');
 
   await tv.fill('#famPass', 'wrong-pass');
   await tv.click('#familyForm [type=submit]');
@@ -95,6 +99,7 @@ function wav() {
   check(await waitFor(() => tv.evaluate(() => Family.on())), 'the right pass signs in');
   check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV becomes the Smith Family Games');
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'signed in: no "Got a family pass?" button');
   check(await tv.evaluate(() => Speech.engine === 'azure'), 'the TV uses Azure first');
   check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the Azure voice');
   check(said(mark, 'azure').some(c => c.body.includes('en-GB-Sonia:DragonHDLatestNeural')) && await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), '... with Sonia\'s HD voice');
