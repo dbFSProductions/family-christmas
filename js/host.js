@@ -603,7 +603,7 @@ const Host = {
     }).join('');
   },
 
-  /* The family pass: a box to type it in, or (signed in) whose it is and what's left today. */
+  /* The family pass: a box to type it in, or (signed in) whose it is and what's left. */
   familyHtml() {
     const F = Family;
     if (!F.available()) return '';
@@ -622,8 +622,9 @@ const Host = {
     const line = (k, icon, title, instead) => {
       const u = F.usage[k];
       if (!u.limit) return '';
-      if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached today’s limit of ${title} voices, so ${instead} is reading instead. It starts again after midnight (GMT).</div>`;
-      return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters used today.</div>`;
+      const again = F.monthly(k) ? F.backWhen(k) : 'after midnight (GMT)';
+      if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached ${F.periodWord(k)} limit of ${title} voices, so ${instead} is reading instead. It starts again ${again}.</div>`;
+      return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters used ${F.monthly(k) ? `this month (it starts again ${again})` : 'today'}.</div>`;
     };
     return `
       <div class="speechbox familybox">

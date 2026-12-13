@@ -65,7 +65,7 @@ The hit list is in `data/hits-1.js` to `data/hits-5.js` (`hits-5.js` is 2000 onw
 Anyone can play: send them the games link, and their TV laptop and phones work just as yours do. To also share **your Azure and ElevenLabs voices** without handing out your keys, give each family a **family pass**:
 
 - They type the pass on their TV once (**⚙️ Settings** ▸ **🎟️ Family pass**). The games become **the Smith Family Games**: on the TV, on the phones (the QR code carries the name) and in the welcome the TV reads out.
-- The TV then reads with ElevenLabs. Each family has a **daily allowance** you choose. When the ElevenLabs allowance is used up, the **Azure** voice takes over; if Azure's runs out too (or Azure stops working), the **laptop's own voice** does. A message across the top of the TV says when this happens, and **⚙️ Settings** shows how much is left, or that they've reached today's ElevenLabs limit. The allowances start again at midnight (GMT).
+- The TV then reads with ElevenLabs. Each family has a **monthly ElevenLabs allowance** and a **daily Azure allowance**, both of which you choose. When the ElevenLabs allowance is used up, the **Azure** voice takes over; if Azure's runs out too (or Azure stops working), the **laptop's own voice** does. A message across the top of the TV says when this happens, and **⚙️ Settings** shows how much is left, or that they've reached this month's ElevenLabs limit and the date it starts again. The ElevenLabs allowance starts again on the day your ElevenLabs plan renews (`ELEVEN_RESET_DAY`, below); Azure's at midnight (GMT).
 - **⚙️ Settings** also has **Sign out**.
 - The keys stay in your **voice Worker**, a small program on Cloudflare (free plan) that reads the lines out for them. The pass is kept only in that family's TV laptop browser. Their questions go to your Worker, then to Azure or ElevenLabs.
 
@@ -76,18 +76,20 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
 2. Add your keys as **secrets** (never put them in a file): run `npx wrangler secret put AZURE_KEY` and paste the key; then the same for `ELEVEN_KEY`.
 3. Add the families, also as a secret: `npx wrangler secret put FAMILIES` and paste a list like this (all on one line is fine):
    ```json
-   [{ "name": "Barnes", "pass": "jingle-otter-velvet-42", "eleven": 20000, "azure": 200000 },
-    { "name": "Smith",  "pass": "plum-lantern-crisp-17",  "eleven": 5000,  "azure": 100000 }]
+   [{ "name": "Jones", "pass": "jingle-otter-velvet-42", "eleven": 2000, "azure": 200000 },
+    { "name": "Smith", "pass": "plum-lantern-crisp-17",  "azure": 100000 }]
    ```
    - `name` is what the games are called: "Smith" makes **the Smith Family Games**.
    - `pass` is their password. Use a few random words and a number, at least 6 characters, and a different one for each family.
-   - `eleven` and `azure` are how many **characters a day** they can use of each voice; `0` means none. As a very rough guide, a quick game reads out a few thousand characters (questions, scores and rules), and a long one more. Leave out `eleven` and `azure` to get 5,000 and 100,000.
+   - `eleven` is how many ElevenLabs **characters a month** they can use, and `azure` how many Azure **characters a day**; `0` means none. As a rough guide, a quick game of Triv Purs Questions Only reads out about 2,000–2,700 characters and a full one about 4,000–6,000. Leave out `eleven` and `azure` to get 2,000 a month and 100,000 a day.
+   - Your ElevenLabs allowance is shared: the most the families can use between them is the number of families × their `eleven`. Your own TV uses your own key, not a pass, so it isn't held to a family's limit, but it draws on the same ElevenLabs account.
+   - Set the day your ElevenLabs plan renews (your ElevenLabs account page shows it) as `ELEVEN_RESET_DAY` in `worker/wrangler.toml` (it's 26 there). The families' months then start again on the same day as yours.
 4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
 5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and update the version (see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
 
 **To add or change a family**, or **to stop a pass working**, run `npx wrangler secret put FAMILIES` again with the new list. Nothing else changes. To see how much a family has used, look at ⚙️ Settings on their TV.
 
-**Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is about one family's day of questions, so set the daily `eleven` numbers with your plan in mind. ElevenLabs may also refuse **free** accounts' requests that come from a cloud service such as Cloudflare ("unusual activity"), so sharing ElevenLabs probably needs a paid plan. Try your own pass first: if ElevenLabs refuses, the TV says so and Azure reads instead. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
+**Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is only a few games, so set the monthly `eleven` numbers with your plan in mind. ElevenLabs may also refuse **free** accounts' requests that come from a cloud service such as Cloudflare ("unusual activity"), so sharing ElevenLabs probably needs a paid plan. Try your own pass first: if ElevenLabs refuses, the TV says so and Azure reads instead. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
 
 The family name also shows on a phone's join screen once it has joined (or opened the QR link). A phone's Home Screen icon stays *Barnes Games*, as that name is fixed in `manifest.webmanifest`.
 

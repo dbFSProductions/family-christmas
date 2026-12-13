@@ -15,10 +15,10 @@
  *     "eleven" and "azure" are how many characters a day that family can use of each
  *     (0 = none). When "eleven" runs out the TV switches to Azure; when "azure" runs
  *     out it uses the laptop's own voice. The counts start again at midnight UTC.
- * Variable (in wrangler.toml): AZURE_REGION, e.g. uksouth.
+ * Variables (in wrangler.toml): AZURE_REGION, e.g. uksouth; ELEVEN_RESET_DAY, e.g. 26.
  *
  * Only these requests are let through, so a pass can't be used for anything else:
- *   GET  /status                  the family's name and today's usage
+ *   GET  /status                  the family's name, usage so far and when it starts again
  *   GET  /azure/voices            Azure's list of voices
  *   POST /azure/speak             SSML in, MP3 out
  *   GET  /eleven/voices           your ElevenLabs voices
@@ -27,13 +27,14 @@
 
 const ELEVEN_MODEL = 'eleven_multilingual_v2'; // the same model the game uses with your own key
 const MAX_CHARS = 2500;      // the longest single line the TV may ask for
-const DEFAULT_LIMITS = { eleven: 5000, azure: 100000 };
+const DEFAULT_LIMITS = { eleven: 2000, azure: 100000 };   // eleven a month, azure a day
+const SERVICES = ['eleven', 'azure'];
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Family-Pass',
-  'Access-Control-Expose-Headers': 'X-Used, X-Limit, X-Service',
+  'Access-Control-Expose-Headers': 'X-Used, X-Limit, X-Service, X-Resets',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -43,6 +44,23 @@ const json = (status, obj, extra = {}) => new Response(JSON.stringify(obj), {
 
 /* Today, as the Worker counts it (UTC). */
 export const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
+
+/* The day of the month ElevenLabs' allowance renews (ELEVEN_RESET_DAY, 1 if not set). */
+export const resetDay = env => { const d = Math.floor(+env?.ELEVEN_RESET_DAY); return d >= 1 && d <= 31 ? d : 1; };
+/* That day in a month, or the month's last day if it's shorter (the 31st in February). */
+const dayIn = (y, m, day) => new Date(Date.UTC(y, m, Math.min(day, new Date(Date.UTC(y, m + 1, 0)).getUTCDate())));
+
+/* Which count a line goes on, and when that count starts again (both YYYY-MM-DD, UTC).
+   Azure: today, again tomorrow. ElevenLabs: the month since the last reset day, again
+   on the next one, so a family's month lines up with your ElevenLabs plan's. */
+export function period(service, env, now = Date.now()) {
+  const d = new Date(now), ymd = x => x.toISOString().slice(0, 10);
+  if (service !== 'eleven') return { id: today(now), resets: ymd(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1))) };
+  const day = resetDay(env);
+  let start = dayIn(d.getUTCFullYear(), d.getUTCMonth(), day);
+  if (start > d) start = dayIn(d.getUTCFullYear(), d.getUTCMonth() - 1, day);
+  return { id: ymd(start), resets: ymd(dayIn(start.getUTCFullYear(), start.getUTCMonth() + 1, day)) };
+}
 
 /* Compare without stopping at the first wrong letter (so timing gives nothing away). */
 function same(a, b) {
@@ -75,9 +93,9 @@ function counter(env, name) {
   const stub = env.USAGE.get(env.USAGE.idFromName(name));
   const call = async body => (await stub.fetch('https://usage/', { method: 'POST', body: JSON.stringify(body) })).json();
   return {
-    take: (day, service, n, limit) => call({ op: 'take', day, service, n, limit }),
-    give: (day, service, n) => call({ op: 'give', day, service, n }),
-    get: day => call({ op: 'get', day }),
+    take: (period, service, n, limit) => call({ op: 'take', period, service, n, limit }),
+    give: (period, service, n) => call({ op: 'give', period, service, n }),
+    get: periods => call({ op: 'get', periods }),
   };
 }
 
@@ -102,18 +120,18 @@ async function speak(env, fam, service, chars, send) {
   if (!limit) return json(403, { error: 'not_allowed', service });
   if (!chars) return json(400, { error: 'no_text' });
   if (chars > MAX_CHARS) return json(413, { error: 'too_long' });
-  const day = today();
+  const p = period(service, env);
   const c = counter(env, fam.name);
-  const t = await c.take(day, service, chars, limit);
-  if (!t.ok) return json(429, { error: 'daily_limit', service, used: t.used, limit });
+  const t = await c.take(p.id, service, chars, limit);
+  if (!t.ok) return json(429, { error: service === 'eleven' ? 'monthly_limit' : 'daily_limit', service, used: t.used, limit, resets: p.resets });
   let r;
   try { r = await send(); } catch (e) { r = null; }
   if (!r || !r.ok) {
-    await c.give(day, service, chars);  // nothing was read out: don't count it
+    await c.give(p.id, service, chars);  // nothing was read out: don't count it
     if (!r) return json(502, { error: 'upstream_unreachable', service });
     return passOn(r, service);
   }
-  return passOn(r, service, { 'X-Used': String(t.used), 'X-Limit': String(limit), 'X-Service': service });
+  return passOn(r, service, { 'X-Used': String(t.used), 'X-Limit': String(limit), 'X-Service': service, 'X-Resets': p.resets });
 }
 
 async function handle(req, env) {
@@ -125,10 +143,11 @@ async function handle(req, env) {
   const azure = `https://${encodeURIComponent(env.AZURE_REGION || 'uksouth')}.tts.speech.microsoft.com/cognitiveservices`;
 
   if (req.method === 'GET' && path === '/status') {
-    const day = today();
-    const used = await counter(env, fam.name).get(day);
-    const part = k => ({ used: used[k] || 0, limit: fam.limits[k] });
-    return json(200, { name: fam.name, day, resets: 'midnight UTC', eleven: part('eleven'), azure: part('azure') });
+    const ps = { eleven: period('eleven', env), azure: period('azure', env) };
+    const used = await counter(env, fam.name).get({ eleven: ps.eleven.id, azure: ps.azure.id });
+    // per: what the limit is for ('month' or 'day'); resets: the date (UTC) it starts again.
+    const part = k => ({ used: used[k] || 0, limit: fam.limits[k], per: k === 'eleven' ? 'month' : 'day', resets: ps[k].resets });
+    return json(200, { name: fam.name, day: today(), eleven: part('eleven'), azure: part('azure') });
   }
 
   if (req.method === 'GET' && path === '/azure/voices') {
@@ -184,26 +203,38 @@ export default {
   },
 };
 
-/* One per family: today's character counts. Only today's are kept. */
+/* One per family: its character counts, each for its own period (ElevenLabs: this
+   month since the reset day; Azure: today). Only the current period's are kept. */
 export class Usage {
   constructor(state) { this.storage = state.storage; }
 
-  async fetch(req) {
-    const { op, day, service, n = 0, limit = 0 } = await req.json();
-    const res = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
-    const kept = await this.storage.get('day');
-    // Days are YYYY-MM-DD, so they compare as strings. Only a later day starts the
-    // counts again. A message about an earlier day (a refund for a line that failed
-    // just after midnight UTC) mustn't wipe today's counts.
-    if (!kept || day > kept) {
-      await this.storage.deleteAll();
-      await this.storage.put('day', day);
-    } else if (day < kept && op === 'give') {
-      return res({ ok: true, used: 0 });   // yesterday's count is gone already: nothing to give back
+  /* A service's count, for the period it's on. Periods are YYYY-MM-DD, so they compare
+     as strings: only a later one starts the count again. (Counts kept before periods
+     were per service have no period, so they start again too.) */
+  async current(service, period) {
+    const kept = await this.storage.get(`${service}-period`);
+    if (!kept || period > kept) {
+      await this.storage.put(`${service}-period`, period);
+      await this.storage.put(service, 0);
+      return { used: 0, kept: period };
     }
-    if (op === 'get') return res({ eleven: (await this.storage.get('eleven')) || 0, azure: (await this.storage.get('azure')) || 0 });
-    if (service !== 'eleven' && service !== 'azure') return res({ ok: false, used: 0 });
-    const used = (await this.storage.get(service)) || 0;
+    return { used: (await this.storage.get(service)) || 0, kept };
+  }
+
+  async fetch(req) {
+    const { op, period, periods = {}, service, n = 0, limit = 0 } = await req.json();
+    const res = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } });
+    if (op === 'get') {
+      const out = {};
+      for (const s of SERVICES) out[s] = periods[s] ? (await this.current(s, periods[s])).used : 0;
+      return res(out);
+    }
+    if (!SERVICES.includes(service) || !period) return res({ ok: false, used: 0 });
+    const { used, kept } = await this.current(service, period);
+    // A refund for a line booked in an earlier period (one that failed just after the
+    // reset): that count is gone already, so there's nothing to give back. A line booked
+    // a moment before the reset just counts towards the new period.
+    if (op === 'give' && period < kept) return res({ ok: true, used: 0 });
     if (op === 'take') {
       if (used + n > limit) return res({ ok: false, used });
       await this.storage.put(service, used + n);

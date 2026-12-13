@@ -1,6 +1,6 @@
 // Checks the voice Worker (worker/index.js) in Node, with pretend Azure and ElevenLabs.
 // Run: node tests/worker.mjs
-import worker, { Usage, ssmlChars, today } from '../worker/index.js';
+import worker, { Usage, ssmlChars, today, period } from '../worker/index.js';
 
 let failures = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };
@@ -60,16 +60,20 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   let s = await r.json();
   check(r.status === 200 && s.name === 'Barnes' && s.eleven.limit === 100 && s.eleven.used === 0 && s.azure.limit === 1000, 'the right pass gives the family name and its limits');
   check(!JSON.stringify(s).includes('SECRET'), 'the keys are never sent back');
+  check(s.eleven.per === 'month' && s.azure.per === 'day' && s.eleven.resets === period('eleven', env).resets && s.azure.resets === period('azure', env).resets,
+    'status says ElevenLabs is a monthly limit and Azure a daily one, and when each starts again');
 
   r = await say('Hello there, Barnes family!');
-  check(r.status === 200 && r.headers.get('X-Used') === '27' && r.headers.get('X-Service') === 'eleven', 'ElevenLabs speaks and says how much is used today');
+  check(r.status === 200 && r.headers.get('X-Used') === '27' && r.headers.get('X-Service') === 'eleven', 'ElevenLabs speaks and says how much is used');
+  check(r.headers.get('X-Resets') === period('eleven', env).resets, '... and when its allowance starts again');
   const el = upstream.at(-1);
   const sent = JSON.parse(el.init.body);
   check(el.url === 'https://api.elevenlabs.io/v1/text-to-speech/abc123' && el.init.headers['xi-api-key'] === 'EL-SECRET', 'the Worker adds the ElevenLabs key');
   check(sent.model_id === 'eleven_multilingual_v2' && sent.voice_settings.speed === 1.2 && sent.voice_settings.stability === 0.3, 'the model is fixed and the speed kept in range');
 
   r = await say('x'.repeat(80));
-  check(r.status === 429 && (await r.json()).error === 'daily_limit', 'going over the ElevenLabs limit is refused with "daily_limit"');
+  const over = await r.json();
+  check(r.status === 429 && over.error === 'monthly_limit' && over.resets === period('eleven', env).resets, 'going over the ElevenLabs limit is refused with "monthly_limit" and the date it starts again');
   const before = upstream.length;
   r = await say('x'.repeat(73));
   check(r.status === 200 && upstream.length === before + 1, 'a line that still fits is read');
@@ -118,13 +122,31 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   check((await call('/eleven/speak/abc/../../user', { method: 'POST', body: '{}' })).status === 404, '... including other ElevenLabs paths');
   check((await call('/eleven/history')).status === 404, '... such as the account\'s history');
 
-  // A new day: the counts start again.
+  // A new day: Azure's count starts again, but ElevenLabs' is for the month.
   const realNow = Date.now;
-  Date.now = () => realNow() + 86400000;
+  const elevenBack = period('eleven', env).resets;
+  let at = realNow() + 86400000;
+  if (today(at) >= elevenBack) at = realNow();   // (today is the last day of the month: stay on it)
+  Date.now = () => at;
   s = await (await call('/status')).json();
-  check(s.eleven.used === 0 && s.azure.used === 0 && s.day === today(Date.now()), 'the next day the counts start again');
+  if (at !== realNow()) check(s.azure.used === 0 && s.day === today(at), 'the next day Azure\'s count starts again');
+  check(s.eleven.used === 100 && (await say('Good morning')).status === 429, '... but ElevenLabs is still used up: it\'s a monthly allowance');
+  // The day the month starts again (ELEVEN_RESET_DAY, the 1st if not set).
+  Date.now = () => Date.parse(elevenBack + 'T00:00:01Z');
+  s = await (await call('/status')).json();
+  check(s.eleven.used === 0 && s.eleven.resets > elevenBack, 'on the reset day ElevenLabs\' count starts again');
   check((await say('Good morning')).status === 200, 'and ElevenLabs works again');
   Date.now = realNow;
+
+  // The month runs from the reset day, so it lines up with your ElevenLabs plan's.
+  const p26 = d => period('eleven', { ELEVEN_RESET_DAY: '26' }, Date.parse(d));
+  check(p26('2026-12-13T12:00:00Z').id === '2026-11-26' && p26('2026-12-13T12:00:00Z').resets === '2026-12-26', 'reset day 26: on 13 December the month began on 26 November and starts again on 26 December');
+  check(p26('2026-12-25T23:59:59Z').id === '2026-11-26' && p26('2026-12-26T00:00:00Z').id === '2026-12-26' && p26('2026-12-26T00:00:00Z').resets === '2027-01-26', '... a new month from midnight (UTC) on the 26th, into the new year');
+  check(p26('2027-01-10T09:00:00Z').id === '2026-12-26', '... and 10 January is still in the month from 26 December');
+  const p31 = period('eleven', { ELEVEN_RESET_DAY: 31 }, Date.parse('2027-02-28T10:00:00Z'));
+  check(p31.id === '2027-02-28' && p31.resets === '2027-03-31', 'reset day 31: a shorter month resets on its last day');
+  check(period('eleven', {}, Date.parse('2027-02-14T10:00:00Z')).id === '2027-02-01' && period('eleven', { ELEVEN_RESET_DAY: 'x' }, Date.parse('2027-02-14')).id === '2027-02-01', 'no reset day set (or a bad one): the 1st');
+  check(period('azure', { ELEVEN_RESET_DAY: '26' }, Date.parse('2026-12-31T22:00:00Z')).resets === '2027-01-01', 'Azure starts again the next day (UTC), whatever the reset day');
 
   // A line that fails just after midnight UTC gives back characters booked "yesterday".
   // That refund mustn't wipe today's counts (it used to clear them all).
@@ -132,22 +154,42 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
     const m = new Map();
     const u = new Usage({ storage: { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() } });
     const op = async b => (await u.fetch(new Request('https://usage/', { method: 'POST', body: JSON.stringify(b) }))).json();
-    await op({ op: 'take', day: '2026-12-24', service: 'azure', n: 8, limit: 100 });
-    await op({ op: 'take', day: '2026-12-24', service: 'eleven', n: 5, limit: 100 });
-    await op({ op: 'take', day: '2026-12-25', service: 'azure', n: 20, limit: 100 });
-    await op({ op: 'take', day: '2026-12-25', service: 'eleven', n: 7, limit: 100 });
-    await op({ op: 'give', day: '2026-12-24', service: 'azure', n: 8 });
-    await op({ op: 'give', day: '2026-12-24', service: 'eleven', n: 5 });
-    let g = await op({ op: 'get', day: '2026-12-25' });
+    await op({ op: 'take', period: '2026-12-24', service: 'azure', n: 8, limit: 100 });
+    await op({ op: 'take', period: '2026-12-24', service: 'eleven', n: 5, limit: 100 });
+    await op({ op: 'take', period: '2026-12-25', service: 'azure', n: 20, limit: 100 });
+    await op({ op: 'take', period: '2026-12-25', service: 'eleven', n: 7, limit: 100 });
+    await op({ op: 'give', period: '2026-12-24', service: 'azure', n: 8 });
+    await op({ op: 'give', period: '2026-12-24', service: 'eleven', n: 5 });
+    let g = await op({ op: 'get', periods: { azure: '2026-12-25', eleven: '2026-12-25' } });
     check(g.azure === 20 && g.eleven === 7, 'a late refund for yesterday leaves today\'s counts alone');
-    await op({ op: 'take', day: '2026-12-24', service: 'azure', n: 3, limit: 100 });
-    g = await op({ op: 'get', day: '2026-12-25' });
+    await op({ op: 'take', period: '2026-12-24', service: 'azure', n: 3, limit: 100 });
+    g = await op({ op: 'get', periods: { azure: '2026-12-25', eleven: '2026-12-25' } });
     check(g.azure === 23 && g.eleven === 7, 'a line booked a moment before midnight counts towards today, without a reset');
-    await op({ op: 'give', day: '2026-12-25', service: 'azure', n: 20 });
-    g = await op({ op: 'get', day: '2026-12-25' });
+    await op({ op: 'give', period: '2026-12-25', service: 'azure', n: 20 });
+    g = await op({ op: 'get', periods: { azure: '2026-12-25', eleven: '2026-12-25' } });
     check(g.azure === 3, 'today\'s refunds still work');
-    g = await op({ op: 'get', day: '2026-12-26' });
+    g = await op({ op: 'get', periods: { azure: '2026-12-26', eleven: '2026-12-26' } });
     check(g.azure === 0 && g.eleven === 0, 'and the next day still starts again from nothing');
+  }
+  // Each voice keeps its own period: a new Azure day leaves ElevenLabs' month alone.
+  {
+    const m = new Map();
+    const u = new Usage({ storage: { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() } });
+    const op = async b => (await u.fetch(new Request('https://usage/', { method: 'POST', body: JSON.stringify(b) }))).json();
+    await op({ op: 'take', period: '2026-11-26', service: 'eleven', n: 40, limit: 2000 });
+    await op({ op: 'take', period: '2026-12-24', service: 'azure', n: 9, limit: 100 });
+    await op({ op: 'take', period: '2026-12-25', service: 'azure', n: 4, limit: 100 });
+    let g = await op({ op: 'get', periods: { azure: '2026-12-25', eleven: '2026-11-26' } });
+    check(g.azure === 4 && g.eleven === 40, 'a new Azure day leaves ElevenLabs\' month count alone');
+    g = await op({ op: 'get', periods: { azure: '2026-12-25', eleven: '2026-12-26' } });
+    check(g.azure === 4 && g.eleven === 0, '... and a new ElevenLabs month leaves Azure\'s day alone');
+  }
+  // Counts kept before this change (one "day" for both): they start again, not carry on.
+  {
+    const m = new Map([['day', '2026-12-13'], ['eleven', 1500], ['azure', 900]]);
+    const u = new Usage({ storage: { get: async k => m.get(k), put: async (k, v) => { m.set(k, v); }, deleteAll: async () => m.clear() } });
+    const g = await (await u.fetch(new Request('https://usage/', { method: 'POST', body: JSON.stringify({ op: 'get', periods: { eleven: '2026-11-26', azure: '2026-12-13' } }) }))).json();
+    check(g.eleven === 0 && g.azure === 0, 'counts saved by the old Worker start again from nothing');
   }
 
   console.log(failures ? `\n${failures} FAILED` : '\nAll passed');
