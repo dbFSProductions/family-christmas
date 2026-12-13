@@ -11,7 +11,7 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 
 ### Who reviews (Claude asks; nothing reviews Claude's PRs by itself)
 - **Gemini, every time.** It's free. Right after opening a PR, comment
-  `@gemini-cli /review` on it. After pushing fixes, ask again the same way.
+  `/agy` on it. After pushing fixes, ask again the same way.
 - **Codex, only occasionally:** its tokens are scarce. Comment `@codex review`
   only when Finbar asks, or for a big or risky change (the voice Worker, scoring
   or game rules, the GitHub workflows), at most once per PR, and tell Finbar you
@@ -71,7 +71,7 @@ When Finbar says this:
    usually means it found nothing.
    Ignore the bot's "create an environment for this repo" notices: they aren't
    reviews. A review whose summary starts "Gemini review" (asked for with
-   `@gemini-cli`, posted by `github-actions[bot]`) counts as a reviewer's too:
+   `/agy`, posted by `github-actions[bot]`) counts as a reviewer's too:
    treat its findings exactly like Codex's. Comments headed "Codex Dot review" (posted under Finbar's own
    account) come from an old setup that's now switched off: ignore them, but
    tell Finbar if one appears.
@@ -85,7 +85,7 @@ When Finbar says this:
 
 ### Follow-up reviews
 - Nothing re-reviews after new pushes by itself: after pushing fixes, ask Gemini
-  again (`@gemini-cli /review`). Ask Codex again only on Finbar's say-so.
+  again (`/agy`). Ask Codex again only on Finbar's say-so.
 - If Codex is asked, comment `@codex review` only if it hasn't already reviewed
   the latest commit. Get the head commit with
   `gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`, then look for it in

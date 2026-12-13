@@ -21,7 +21,7 @@ Claude reviews every `gemini/` pull request automatically when it's opened, and
 posts a comment starting "Claude's review". Check each finding against the code,
 fix the real ones, and say why if you disagree.
 
-## Reviewing (when someone comments `@gemini-cli` on a pull request)
+## Reviewing (when someone comments `/agy` on a pull request)
 
 You're also asked to review others' pull requests, as a stand-in for Codex.
 Review the way Codex and Claude do, by the "Review guidelines" in `AGENTS.md`:
