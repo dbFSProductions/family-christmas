@@ -1,0 +1,82 @@
+# A review from Gemini (Google), only when asked: comment "@gemini-cli /review"
+# (or just "@gemini-cli") on a pull request. A backup second opinion for when
+# Codex is out of tokens. Runs on GitHub's computers, not your laptop.
+#
+# Based on Google's official action (google-github-actions/run-gemini-cli).
+# Needs a repository secret called GEMINI_API_KEY (free from Google AI Studio).
+# Only people with write access can start it.
+name: Gemini review
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Gemini's review
+    if: |
+      github.event.issue.pull_request &&
+      github.event.sender.type == 'User' &&
+      startsWith(github.event.comment.body, '@gemini-cli') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: gemini-review-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # main's copy, for GEMINI.md and AGENTS.md: Gemini reads the pull request's
+      # changes through GitHub, so none of its code runs here.
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run Gemini pull request review
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          REPOSITORY: ${{ github.repository }}
+          PULL_REQUEST_NUMBER: ${{ github.event.issue.number }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          # Free-tier model: avoids Gemini CLI's default Auto mode retrying paid
+          # Pro models for minutes on a free Google AI Studio key.
+          gemini_model: 'gemini-3.8-flash'
+          upload_artifacts: 'true'
+          workflow_name: gemini-review
+          github_pr_number: ${{ github.event.issue.number }}
+          settings: |-
+            {
+              "model": { "maxSessionTurns": 25 },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
+                  "includeTools": ["add_comment_to_pending_review", "get_file_contents", "pull_request_read", "pull_request_review_write"],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              },
+              "tools": {
+                "core": ["mcp_github_*"]
+              }
+            }
+          prompt: |
+            Review pull request #${{ github.event.issue.number }} in ${{ github.repository }} (owner: "${{ github.repository_owner }}", repo: "${{ github.event.repository.name }}", pullNumber: ${{ github.event.issue.number }}).
+
+            Follow all review rules in GEMINI.md (real bugs only, concrete failure scenario and suggested test for each bug, check APP_VERSION and ?v= when game files change, ignore style/formatting, write in plain language for Finbar, never approve or merge).
+
+            Use the GitHub MCP tools with their exact names:
+            1. Call `mcp_github_pull_request_read` with `method: "get"` to read the pull request title, description and head branch/SHA.
+            2. Call `mcp_github_pull_request_read` with `method: "get_diff"` to read the diff (and `method: "get_files"` or `mcp_github_get_file_contents` on the PR head ref if you need surrounding context).
+            3. Post your review on the pull request using `event: "COMMENT"` only (never "APPROVE" or "REQUEST_CHANGES"), starting the review body with "Gemini review":
+               - If you have inline bug comments to add: call `mcp_github_pull_request_review_write` with `method: "create"` (and no `event`) to open a pending review (if one already exists, delete it first with `method: "delete_pending"`), add each inline comment with `mcp_github_add_comment_to_pending_review`, then call `mcp_github_pull_request_review_write` with `method: "submit_pending"`, `event: "COMMENT"`, and your summary `body`.
+               - If you found nothing that matters (no inline comments): call `mcp_github_pull_request_review_write` once with `method: "create"`, `event: "COMMENT"`, and a brief summary `body` starting with "Gemini review".
