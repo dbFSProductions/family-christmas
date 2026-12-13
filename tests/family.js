@@ -163,6 +163,17 @@ function wav() {
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Good morning!'));
   check(await waitFor(async () => said(mark, 'eleven').length === 1), 'once the month starts again, ElevenLabs reads again');
+  // Used up until the 26th, then you raise the family's limit: on the next check the
+  // TV tries ElevenLabs again straight away, rather than waiting for the 26th.
+  await tv.evaluate(async () => { Family.reached.eleven = '2999-01-01'; Family.save(); await Family.refresh(); });
+  check(await tv.evaluate(() => Family.limitReached('eleven')), 'still marked as used up while the limit is the same');
+  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 500, azure: 100000 }]);
+  await tv.evaluate(() => Family.refresh());
+  check(await tv.evaluate(() => !Family.limitReached('eleven') && Family.usage.eleven.limit === 500), 'the limit raised to 500: no longer marked as used up');
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  mark = calls.length;
+  await tv.evaluate(() => Speech.say('Still here.'));
+  check(await waitFor(async () => said(mark, 'eleven').length === 1), '... and ElevenLabs reads again');
 
   // Signing out, while the start-up check of the pass is still waiting for its answer.
   await tv.evaluate(() => {

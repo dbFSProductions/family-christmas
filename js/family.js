@@ -92,9 +92,12 @@ const Family = {
     this.name = String(s.name || '').slice(0, 30);
     for (const k of ['eleven', 'azure']) {
       const u = s[k] || {};
+      const was = this.usage[k] || {};
       this.usage[k] = { used: +u.used || 0, limit: +u.limit || 0, per: u.per === 'month' ? 'month' : 'day', resets: String(u.resets || '') };
-      // Past the date it starts again: a new allowance.
-      if (this.reached[k] && !this.limitReached(k)) delete this.reached[k];
+      // Past the date it starts again, or more allowed since it ran out (its limit
+      // raised, or the counts started again): try that voice again rather than wait.
+      const more = this.usage[k].limit > (+was.limit || 0) || this.usage[k].used < (+was.used || 0);
+      if (this.reached[k] && (!this.limitReached(k) || more)) delete this.reached[k];
       if (this.usage[k].limit && this.usage[k].used >= this.usage[k].limit && u.resets) this.reached[k] = this.usage[k].resets;
     }
     store.set('bdg-family-name', this.name);
