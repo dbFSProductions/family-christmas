@@ -345,6 +345,8 @@ const Host = {
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
         case 'settings': this.settingsOpen = !this.settingsOpen; this.update(); return;
+        // "Got a family pass?": open ⚙️ Settings with the cursor in the pass box.
+        case 'passSignIn': this.settingsOpen = true; this.update(); queueMicrotask(() => $('#famPass')?.focus()); return;  // after the redraw
         case 'familyOut':
           if (!(await Dialog.confirm(`Sign out of ${theFamilyTitle()} on this laptop? The TV goes back to its own voice.`, 'Sign out'))) return;
           Family.signOut(); this.signedOut(); return;
@@ -546,6 +548,7 @@ const Host = {
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
+        ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the family pass you were given, to use the shared voices">🎟️ Got a family pass? Sign in</button>` : ''}
         ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice${Family.available() ? ' and your family pass' : ''}">${lobbyIcon('gear')} Settings</button>` : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
       </div>`;
