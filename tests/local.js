@@ -128,7 +128,7 @@ const speechStub = () => {
 
   // No default mode: clicking outside a grouped card's buttons must leave the lobby open.
   const tile = title => tv.locator('.gamecard', { has: tv.locator('.t', { hasText: title }) });
-  for (const title of ['Triv Purs Board Game', 'Triv Purs Questions Only', 'Bluff', 'Music Quiz', 'Snakes & Questions']) {
+  for (const title of ['Trivial Pursuit Board Game', 'Triv Purs Questions Only', 'Bluff', 'Music Quiz', 'Snakes & Questions']) {
     for (const part of ['.game-art', '.t', '.d']) {
       await tile(title).locator(part).click();
       const started = await tv.evaluate(() => Host.game?.listId);
@@ -140,7 +140,7 @@ const speechStub = () => {
   // Each labelled choice starts its own game. Single-mode tiles still work anywhere.
   for (const [card, sel, want] of [
     ['Music Quiz', 'button:has-text("Pick from 4")', 'musicquiz'], ['Music Quiz', 'button:has-text("Buzz in")', 'musicquiz-hard'],
-    ['Triv Purs Board Game', 'button:has-text("Quick")', 'cake-quick'], ['Triv Purs Board Game', 'button:has-text("Full")', 'cake'],
+    ['Trivial Pursuit Board Game', 'button:has-text("Quick")', 'cake-quick'], ['Trivial Pursuit Board Game', 'button:has-text("Full")', 'cake'],
     ['Triv Purs Questions Only', 'button:has-text("Quick")', 'trivia-quick'], ['Triv Purs Questions Only', 'button:has-text("Full")', 'trivia-full'],
     ['Triv Purs Questions Only', 'button:has-text("Buzz in")', 'trivia-hard'],
     ['Bluff', 'button:has-text("5 words")', 'bluff-5'], ['Bluff', 'button:has-text("8 words")', 'bluff-8'],

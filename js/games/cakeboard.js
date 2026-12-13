@@ -91,7 +91,7 @@ class CakeGame {
   constructor(host, need = 6) {
     this.need = need;    // cake slices needed before the final question: 3 (quick) or 6 (full)
     this.h = host;
-    this.title = need === 6 ? 'Triv Purs Board Game' : 'Triv Purs Board Game — quick';
+    this.title = need === 6 ? 'Trivial Pursuit Board Game' : 'Trivial Pursuit Board Game — quick';
     this.easyQuestions = true;   // players with 🌱 easier questions get the easier bank (see draw)
     this.pos = {};       // pid -> square id
     this.won = {};       // pid -> category indexes won
@@ -108,7 +108,7 @@ class CakeGame {
     Dice3D.onState = () => { if (this.h.game === this) this.h.update(); };
     Board3D.load();
     Board3D.onState = () => { if (this.h.game === this) this.h.update(); };
-    Speech.say(`Triv Purs, the board game! Roll the dice on your phone and choose where to go. Answer right to roll again. Win a slice of cake on each cake square. ${need === 6
+    Speech.say(`Trivial Pursuit, the board game! Roll the dice on your phone and choose where to go. Answer right to roll again. Win a slice of cake on each cake square. ${need === 6
       ? 'With all six slices, head for the market square in the middle for the final question.'
       : 'With three slices, head for the market square in the middle for the final question.'}`, { finish: true });
     this.timer = setTimeout(() => this.startTurn(this.h.activePlayers()[0]?.pid), Speech.mode === 'off' ? 600 : 6000);
@@ -341,7 +341,7 @@ class CakeGame {
     this.over = true;
     this.winners = [pid];
     this.h.finishGame(this.winners);
-    Speech.say(`Correct! ${this.name(pid)} wins Triv Purs!`);
+    Speech.say(`Correct! ${this.name(pid)} wins Trivial Pursuit!`);
     this.h.update();
   }
 
@@ -438,7 +438,7 @@ class CakeGame {
   /* A big line over the board for what's happening now (the question itself stays on the phones). */
   calloutHtml() {
     const who = esc(this.name(this.turnPid));
-    if (this.phase === 'intro') return `<div class="cb-big">🍰 Triv Purs<small>the board game · get ready to roll…</small></div>`;
+    if (this.phase === 'intro') return `<div class="cb-big">🍰 Trivial Pursuit<small>the board game · get ready to roll…</small></div>`;
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       const head = this.q.kind === 'final' ? `⭐ Final question for ${who}!` : this.q.kind === 'cake' ? `🍰 ${who}, for the ${esc(c.name)} slice!` : `${c.icon} ${esc(c.name)} question for ${who}`;
@@ -507,7 +507,7 @@ class CakeGame {
 
   phoneView(p) {
     const me = p.pid === this.turnPid, who = this.name(this.turnPid);
-    if (this.phase === 'intro') return { kind: 'message', emoji: '🍰', head: 'Triv Purs: the board game', text: 'Get ready to roll…' };
+    if (this.phase === 'intro') return { kind: 'message', emoji: '🍰', head: 'Trivial Pursuit: the board game', text: 'Get ready to roll…' };
     if (this.phase === 'over') return this.h.overView(this.winners, p, 'Answered the final question in the market square.');
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat), tvReads = Speech.readsQuestions();

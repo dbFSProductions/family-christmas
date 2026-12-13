@@ -32,9 +32,9 @@ function lobbyIcon(name) {
 }
 
 const GAME_LIST = [
-  { id: 'cake-quick',   title: '🍰 Triv Purs Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
-    card: { art: 'village', title: 'Triv Purs Board Game', desc: 'Win 3 or 6 cake slices, then face the final question.', btn: 'Quick', wide: true } },
-  { id: 'cake',         title: '🍰 Triv Purs Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
+  { id: 'cake-quick',   title: '🍰 Trivial Pursuit Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
+    card: { art: 'village', title: 'Trivial Pursuit Board Game', desc: 'Win 3 or 6 cake slices, then face the final question.', btn: 'Quick', wide: true } },
+  { id: 'cake',         title: '🍰 Trivial Pursuit Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3),
     card: { art: 'quiz', title: 'Triv Purs Questions Only', desc: 'Score 6 points in a category to win a cheese.', btn: 'Quick', wide: true } },
   { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
