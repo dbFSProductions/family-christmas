@@ -25,10 +25,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: agy-fix-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   agent:
     name: Agy writes the fix
@@ -39,10 +35,14 @@ jobs:
       contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One fix at a time per pull request (only "/agy fix" comments join the queue).
+    concurrency:
+      group: agy-fix-${{ github.event.issue.number }}
+      cancel-in-progress: false
     permissions:
       contents: read
       issues: write          # the 👀 reaction and "can't do this here" comments
-      pull-requests: read
+      pull-requests: write
     outputs:
       branch: ${{ steps.pr.outputs.branch }}
       sha: ${{ steps.pr.outputs.sha }}
@@ -100,9 +100,12 @@ jobs:
         run: |
           mkdir -p .agy-context
           cp "$RUNNER_TEMP/pr.json" .agy-context/pr.json
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" > .agy-context/reviews.json
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/comments?per_page=100" > .agy-context/review-comments.json
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" > .agy-context/comments.json
+          # The repository is public, so anyone can comment: Agy only sees comments
+          # from people with write access and the review bots.
+          keep='[.[] | select((.author_association | IN("OWNER","MEMBER","COLLABORATOR")) or (.user.login | IN("claude[bot]","github-actions[bot]","chatgpt-codex-connector[bot]")))]'
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews?per_page=100" --jq "$keep" > .agy-context/reviews.json
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/comments?per_page=100" --jq "$keep" > .agy-context/review-comments.json
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "$keep" > .agy-context/comments.json
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" -H "Accept: application/vnd.github.diff" > .agy-context/diff.patch
           printf '%s\n' "$REQUEST" > .agy-context/request.txt
 
@@ -202,6 +205,7 @@ jobs:
       contents: write        # commit to the pull request's branch
       actions: write         # start the "Run tests" check on it
       issues: write          # comment on the pull request
+      pull-requests: write
     steps:
       - uses: actions/download-artifact@v6
         with:
@@ -238,19 +242,30 @@ jobs:
             echo "REASON=Someone pushed to the branch while Agy was working, so its fix wasn't pushed. Ask again with /agy fix." >> "$GITHUB_ENV"
             exit 1
           fi
-          # Every path the patch touches, before and after (renames included).
-          files=$(sed -n 's|^diff --git a/\(.*\) b/\(.*\)$|\1\n\2|p' "$P"; sed -n 's/^rename \(from\|to\) //p' "$P")
+          git apply --index "$P"
+          # Every file the change touches (both sides of a rename).
+          files=$(git -c core.quotePath=false diff --cached --name-only --no-renames)
           echo "$files"
           if echo "$files" | grep -qE '^(\.github/|CLAUDE\.md$|GEMINI\.md$|AGENTS\.md$|\.agy-)'; then
             echo "REASON=Agy's change touched the workflows or the rules files, which it isn't allowed to change, so nothing was pushed." >> "$GITHUB_ENV"
             exit 1
           fi
-          git apply --index "$P"
           git -c core.hooksPath=/dev/null \
             -c user.name="Agy (Antigravity)" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Agy fix: changes asked for on the pull request"
           git -c core.hooksPath=/dev/null push origin "HEAD:refs/heads/$BRANCH"
           echo "NEW_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "REASON=Agy's fix was pushed, but the \"Run tests\" check didn't start. Start it from the Actions tab (Tests ▸ Run workflow, on branch $BRANCH)." >> "$GITHUB_ENV"
+
+      - name: Say what Agy changed
+        if: needs.agent.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          { cat "$RUNNER_TEMP/agy/summary.md" 2>/dev/null || true
+            printf '\n\n_Pushed as commit %s. The "Run tests" check starts on it next. Ask for a review again when it'"'"'s green (for example "@gemini-cli /review")._\n' "${NEW_SHA:0:7}"; } > "$RUNNER_TEMP/body.md"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@"$RUNNER_TEMP/body.md"
 
       # A push made by this workflow doesn't start other workflows by itself,
       # so start "Run tests" on the branch (it appears on the pull request).
@@ -260,16 +275,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ needs.agent.outputs.branch }}
         run: gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH"
-
-      - name: Say what Agy changed
-        if: needs.agent.outputs.changed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.issue.number }}
-        run: |
-          { cat "$RUNNER_TEMP/agy/summary.md" 2>/dev/null || true
-            printf '\n\n_Pushed as commit %s. The "Run tests" check is running on it. Ask for a review again when it'"'"'s green (for example "@gemini-cli /review")._\n' "${NEW_SHA:0:7}"; } > "$RUNNER_TEMP/body.md"
-          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --silent -F body=@"$RUNNER_TEMP/body.md"
 
       - name: Say why nothing was pushed
         if: failure()
@@ -289,6 +294,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       issues: write
+      pull-requests: write
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
