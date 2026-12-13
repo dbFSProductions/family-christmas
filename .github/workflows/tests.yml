@@ -124,13 +124,12 @@ jobs:
 
       - name: Run Claude
         uses: anthropics/claude-code-action@v1
-        env:
-          # Let one command run for up to 10 minutes (the default is 2): some test
-          # files take longer than 2 minutes on GitHub's computers.
-          BASH_DEFAULT_TIMEOUT_MS: "600000"
-          BASH_MAX_TIMEOUT_MS: "900000"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Let one command run for up to 10 minutes (the default is 2): some test
+          # files take longer than 2 minutes on GitHub's computers.
+          settings: |
+            {"env": {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "900000"}}
           additional_permissions: |
             actions: read
           prompt: |
@@ -160,6 +159,8 @@ jobs:
                today's result instead of opening another.
             2. Run the tests listed in CLAUDE.md (node tests/<name>.js) and note
                which fail, with the failing lines.
+               Each test file can take several minutes on GitHub's computers: give each
+               one up to 10 minutes (a 600000 ms timeout) rather than giving up early.
             3. Find the cause. If it's in the game or in a test, fix it on a new
                branch named claude/nightly-fix-${{ github.run_id }}, run the tests again, and
                open a pull request titled "Nightly tests failed: <short cause>".
