@@ -31,6 +31,14 @@ jobs:
       issues: write
       pull-requests: write
     steps:
+      # 👀 on the "@gemini-cli" comment, so you can see Gemini has started.
+      - name: Show Gemini has started
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes --silent || true
+          echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
       # main's copy at the workspace root, so GEMINI.md and AGENTS.md always
       # come from main rather than the pull request being reviewed.
       - uses: actions/checkout@v6
@@ -175,3 +183,19 @@ jobs:
           name: gemini-output
           path: ${{ runner.temp }}/gemini-artifacts
           if-no-files-found: ignore
+
+      # If Gemini failed, or finished without posting a review, say so on the
+      # pull request rather than leaving nothing.
+      - name: Say if Gemini posted nothing
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          posted=$(gh api "repos/${{ github.repository }}/pulls/$PR/reviews?per_page=100" \
+            --jq "[.[] | select(.submitted_at >= \"$STARTED\" and .user.login == \"github-actions[bot]\" and (.body | contains(\"Gemini review\")))] | length" || echo 0)
+          if [ "${posted:-0}" = "0" ]; then
+            gh api "repos/${{ github.repository }}/issues/$PR/comments" --silent \
+              -f body="Gemini didn't post a review this time (it may have hit an error or its usage limit). Details: $RUN"
+          fi
