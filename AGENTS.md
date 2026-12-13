@@ -1,4 +1,7 @@
-# Notes for Codex
+# Notes for Codex (and Gemini)
+
+These rules are for Codex. Gemini follows the same coding guidelines (see
+`GEMINI.md`), on `gemini/` branches instead of `codex/` ones.
 
 The repo owner (Finbar) is a product manager with no coding background.
 Explain anything they need to do in plain language, one step at a time.
