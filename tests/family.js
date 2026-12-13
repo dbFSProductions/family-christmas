@@ -49,7 +49,9 @@ function wav() {
   const upstreamFetch = async url => {
     url = String(url);
     if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
-    if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] }]);
+    if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-RyanNeural', Locale: 'en-GB', LocalName: 'Ryan', Gender: 'Male', StyleList: [] },
+      { ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] },
+      { ShortName: 'en-GB-Sonia:DragonHDLatestNeural', Locale: 'en-GB', LocalName: 'Sonia Dragon HD Latest', Gender: 'Female', StyleList: [] }]);
     if (url.endsWith('/cognitiveservices/v1') && azureDown) return new Response('boom', { status: 500 });
     return new Response(wav(), { headers: { 'Content-Type': 'audio/wav' } });
   };
@@ -93,8 +95,9 @@ function wav() {
   check(await waitFor(() => tv.evaluate(() => Family.on())), 'the right pass signs in');
   check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV becomes the Smith Family Games');
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
-  check(await tv.evaluate(() => Speech.engine === 'eleven'), 'the TV uses ElevenLabs first');
-  check(await waitFor(async () => said(mark, 'eleven').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the ElevenLabs voice');
+  check(await tv.evaluate(() => Speech.engine === 'azure'), 'the TV uses Azure first');
+  check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the Azure voice');
+  check(said(mark, 'azure').some(c => c.body.includes('en-GB-Sonia:DragonHDLatestNeural')) && await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), '... with Sonia\'s HD voice');
   check(!calls.some(c => c.path === '/eleven/speak/' || c.path === '/eleven/speak'), 'the welcome waits for the voice list (no request without a voice)');
   check(await tv.evaluate(() => !document.getElementById('notice')?.classList.contains('show')), 'signing in shows no "stopped working" message');
   check(await tv.evaluate(() => Host.joinUrl().includes('fam=Smith')), 'the QR code tells phones whose games these are');
@@ -116,8 +119,9 @@ function wav() {
   check(await phone2.evaluate(() => document.body.innerText.includes('Smith Family Games')), 'a phone opening the QR link sees the name on the join form');
   await phone2.close();
 
-  // The ElevenLabs allowance runs out partway through the day.
+  // The family switches to ElevenLabs, and its allowance runs out partway through the day.
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  await tv.evaluate(() => Speech.setEngine('eleven'));
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Which famous river flows through London and past the Houses of Parliament?'));
   check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Which famous river'))), 'over the ElevenLabs limit: the same question is read by Azure straight away');
