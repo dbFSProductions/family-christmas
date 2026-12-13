@@ -296,13 +296,18 @@ const Host = {
 
   lobbyView() {
     return {
-      kind: 'choice',
-      title: "You're in! 🎉",
-      prompt: 'Pick a game — or wait for someone else to choose one',
-      layout: 'list',
+      kind: 'lobby',
+      title: '🎄 Choose a game',
+      prompt: "You're in! Pick a game — or wait for someone else to choose one",
       action: 'startGame',
       install: true,
-      options: GAME_LIST.map((g, i) => ({ value: g.id, label: g.title, note: g.desc, style: i })),
+      games: this.gameCards().map(c => ({
+        art: c.art,
+        emoji: c.emoji,
+        title: c.title,
+        desc: c.desc,
+        modes: c.versions.map(v => ({ value: v.id, label: v.card.btn, title: v.title })),
+      })),
     };
   },
 
@@ -613,16 +618,25 @@ const Host = {
       </div>`;
   },
 
-  /* One card per game. A game with several versions (quick, full, buzz in…) gets one card with a
-     button for each: the first version has the card's title, the ones straight after it just a button. */
-  gameCardsHtml() {
-    return GAME_LIST.map((g, i) => {
-      if (!g.card.title) return '';   // a later version: a button on the card before
+  /* One card per game, shared by the TV and phone lobbies. A game with several versions
+     (quick, full, buzz in…) gets one card with a button for each: the first version has
+     the card's title, the ones straight after it just a button. */
+  gameCards() {
+    const cards = [];
+    for (let i = 0; i < GAME_LIST.length; i++) {
+      const g = GAME_LIST[i];
+      if (!g.card.title) continue;   // a later version: a button on the card before
       const versions = [g];
       for (let k = i + 1; GAME_LIST[k] && !GAME_LIST[k].card.title; k++) versions.push(GAME_LIST[k]);
-      const { art, title, desc, wide } = g.card;
+      cards.push({ ...g.card, emoji: g.title.split(' ')[0], versions });
+    }
+    return cards;
+  },
+
+  gameCardsHtml() {
+    return this.gameCards().map(({ art, title, desc, wide, versions }) => {
       // Only a single-mode game can start from the whole tile.
-      const action = versions.length === 1 ? ` data-act="startGame" data-val="${g.id}"` : '';
+      const action = versions.length === 1 ? ` data-act="startGame" data-val="${versions[0].id}"` : '';
       return `<div class="gamecard pair ${wide ? 'wide' : 'compact'}" data-art="${art}"${action}>
         <img class="game-art" src="icons/lobby/${art}.webp" alt="">
         <div class="pair-txt"><div class="t">${esc(title)}</div><div class="d">${esc(desc)}</div></div>

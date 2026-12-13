@@ -1,4 +1,4 @@
-/* TV lobby only. One em is about 1/44 of the screen height on a 16:9 TV. */
+/* TV and phone lobbies. On the TV, one em is about 1/44 of the screen height on a 16:9 screen. */
 .tv-lobby {
   --ice: #82edff;
   --glass: linear-gradient(125deg, #163855e0, #0c1932ed 65%, #103252d9);
@@ -150,8 +150,16 @@
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .73em .85em;
   grid-template-rows: repeat(3, 1fr) 1.65fr repeat(2, 1fr); flex: 1;
 }
-.gamecard {
+:is(.gamecard, .plobby-card) {
   --light: #ffcd56; --tint: #633409; --ink: #fff0ae; --button: #ffac00; --label: #311800;
+}
+:is(.gamecard, .plobby-card)[data-art=quiz] { --light: #e48aff; --tint: #5b127a; --ink: #efbaff; --button: #9229c6; --label: white; }
+:is(.gamecard, .plobby-card)[data-art=bluff] { --light: #ff983d; --tint: #7d2807; --ink: #ffcd8b; --button: #d44400; --label: white; }
+:is(.gamecard, .plobby-card)[data-art=music-quiz] { --light: #3ae5ff; --tint: #004778; --ink: #80f5ff; --button: #006cb4; --label: white; }
+:is(.gamecard, .plobby-card)[data-art=brothers] { --light: #4bffda; --tint: #006252; --ink: #98ffe0; --button: #00846f; --label: white; }
+:is(.gamecard, .plobby-card)[data-art=snakes] { --light: #c1ff51; --tint: #325c09; --ink: #ebff9e; --button: #9cde0b; --label: #202b00; }
+:is(.gamecard, .plobby-card)[data-art=jukebox] { --light: #ff73c9; --tint: #770e53; --ink: #ffabe1; --button: #c40772; --label: white; }
+.gamecard {
   display: grid; grid-template-columns: 10.6em minmax(0, 1fr) auto; align-items: center;
   position: relative; gap: .6em; padding: .3em .76em .3em 0;
   border-radius: .82em; border: .1em solid var(--light);
@@ -160,12 +168,6 @@
     0 0 .82em color-mix(in srgb, var(--light) 38%, transparent), inset 0 1px 1px #fff8;
   transition: filter .16s ease;
 }
-.gamecard[data-art=quiz] { --light: #e48aff; --tint: #5b127a; --ink: #efbaff; --button: #9229c6; --label: white; }
-.gamecard[data-art=bluff] { --light: #ff983d; --tint: #7d2807; --ink: #ffcd8b; --button: #d44400; --label: white; }
-.gamecard[data-art=music-quiz] { --light: #3ae5ff; --tint: #004778; --ink: #80f5ff; --button: #006cb4; --label: white; }
-.gamecard[data-art=brothers] { --light: #4bffda; --tint: #006252; --ink: #98ffe0; --button: #00846f; --label: white; }
-.gamecard[data-art=snakes] { --light: #c1ff51; --tint: #325c09; --ink: #ebff9e; --button: #9cde0b; --label: #202b00; }
-.gamecard[data-art=jukebox] { --light: #ff73c9; --tint: #770e53; --ink: #ffabe1; --button: #c40772; --label: white; }
 .gamecard.wide { grid-column: 1 / -1; }
 .game-art {
   position: absolute; left: .1em; width: 10.45em; height: calc(100% + .89em);
@@ -245,3 +247,78 @@
   .join-txt { font-size: .75em; }
   .lobby-left h2 { font-size: 1.18em; }
 }
+
+/* Phone lobby: mirrors the TV's frosty midnight backdrop, glowing colour-coded cards and pill buttons. */
+.player.phone-lobby {
+  font-size: clamp(16px, 2.2vw, 20px);
+  background:
+    radial-gradient(ellipse at 50% 0, #1266a555, transparent 42%),
+    radial-gradient(ellipse at 5% 55%, #063660, transparent 48%),
+    radial-gradient(ellipse at 90% 95%, #35225477, transparent 52%), #040e20;
+}
+.phone-lobby .bar {
+  padding: .6em 16px;
+  background: linear-gradient(90deg, #07192c, #14457280, #061326);
+  border-bottom: 1px solid #61dfff;
+  box-shadow: 0 0 12px #00bfffaa;
+}
+.phone-lobby .ver-pill {
+  font-size: .78em; color: #ffe599; background: #422d19a8;
+  border: 1px solid #ffd36d; padding: 2px 9px; box-shadow: 0 0 10px #ffbb384d;
+}
+.phone-lobby .content { max-width: 600px; padding: 18px 14px 28px; gap: 14px; }
+.phone-lobby :focus-visible { outline: 2.5px solid white; outline-offset: 2px; }
+.plobby-header { text-align: center; display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; }
+.plobby-head {
+  font-size: 1.38em; line-height: 1.15; font-weight: 900; letter-spacing: -.015em;
+  text-transform: uppercase; color: #ffe58b;
+  text-shadow: 0 2px #a66109, 0 3px 6px #703200, 0 0 14px #ffa70da8;
+}
+.plobby-sub { font-size: .9em; line-height: 1.4; color: #c9e6f4; }
+.plobby-list { display: flex; flex-direction: column; gap: 13px; }
+.plobby-card {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px 15px 15px; border-radius: 16px;
+  border: 1.5px solid var(--light);
+  background:
+    linear-gradient(175deg, #ffffff14, transparent 55%),
+    linear-gradient(105deg, var(--tint), #04091cc4 62%, #050a1955),
+    var(--tint);
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--light) 35%, transparent),
+    0 0 12px color-mix(in srgb, var(--light) 26%, transparent),
+    inset 0 1px 1px #ffffff55;
+  transition: filter .16s ease;
+}
+.plobby-card[data-game-val] { cursor: pointer; }
+.plobby-card[data-game-val]:is(:hover, :focus-within) { filter: brightness(1.1); }
+.plobby-top { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.plobby-icon { font-size: 1.45em; line-height: 1.1; flex: none; margin-top: 1px; }
+.plobby-txt { min-width: 0; flex: 1; }
+.plobby-card .t {
+  font-size: 1.12em; line-height: 1.25; letter-spacing: -.015em; font-weight: 850;
+  color: var(--ink); text-shadow: 0 1px 3px #050611; overflow-wrap: break-word;
+}
+.plobby-card .d {
+  font-size: .88em; line-height: 1.4; font-weight: 500;
+  color: #f2f7ff; margin-top: 4px; overflow-wrap: break-word;
+}
+.plobby-btns { display: flex; flex-wrap: wrap; gap: 9px; padding-left: 36px; }
+.plobby-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; max-width: 100%; padding: 9px 16px; border-radius: 999px;
+  text-transform: uppercase; letter-spacing: .02em;
+  font: 800 .86em/1.15 Arial, sans-serif; color: var(--label);
+  border: 1.5px solid var(--light);
+  background: linear-gradient(#ffffff55, transparent 45%, #0001 68%, #fff3), var(--button);
+  text-shadow: 0 1px 2px #0004;
+  box-shadow: inset 0 1px 3px #fffb, inset 0 -2px 5px #0003, 0 0 10px color-mix(in srgb, var(--button) 65%, transparent);
+  transition: transform .1s ease, border-color .12s ease, filter .12s ease;
+}
+.plobby-btn:is(:hover, :focus-visible) { border-color: white; filter: brightness(1.08); }
+.plobby-btn:active { transform: scale(.96); }
+.phone-lobby .linkbtn { color: #ffe599; margin-top: 4px; }
+@media (max-width: 360px) {
+  .plobby-btns { padding-left: 0; }
+}
+
