@@ -77,13 +77,21 @@ jobs:
             Each test file can take several minutes on GitHub's computers: give each
             one up to 10 minutes (a 600000 ms timeout) rather than giving up early.
 
-            Then post ONE comment on the pull request with gh pr comment, in plain
+            Then post a comment on the pull request with gh pr comment, in plain
             language for Finbar (a product manager with no coding background):
             what the change does, any real problems with a concrete example, the
             test results, and what you'd suggest. If you found nothing that
             matters, say so briefly. Start it with "Claude's review".
 
-            Don't change, commit or push any code, and don't merge. Finbar decides
-            what happens next.
+            If this is a `gemini/` pull request and you found a clear bug or test
+            failure that Gemini should fix right away (including making a sensible
+            call on small mismatches rather than blocking on Finbar), post ONE
+            short follow-up comment starting with `/agy fix` explaining the exact
+            fix you want Gemini to apply. Only do this when there's a real fix
+            needed (never if the review is clean, and never if you'd be guessing
+            a big product decision).
+
+            Don't change, commit or push any code yourself, and don't merge. Finbar
+            decides when to merge.
           claude_args: |
             --allowedTools "Bash(gh pr view *),Bash(gh pr diff *),Bash(gh pr comment *),Bash(node tests/*),Bash(git diff *),Bash(git log *),Read,Glob,Grep"
