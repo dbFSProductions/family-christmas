@@ -3,8 +3,8 @@
 /* Shown small on the TV and phones, so you can tell when GitHub Pages has the new
    version (reload the page if it still shows the old one).
    Change this whenever you publish a change, and the ?v= number on every
-   file in index.html to match, so browsers fetch the new files. */
-const APP_VERSION = 'v62 · 13 Dec 2026';
+   file in index.html and 3d-test.html to match, so browsers fetch the new files. */
+const APP_VERSION = 'v63 · 13 Dec 2026';
 const versionHtml = () => `<div class="ver">${APP_VERSION}</div>`;
 
 const $ = (sel, root = document) => root.querySelector(sel);
