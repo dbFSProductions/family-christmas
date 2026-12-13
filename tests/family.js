@@ -187,6 +187,31 @@ function wav() {
   await tv.evaluate(() => Speech.say('Still here.'));
   check(await waitFor(async () => said(mark, 'eleven').length === 1), '... and ElevenLabs reads again');
 
+  // With no family-specific limits, show the Worker's defaults and the actual renewal date.
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp' }]);
+  await tv.evaluate(() => Family.refresh());
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(date => {
+    const lines = document.querySelectorAll('.voice-panel .fam-line');
+    return lines.length === 2 &&
+      lines[0].innerText.includes(`of 2,000 characters used this month (it starts again on ${date})`) &&
+      lines[1].innerText.includes('of 100,000 characters used today');
+  }, back), 'TV voice shows the default monthly ElevenLabs and daily Azure allowances');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-allowances.png` });
+  for (const [service, title] of [['eleven', 'ElevenLabs'], ['azure', 'Azure']]) {
+    if (service === 'azure') await tv.click('[data-act=engine][data-val=azure]');
+    const before = await tv.evaluate(k => Family.usage[k].used, service);
+    await tv.click('[data-act=testVoice]');
+    check(await waitFor(() => tv.evaluate(({ service, title, before }) => {
+      const { used, limit } = Family.usage[service];
+      const lines = document.querySelectorAll('.voice-panel .fam-line');
+      const count = `${title}: ${used.toLocaleString('en-GB')} of ${limit.toLocaleString('en-GB')}`;
+      return used > before && lines.length === 2 && [...lines].some(line => line.innerText.includes(count));
+    }, { service, title, before })), `Test voice updates the ${title} count without reopening Settings`);
+  }
+  await tv.click('.lobby-right [data-act=settings]');
+
   // Signing out, while the start-up check of the pass is still waiting for its answer.
   await tv.evaluate(() => {
     const real = Family.check.bind(Family);

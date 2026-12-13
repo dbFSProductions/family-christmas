@@ -5,7 +5,7 @@
  *   - puts their name on the games ("The Smith Family Games"), on the TV and the phones;
  *   - lets the TV use your Azure and ElevenLabs voices through your voice Worker
  *     (worker/index.js), which holds the keys. The keys never reach anyone's laptop.
- * The Worker gives each family a daily allowance of each voice. When the ElevenLabs
+ * Each family gets a monthly ElevenLabs allowance and a daily Azure allowance. When the ElevenLabs
  * allowance runs out, the Azure voice takes over; when Azure's does, the laptop's own.
  * The pass is kept only in that laptop's browser.
  */
@@ -154,6 +154,7 @@ const Family = {
     const u = this.usage[service];
     this.usage[service] = { ...u, used: +r.headers.get('X-Used') || 0, limit: +r.headers.get('X-Limit') || 0, resets: r.headers.get('X-Resets') || u.resets || '' };
     this.save();
+    if (Host.settingsShown?.()) Host.renderFamilyUsage();
   },
 
   /* A Worker refusal, as an Error the voices understand (limit: true = the allowance

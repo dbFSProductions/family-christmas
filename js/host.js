@@ -683,6 +683,14 @@ const Host = {
       </div>`;
   },
 
+  // A voice sample can cost characters. Leave the focused controls alone when its count arrives.
+  renderFamilyUsage() {
+    const panel = $('.voice-panel');
+    if (!panel) return;
+    panel.querySelectorAll('.fam-line').forEach(line => line.remove());
+    panel.insertAdjacentHTML('beforeend', this.familyUsageHtml());
+  },
+
   /* Keep both voice allowances with the small print, whichever source is selected. */
   familyUsageHtml() {
     const F = Family;
