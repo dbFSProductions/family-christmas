@@ -137,6 +137,18 @@ function wav() {
   check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters used today/.test(document.body.innerText)), '... while Azure is still counted by the day');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
+  check(await tv.evaluate(() => {
+    const panel = document.querySelector('.voice-panel');
+    const usage = panel.querySelectorAll('.fam-line');
+    return usage.length === 2 && panel.lastElementChild === usage[1] &&
+      usage[0].matches('.fam-line.warn') && panel.innerText.split('limit of ElevenLabs voices').length === 2 &&
+      usage[0].innerText.includes('this month’s limit of ElevenLabs voices') &&
+      usage[1].innerText.includes('Azure:') && !document.querySelector('.familybox .fam-line');
+  }), 'the ElevenLabs warning and Azure usage appear once at the bottom of TV voice');
+  check(await tv.evaluate(() => {
+    const panel = document.querySelector('.lobby-right');
+    return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1;
+  }), 'the usage warning, mood and voice controls fit together without scrolling');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done tucks them away again');
@@ -174,6 +186,31 @@ function wav() {
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Still here.'));
   check(await waitFor(async () => said(mark, 'eleven').length === 1), '... and ElevenLabs reads again');
+
+  // With no family-specific limits, show the Worker's defaults and the actual renewal date.
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp' }]);
+  await tv.evaluate(() => Family.refresh());
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(date => {
+    const lines = document.querySelectorAll('.voice-panel .fam-line');
+    return lines.length === 2 &&
+      lines[0].innerText.includes(`of 2,000 characters used this month (it starts again on ${date})`) &&
+      lines[1].innerText.includes('of 100,000 characters used today');
+  }, back), 'TV voice shows the default monthly ElevenLabs and daily Azure allowances');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-allowances.png` });
+  for (const [service, title] of [['eleven', 'ElevenLabs'], ['azure', 'Azure']]) {
+    if (service === 'azure') await tv.click('[data-act=engine][data-val=azure]');
+    const before = await tv.evaluate(k => Family.usage[k].used, service);
+    await tv.click('[data-act=testVoice]');
+    check(await waitFor(() => tv.evaluate(({ service, title, before }) => {
+      const { used, limit } = Family.usage[service];
+      const lines = document.querySelectorAll('.voice-panel .fam-line');
+      const count = `${title}: ${used.toLocaleString('en-GB')} of ${limit.toLocaleString('en-GB')}`;
+      return used > before && lines.length === 2 && [...lines].some(line => line.innerText.includes(count));
+    }, { service, title, before })), `Test voice updates the ${title} count without reopening Settings`);
+  }
+  await tv.click('.lobby-right [data-act=settings]');
 
   // Signing out, while the start-up check of the pass is still waiting for its answer.
   await tv.evaluate(() => {

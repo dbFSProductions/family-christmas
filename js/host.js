@@ -4,25 +4,54 @@
  */
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
+function settingsChoice(selected) {
+  return `class="btn${selected ? ' gold' : ''}" aria-pressed="${selected}"`;
+}
+
+// Line icons inherit the control colour, including the selected state.
+function lobbyIcon(name) {
+  const paths = {
+    tree: 'M12 2 6 9h3l-5 6h4l-5 5h18l-5-5h4l-5-6h3zM12 20v3',
+    star: 'm12 2 3.1 6.4 7 1-5 4.9 1.2 7-6.3-3.4-6.3 3.4 1.2-7-5-4.9 7-1z',
+    gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 2l-4-4H9l-4 4q-3 2-3-2l1-6q1-5 4-5zM6 11h4m-2-2v4m7-1h.1m2.5-2h.1M12 6V3h3',
+    phone: 'M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1zM10 5h4m-3 14h2',
+    full: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',
+    gear: 'M10 2h4l.6 2.5 2 .9 2.3-1.2 2.8 3-1.2 2.1.8 2.1 1.2.3v2.2l-2 .6-.9 2 1.1 2-2.9 2.5-2.2-1.3-1.9.7L13 22h-3l-.7-2.3-2-.9L5 20l-2.6-2.8 1.4-2.3-.7-2L1.5 12V9.5l2.2-.6.7-1.8L3.5 5 6 3.5l2.1 1.3 1.4-.5zM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
+
+    sliders: 'M3 6h3m5 0h10M3 18h10m5 0h3M8.5 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M15.5 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
+    mute: 'M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5',
+    trophy: 'M6 3h12v5a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6M12 14v4m-5 3 2-3h6l2 3z',
+    question: 'M6 3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-7l-5 4v-4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM9.6 8a2.5 2.3 0 1 1 4.1 2q-1.7 1-1.7 2m0 2.6v.1',
+    answers: 'M16 10V6a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3v3l4-3h1m0-3a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3a2 2 0 0 1-2-2zM13.5 14.5l1.6 1.6 3.4-3.4',
+    browser: 'M4 16V5h16v11M2 19h20l-2-3H4z',
+    azure: 'M7 19a5 5 0 0 1-1-10 6.5 6.5 0 0 1 12.6 1A4.5 4.5 0 0 1 18 19z',
+    eleven: 'M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-3 0h6',
+    prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', play: 'M6 4l13 8-13 8z',
+  };
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="${name === 'play' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+}
+
 const GAME_LIST = [
   { id: 'cake-quick',   title: '🍰 Triv Purs Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
-    card: { title: '🍰 Triv Purs Board Game', desc: '3D village. Win 3 or all 6 cake slices, then the final question.', btn: 'Quick' } },
+    card: { art: 'village', title: 'Triv Purs Board Game', desc: 'Win 3 or 6 cake slices, then face the final question.', btn: 'Quick', wide: true } },
   { id: 'cake',         title: '🍰 Triv Purs Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3),
-    card: { title: '🎓 Triv Purs Questions Only', desc: 'Everyone answers every question. 6 points in a category wins its 🧀: first to 3 (or all 6) wins.', btn: 'Quick' } },
+    card: { art: 'quiz', title: 'Triv Purs Questions Only', desc: 'Score 6 points in a category to win a cheese.', btn: 'Quick', wide: true } },
   { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
   { id: 'trivia-hard',  title: '🧠 Triv Purs Questions Only — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true), card: { btn: 'Buzz in' } },
   { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5),
-    card: { title: '🤥 Bluff', desc: 'Fake meanings for odd words: fool the family. Most points wins.', btn: '5 words' } },
+    card: { art: 'bluff', title: 'Bluff', desc: 'Make up convincing definitions and fool the family.', btn: '5 words', wide: true } },
   { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
   { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
-    card: { title: '🎤 Music Quiz', desc: '16 questions, 60s–2000s. Pick: +1. Buzz: +3, −1.', btn: 'Pick from 4' }, half: true },
+    card: { art: 'music-quiz', title: 'Music Quiz', desc: '16 questions from the 1960s to the 2000s.', btn: 'Pick from 4' } },
   { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
-  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10), half: true },
+  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10),
+    card: { art: 'brothers', title: 'Brothers Not Brothers', desc: 'Are they really related?', btn: 'Start' } },
   { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
-    card: { title: '🐍 Snakes & Questions', desc: 'Board on TV, dice on phone. Race one piece (or both) to the top.', btn: 'Quick' } },
+    card: { art: 'snakes', title: 'Snakes & Questions', desc: 'Race to the top with one piece or both.', btn: 'Quick', wide: true } },
   { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
-  { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h) },
+  { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h),
+    card: { art: 'jukebox', title: 'Name That Tune', desc: 'Guess songs from your own music collection.', btn: 'Play', wide: true } },
 ];
 
 const Host = {
@@ -482,7 +511,7 @@ const Host = {
     this._drawnGame = this.game;
     const main = this.game ? this.game.renderHost() : this.renderLobby();
     app.innerHTML = `
-      <div class="host">
+      <div class="host${this.game ? '' : ' tv-lobby'}">
         <header id="hostHeader">${this.headerHtml()}</header>
         <main>${main}</main>
         ${!this.game || this.game.hideFooter?.() ? '' : `<footer>${this.footerHtml()}</footer>`}
@@ -506,14 +535,14 @@ const Host = {
       ? `${this.game.headerHtml?.() || ''}<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">🎄 ${this.game?.headerHtml ? '' : esc(familyTitle()) + ' '}<span class="ver-inline">${APP_VERSION}</span></div>
+      <div class="brand">${this.game ? '🎄' : lobbyIcon('tree')} ${this.game?.headerHtml ? '' : esc(familyTitle()) + ' '}<span class="ver-inline">${APP_VERSION}</span></div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
-        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice${Family.available() ? ' and your family pass' : ''}">⚙️ Settings</button>` : ''}
-        <button class="btn small" data-act="fullscreen" title="Full screen">⛶</button>
+        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice${Family.available() ? ' and your family pass' : ''}">${lobbyIcon('gear')} Settings</button>` : ''}
+        <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
       </div>`;
   },
 
@@ -538,29 +567,24 @@ const Host = {
     const players = this.players.length
       ? this.players.map(p => `
           <div class="p ${p.connected ? '' : 'off'}">
-            ${tokenHtml(p)}<span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
+            <span class="portrait">
+              <img src="icons/lobby/player-${p.token % TOKENS.length}.webp" alt="${TOKENS[p.token % TOKENS.length].emoji}">
+              <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
+            </span>
+            <span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
             ${this.trophyCount(p) ? `<span class="trophies" title="Games won">🏆${this.trophyCount(p)}</span>` : ''}
-            <button class="btn small easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱<span class="lbl"> ${p.easy ? 'Young player' : 'Young player?'}</span></button>
-            <span class="dot" title="${p.connected ? 'Connected' : 'Not connected'}"></span>
-            <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove">✕</button>
+            <button class="btn easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" aria-pressed="${!!p.easy}" aria-label="Young player: ${esc(p.name)}" title="Young player: easier questions for this player. In Triv Purs Questions Only, everyone gets an easier one when they choose the category.">🌱</button>
+            <button class="x" data-act="remove" data-val="${esc(p.pid)}" title="Remove" aria-label="Remove ${esc(p.name)}">✕</button>
           </div>`).join('')
-      : '<div class="muted">Scan the code with each phone, laptop or iPad to join.</div>';
-    const speechBtn = (v, label) => `<button class="btn small ${Speech.mode === v ? 'gold' : ''}" data-act="speech" data-val="${v}">${label}</button>`;
+      : `<div class="waiting-players">
+          <img src="icons/lobby/player-1.webp" alt=""><img src="icons/lobby/player-0.webp" alt=""><img src="icons/lobby/player-2.webp" alt="">
+          <strong>Waiting for players</strong>
+          Scan the code with each phone, laptop or iPad to join.
+        </div>`;
     // Left: the QR code, with the players under it (scrolling if there are lots).
     // Right: the games, or ⚙️ Settings while that's open.
-    const right = this.settingsShown() ? `
-          <div class="section-h row" style="justify-content:space-between">⚙️ Settings
-            <button class="btn small gold" data-act="settings">✓ Done</button></div>
-          ${this.familyHtml()}
-          <div class="speechbox">
-            <div class="section-h row" style="justify-content:space-between">The TV's voice
-              <span class="row" style="gap:.4em">${this.engineHtml()}</span></div>
-            <div class="row">
-              ${speechBtn('off', '🔇 Off')}${speechBtn('rules', '🗣️ Rules &amp; scores')}${speechBtn('question', '🔈 Questions')}${speechBtn('all', '🔊 + answers')}
-            </div>
-            ${this.voiceHtml()}
-          </div>` : `
-          <div class="section-h">Choose a game</div>
+    const right = this.settingsShown() ? this.settingsHtml() : `
+          <h1 class="game-heading">${lobbyIcon('star')} Choose a game ${lobbyIcon('gamepad')}</h1>
           <div class="games">
             ${this.gameCardsHtml()}
           </div>`;
@@ -568,18 +592,19 @@ const Host = {
       <div class="lobby ${this.settingsShown() ? 'settings-open' : ''}">
         <div class="lobby-left">
           <div class="joinbox">
+            <h2>${lobbyIcon('phone')} Play on your phone!</h2>
             <div class="qr" id="qr"></div>
             <div class="join-txt">
-              <div class="section-h">Scan to join</div>
+              <strong>Scan to join</strong>
               <div>or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, '').replace(/^https:\/\//, '').replace(/\/$/, '')).replace(/\//g, '/<wbr>')}</span></div>
               <div>and enter the code</div>
               <div class="code">${esc(this.code)}</div>
             </div>
           </div>
           <div class="playersbox">
-            <div class="section-h row" style="justify-content:space-between">Players${this.players.length ? ` (${this.players.length})` : ''}
-              <span class="row" style="gap:.6em">${this.players.length ? '<span class="easy-key">🌱 = young player</span>' : ''}
-              ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</span></div>
+            <div class="players-title"><h2>Players${this.players.length ? ` (${this.players.length})` : ''}</h2>
+              ${this.players.length ? '<span class="easy-key">🌱 Young player</span>' : ''}
+              ${Object.keys(this.trophies).length ? '<button class="btn small" data-act="resetTrophies">Reset 🏆</button>' : ''}</div>
             <div class="players-list">${players}</div>
           </div>
         </div>
@@ -589,21 +614,54 @@ const Host = {
   },
 
   /* One card per game. A game with several versions (quick, full, buzz in…) gets one card with a
-     button for each: the first version has the card's title, the ones straight after it just a button.
-     Cards are full width; two next to each other marked half: true share a row. */
+     button for each: the first version has the card's title, the ones straight after it just a button. */
   gameCardsHtml() {
     return GAME_LIST.map((g, i) => {
-      if (!g.card) return `<button class="gamecard${g.half ? ' half' : ''}" data-act="startGame" data-val="${g.id}"><div class="t">${g.title}</div><div class="d">${esc(g.desc)}</div></button>`;
       if (!g.card.title) return '';   // a later version: a button on the card before
-      // The whole card starts its first version (clicking the title or blurb); its buttons start their own.
-      const pair = [g];
-      for (let k = i + 1; GAME_LIST[k]?.card && !GAME_LIST[k].card.title; k++) pair.push(GAME_LIST[k]);
-      return `<div class="gamecard pair${g.half ? ' half' : ''}" data-act="startGame" data-val="${g.id}" title="${esc(g.title)}"><div class="pair-txt"><div class="t">${g.card.title}</div><div class="d">${esc(g.card.desc)}</div></div>
-        <div class="pair-btns">${pair.map(x => `<button class="btn small gold" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}">${esc(x.card.btn)}</button>`).join('')}</div></div>`;
+      const versions = [g];
+      for (let k = i + 1; GAME_LIST[k] && !GAME_LIST[k].card.title; k++) versions.push(GAME_LIST[k]);
+      const { art, title, desc, wide } = g.card;
+      // The artwork and text start the first version. Each button handles its own click.
+      return `<div class="gamecard pair ${wide ? 'wide' : 'compact'}" data-art="${art}" data-act="startGame" data-val="${g.id}">
+        <img class="game-art" src="icons/lobby/${art}.webp" alt="">
+        <div class="pair-txt"><div class="t">${esc(title)}</div><div class="d">${esc(desc)}</div></div>
+        <div class="pair-btns">${versions.map(x => `<button class="btn" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}" aria-label="${esc(title)} – ${esc(x.card.btn)}">${esc(x.card.btn)}</button>`).join('')}</div>
+      </div>`;
     }).join('');
   },
 
-  /* The family pass: a box to type it in, or (signed in) whose it is and what's left. */
+  settingsHtml() {
+    const mode = (value, label, icon) => `
+      <button ${settingsChoice(Speech.mode === value)} data-act="speech" data-val="${value}">
+        ${lobbyIcon(icon)}<span>${label}</span>
+      </button>`;
+    return `
+      <div class="settings-title">
+        <h2>${lobbyIcon('sliders')} Settings</h2>
+        <button class="btn gold" data-act="settings">✓ Done</button>
+      </div>
+      ${this.familyHtml()}
+      <section class="speechbox">
+        <h3>What the TV reads aloud</h3>
+        <div class="speech-modes">
+          ${mode('off', 'Off', 'mute')}
+          ${mode('rules', 'Rules &amp; scores', 'trophy')}
+          ${mode('question', 'Questions', 'question')}
+          ${mode('all', 'Questions + answers', 'answers')}
+        </div>
+      </section>
+      <section class="speechbox voice-panel">
+        <h3>TV voice</h3>
+        <div class="voice-row">
+          <span>Source</span>
+          <div class="voice-options">${this.engineHtml()}</div>
+        </div>
+        ${this.voiceHtml()}
+        ${this.familyUsageHtml()}
+      </section>`;
+  },
+
+  /* The family pass: a box to type it in, or the family name and sign-out button. */
   familyHtml() {
     const F = Family;
     if (!F.available()) return '';
@@ -618,6 +676,25 @@ const Host = {
           <div class="muted voice-tip ${F.status && !F.busy ? 'warn' : ''}">${F.status ? esc(F.status) + ' ' : ''}Been given a pass? It puts your family’s name on the games and gives the TV a natural voice. It’s kept only in this laptop’s browser.</div>
         </div>`;
     }
+    return `
+      <div class="speechbox familybox">
+        <div class="section-h row" style="justify-content:space-between">🎟️ Signed in as the ${esc(F.name)} family
+          <button class="btn small" data-act="familyOut">Sign out</button></div>
+      </div>`;
+  },
+
+  // A voice sample can cost characters. Leave the focused controls alone when its count arrives.
+  renderFamilyUsage() {
+    const panel = $('.voice-panel');
+    if (!panel) return;
+    panel.querySelectorAll('.fam-line').forEach(line => line.remove());
+    panel.insertAdjacentHTML('beforeend', this.familyUsageHtml());
+  },
+
+  /* Keep both voice allowances with the small print, whichever source is selected. */
+  familyUsageHtml() {
+    const F = Family;
+    if (!F.on()) return '';
     const n = x => x.toLocaleString('en-GB');
     const line = (k, icon, title, instead) => {
       const u = F.usage[k];
@@ -626,33 +703,65 @@ const Host = {
       if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached ${F.periodWord(k)} limit of ${title} voices, so ${instead} is reading instead. It starts again ${again}.</div>`;
       return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters used ${F.monthly(k) ? `this month (it starts again ${again})` : 'today'}.</div>`;
     };
-    return `
-      <div class="speechbox familybox">
-        <div class="section-h row" style="justify-content:space-between">🎟️ Signed in as the ${esc(F.name)} family
-          <button class="btn small" data-act="familyOut">Sign out</button></div>
-        ${line('eleven', '🎙️', 'ElevenLabs', 'the Azure voice')}
-        ${line('azure', '☁️', 'Azure', 'the laptop’s voice')}
-      </div>`;
+    return line('eleven', '🎙️', 'ElevenLabs', AzureVoice.usable() ? 'the Azure voice' : 'the laptop’s voice') +
+      line('azure', '☁️', 'Azure', 'the laptop’s voice');
   },
 
   voiceHtml() {
-    const rateBtn = (r, label) => `<button class="btn small ${Math.abs(Speech.rate - r) < 0.01 ? 'gold' : ''}" data-act="rate" data-val="${r}">${label}</button>`;
-    if (Speech.engine === 'azure') return this.azureHtml(rateBtn);
-    if (Speech.engine === 'eleven') return this.elevenHtml(rateBtn);
+    if (Speech.engine === 'azure') return this.azureHtml();
+    if (Speech.engine === 'eleven') return this.elevenHtml();
     if (!('speechSynthesis' in window)) return '';
-    return this.laptopVoiceHtml(rateBtn);
+    return this.laptopVoiceHtml();
+  },
+
+  // All three providers share the same picker, preview and speed controls.
+  voiceControlsHtml(id, options, mood = '') {
+    const rate = (r, label) => `<button ${settingsChoice(Math.abs(Speech.rate - r) < 0.01)} data-act="rate" data-val="${r}">${label}</button>`;
+    const step = (direction, label) => {
+      const title = label + ' voice' + (Speech.engine === 'eleven' ? ' (plays its sample)' : '');
+      return `<button class="btn" data-act="voiceStep" data-val="${direction}" aria-label="${title}" title="${title}">${lobbyIcon(direction < 0 ? 'prev' : 'next')}</button>`;
+    };
+    return `
+      <div class="voice-row">
+        <label for="${id}">Voice</label>
+        <div class="voice-picker">
+          ${step(-1, 'Previous')}
+          <select id="${id}">${options}</select>
+          ${step(1, 'Next')}
+          <button class="btn" data-act="testVoice">${lobbyIcon('play')} Test voice</button>
+        </div>
+      </div>
+      ${mood ? `<div class="voice-row">${mood}</div>` : ''}
+      <div class="voice-row">
+        <span>Speed</span>
+        <div class="voice-options">
+          ${rate(0.8, 'Slower')}${rate(0.92, 'Normal')}${rate(1.05, 'Faster')}${rate(1.3, 'Game show')}
+        </div>
+      </div>`;
   },
 
   /* Where the voices come from: this laptop, Azure (js/azure.js) or ElevenLabs (js/eleven.js). */
   engineHtml() {
-    const b = (v, label, title) => `<button class="btn small ${Speech.engine === v ? 'gold' : ''}" data-act="engine" data-val="${v}" title="${title}">${label}</button>`;
+    const b = (v, label, title) => `<button ${settingsChoice(Speech.engine === v)} data-act="engine" data-val="${v}" title="${title}">${lobbyIcon(v)} ${label}</button>`;
     // With a family pass that doesn't include ElevenLabs (and no key of your own), there's no ElevenLabs.
     const eleven = !Family.on() || ElevenVoice.configured();
-    return b('browser', '💻 Laptop', "This laptop's built-in voices") + b('azure', '☁️ Azure', Family.on() ? 'Natural voices, with your family pass' : 'Natural voices from your Azure account') +
-      (eleven ? b('eleven', '🎙️ ElevenLabs', Family.on() ? 'Characterful voices, with your family pass' : 'Characterful voices from your ElevenLabs account') : '');
+    return b('browser', 'Laptop', "This laptop's built-in voices") + b('azure', 'Azure', Family.on() ? 'Natural voices, with your family pass' : 'Natural voices from your Azure account') +
+      (eleven ? b('eleven', 'ElevenLabs', Family.on() ? 'Characterful voices, with your family pass' : 'Characterful voices from your ElevenLabs account') : '');
   },
 
-  azureHtml(rateBtn) {
+  cloudStatusHtml(voice) {
+    // The family usage line already explains the limit and when it resets.
+    if (voice.limitReached()) return '';
+    return `
+      <div class="muted voice-tip voice-status ${voice.ok ? '' : 'warn'}">
+        <span>${esc(voice.status)}</span>
+        ${voice.viaFamily() ? '' : `
+          <button class="linkbtn small" data-act="${voice.engine}Edit">Change key</button>
+          <button class="linkbtn small" data-act="${voice.engine}Forget">Forget key</button>`}
+      </div>`;
+  },
+
+  azureHtml() {
     const A = AzureVoice;
     if (this.azureEditing || !A.configured()) {
       const d = this.azureDraft || {};
@@ -669,27 +778,18 @@ const Host = {
     const opts = A.voices.map(v => `<option value="${esc(v.name)}" ${v.name === A.settings.voice ? 'selected' : ''}>${esc(v.label)}${v.styles.length ? ' 🎭' : ''}</option>`).join('');
     const styles = A.styles();
     const nice = st => st.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
-    // The mood list shares a line with the status, so the menu still fits on the TV.
     const mood = styles.length ? `
-        <label for="azureStylePick" class="mood-l">Mood</label>
+        <label for="azureStylePick">Mood</label>
         <select id="azureStylePick" title="Try Excited or Cheerful with 🎤 Game show">
           <option value="" ${A.settings.style ? '' : 'selected'}>Normal</option>
           ${styles.map(st => `<option value="${esc(st)}" ${st === A.settings.style ? 'selected' : ''}>${esc(nice(st))}</option>`).join('')}
         </select>` : '';
     return `
-      <div class="row voice-row">
-        <label for="azureVoicePick">Voice</label>
-        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice">◀</button>
-        <select id="azureVoicePick">${opts || `<option>${esc(A.settings.voice || '')}</option>`}</select>
-        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
-        <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
-      </div>
-      <div class="muted voice-tip mood-row ${A.ok && !A.limitReached() ? '' : 'warn'}">${mood}<span>${esc(A.status)}</span>
-        ${A.viaFamily() ? '' : '<button class="linkbtn small" data-act="azureEdit">Change key</button><button class="linkbtn small" data-act="azureForget">Forget key</button>'}</div>`;
+      ${this.voiceControlsHtml('azureVoicePick', opts || `<option>${esc(A.settings.voice || '')}</option>`, mood)}
+      ${this.cloudStatusHtml(A)}`;
   },
 
-  elevenHtml(rateBtn) {
+  elevenHtml() {
     const E = ElevenVoice;
     if (this.elevenEditing || !E.configured()) {
       return `
@@ -704,40 +804,24 @@ const Host = {
     const opts = E.voices.map(v => `<option value="${esc(v.name)}" ${v.name === E.settings.voice ? 'selected' : ''}>${esc(v.label)}</option>`).join('');
     const mood = E.mood().id;
     return `
-      <div class="row voice-row">
-        <label for="elevenVoicePick">Voice</label>
-        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice (plays its sample)">◀</button>
-        <select id="elevenVoicePick">${opts || `<option>${esc(E.settings.voice || '')}</option>`}</select>
-        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice (plays its sample)">▶</button>
-        <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
-      </div>
-      <div class="muted voice-tip mood-row ${E.ok && !E.limitReached() ? '' : 'warn'}">
-        <label for="elevenMoodPick" class="mood-l">Mood</label>
+      ${this.voiceControlsHtml('elevenVoicePick', opts || `<option>${esc(E.settings.voice || '')}</option>`, `
+        <label for="elevenMoodPick">Mood</label>
         <select id="elevenMoodPick" title="Lower is more expressive">
           ${ELEVEN_MOODS.map(m => `<option value="${m.id}" ${m.id === mood ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
-        </select><span>${esc(E.status)}</span>
-        ${E.viaFamily() ? '' : '<button class="linkbtn small" data-act="elevenEdit">Change key</button><button class="linkbtn small" data-act="elevenForget">Forget key</button>'}</div>`;
+        </select>`)}
+      ${this.cloudStatusHtml(E)}`;
   },
 
-  laptopVoiceHtml(rateBtn) {
+  laptopVoiceHtml() {
     const cur = Speech.voiceName;
     const short = n => n.replace(/^(Microsoft|Google)\s+/, '').replace(/\s+-\s+English.*$/, '');
     const opts = Speech.voices.map(v =>
       `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(short(v.name))} (${esc(v.lang)})</option>`).join('');
     return `
-      <div class="row voice-row">
-        <label for="voicePick">Voice</label>
-        <button class="btn small" data-act="voiceStep" data-val="-1" title="Previous voice">◀</button>
-        <select id="voicePick">
+      ${this.voiceControlsHtml('voicePick', `
           <option value="" ${cur ? '' : 'selected'}>Automatic${Speech.voice && !cur ? ` (${esc(short(Speech.voice.name))})` : ''}</option>
-          ${opts}
-        </select>
-        <button class="btn small" data-act="voiceStep" data-val="1" title="Next voice">▶</button>
-        <button class="btn small" data-act="testVoice">🔊 Test</button>
-        ${rateBtn(0.8, '🐢 Slower')}${rateBtn(0.92, 'Normal')}${rateBtn(1.05, 'Faster')}${rateBtn(1.3, '🎤 Game show')}
-      </div>
-      <div class="muted voice-tip">Edge has the most natural laptop voices. Mac: add more in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
+          ${opts}`)}
+      <div class="muted voice-tip">Try Edge for natural voices. On Mac, add voices in System Settings ▸ Accessibility ▸ Spoken Content.</div>`;
   },
 
   drawQr() {
