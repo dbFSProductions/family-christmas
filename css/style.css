@@ -101,69 +101,6 @@ input { font: inherit; }
 .host .actions { display: flex; gap: 1em; justify-content: center; margin-top: .8em; flex-wrap: wrap; }
 .host .actions .btn { font-size: 1.15em; }
 
-/* Lobby */
-/* Left: the QR code, and the players under it filling the rest of the height (scrolling
-   if there are lots). Right: the games, or ⚙️ Settings while it's open. */
-.lobby { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr); gap: 2em; flex: 1; min-height: 0; }
-.lobby-left { display: flex; flex-direction: column; min-height: 0; }
-.lobby-left .joinbox { flex: none; }
-.lobby-right { min-height: 0; overflow-y: auto; }
-.playersbox { flex: 1; min-height: 6em; display: flex; flex-direction: column; margin-top: 1em; }
-.playersbox .players-list { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 0; padding-right: .3em; scrollbar-width: thin; scrollbar-color: #48688c transparent; }
-.playersbox .players-list::-webkit-scrollbar { width: 8px; }
-.playersbox .players-list::-webkit-scrollbar-thumb { background: #48688c; border-radius: 4px; }
-.lobby-right .speechbox:first-of-type { margin-top: 0; }
-/* The QR code beside the join text, so the players get the height. */
-.lobby-left .joinbox { display: flex; align-items: center; gap: 1.2em; text-align: center; padding: .8em 1em; }
-.lobby-left .joinbox .qr { flex: none; }
-.lobby-left .joinbox .join-txt { flex: 1; min-width: 0; font-size: .85em; }
-.lobby-left .joinbox .join-txt .section-h { letter-spacing: .08em; }
-.lobby-left .joinbox .code { font-size: 2.5em; line-height: 1.1; letter-spacing: .1em; }
-.lobby-left .joinbox .qr img, .lobby-left .joinbox .qr svg { width: 8em; height: 8em; }
-.lobby-left .joinbox .url { word-break: normal; overflow-wrap: anywhere; }
-/* Compact player rows; the 🌱 switch is just the 🌱 (gold when on), with a key in the heading. */
-.playersbox .players-list .p { font-size: 1em; padding: .1em .6em; gap: .5em; }
-.playersbox .players-list .p .token { width: 1.6em; height: 1.6em; font-size: .85em; }
-.playersbox .easy .lbl { display: none; }
-.easy-key { font-size: .75em; letter-spacing: normal; text-transform: none; color: var(--muted); }
-/* The games have the whole right side now: full-size cards. */
-.lobby .lobby-right .gamecard { padding: .5em 1em; }
-.lobby .lobby-right .gamecard .t { font-size: 1.25em; }
-.lobby .lobby-right .gamecard .d { font-size: .9em; }
-.lobby .lobby-right .games { gap: .6em; }
-.joinbox { background: var(--panel); border-radius: var(--radius); padding: 1.2em; text-align: center; }
-.joinbox .qr { background: #fff; padding: .6em; border-radius: 12px; display: inline-block; line-height: 0; }
-.joinbox .qr img, .joinbox .qr svg { width: 11em; height: 11em; display: block; }
-.joinbox .code { font-size: 3em; font-weight: 900; letter-spacing: .15em; color: var(--gold); }
-.joinbox .url { font-size: .9em; color: var(--muted); word-break: break-all; }
-.players-list { display: flex; flex-direction: column; gap: .35em; margin-bottom: .6em; }
-.players-list .p { display: flex; align-items: center; gap: .7em; background: var(--panel); padding: .25em .8em; border-radius: 14px; font-size: 1.1em; }
-.players-list .p .name { flex: 1; font-weight: 700; }
-.players-list .p .dot { width: .7em; height: .7em; border-radius: 50%; background: var(--good); }
-.players-list .p.off .dot { background: #777; }
-.players-list .p .x { background: transparent; color: var(--muted); font-size: .9em; }
-.players-list .p .easy { flex: none; font-size: .7em; }
-.players-list .p .easy:not(.gold) { opacity: .55; }
-/* One game per row, across the whole width, with its buttons in a row on the right.
-   Cards marked .half (the two music quizzes) share a row, buttons stacked. */
-.games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6em; }
-.games .gamecard { grid-column: 1 / -1; }
-.games .gamecard.half { grid-column: auto; }
-.gamecard {
-  background: var(--panel2); border-radius: var(--radius); padding: .5em .9em; text-align: left;
-  border: 3px solid transparent; font-size: 1em;
-}
-.gamecard:hover { border-color: var(--gold); }
-.gamecard.pair { cursor: pointer; }
-.gamecard.pair { display: flex; align-items: center; gap: .5em; }
-.gamecard.pair .pair-txt { flex: 1; min-width: 0; }
-.gamecard.pair .pair-btns { flex: none; display: flex; flex-direction: row; gap: .4em; }
-.gamecard.pair .pair-btns .btn { padding: .2em .9em; font-size: .95em; }
-.gamecard.pair.half .pair-btns { flex-direction: column; gap: .3em; }
-/* The TV's voice settings: four speech buttons on one row. */
-.speechbox .btn.small { padding-left: .55em; padding-right: .55em; }
-.gamecard .t { font-weight: 800; font-size: 1.2em; }
-.gamecard .d { color: var(--muted); font-size: .85em; margin-top: .1em; }
 .section-h { font-size: 1em; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin: .3em 0; }
 
 /* Quiz question on TV */
@@ -356,11 +293,6 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   .pbtns.grid { grid-auto-rows: minmax(110px, 1fr); gap: 10px; }
   .pbtn { font-size: 1em; }
 }
-@media (max-width: 900px) {
-  .lobby { grid-template-columns: 1fr; flex: none; }
-  .lobby-right, .playersbox .players-list { overflow: visible; }
-}
-
 /* ---------- Cheeses (Triv Purs) ---------- */
 .cheese { flex: none; display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
 .cheese .cheese-rim { fill: #f5bb3d; stroke: #fff0bc; stroke-width: 3; }
@@ -379,13 +311,91 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .pbtns.letters { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); grid-auto-rows: 64px; gap: 8px; flex: none; }
 .pbtns.letters .pbtn { min-height: 0; padding: 0; font-size: 1.5em; border-radius: 14px; background: #1565c0 !important; }
 
-/* ---------- Voice picker (TV lobby) ---------- */
-.voice-row { margin-top: .5em; gap: .5em; }
-.voice-row select {
-  font: inherit; font-size: .9em; max-width: 18em; padding: .3em .5em; border-radius: 10px;
-  background: var(--panel2); color: var(--text); border: 2px solid rgba(255,255,255,.15);
+/* ---------- TV lobby settings ---------- */
+.settings-open .lobby-right { display: flex; flex-direction: column; gap: 1em; }
+.settings-title, .settings-title h2, .speechbox .btn {
+  display: flex; align-items: center; justify-content: center; gap: .5em;
 }
-.voice-tip { font-size: .75em; margin-top: .3em; }
+.settings-title { justify-content: space-between; }
+.settings-title h2 { margin: 0; font-size: 1.65em; }
+.settings-title svg { width: 1em; color: var(--gold); }
+.settings-title .btn { padding: .5em 1.4em; }
+.speechbox {
+  padding: 1.25em 1.45em; background: var(--panel); border-radius: var(--radius);
+  border: 1px solid #ffffff12; overflow-wrap: anywhere;
+}
+.speechbox h3 { margin: 0 0 .8em; font-size: 1.24em; }
+.speechbox .btn {
+  padding: .5em; border: 1px solid #ffffff26; border-radius: .75em;
+  font-weight: 650; min-width: 0;
+}
+.speechbox svg { flex: none; width: 1.3em; height: 1.3em; }
+.speechbox .btn[aria-pressed=true] {
+  background: linear-gradient(#ffda69, var(--gold)); color: #172537; border-color: #ffe69d;
+}
+.speechbox .btn:hover { border-color: var(--gold); }
+.speechbox :focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.speech-modes { display: grid; grid-template-columns: .7fr 1.05fr .95fr 1.3fr; gap: .75em; }
+.speech-modes .btn {
+  flex-direction: column; min-height: 6.6em; gap: .65em; line-height: 1.2;
+  background: linear-gradient(150deg, #2c5279, #203e60);
+}
+.speech-modes svg { width: 2.45em; height: 2.45em; }
+.speech-modes [data-val=off] svg { color: #ff9a97; }
+.speech-modes [data-val=rules] svg { color: #75e3bd; }
+.speech-modes [data-val=question] svg { color: #86caff; }
+.speech-modes [data-val=all] svg { color: #c6acff; }
+.speech-modes [aria-pressed=true] svg { color: inherit; }
+
+.voice-row { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: center; }
+.voice-row + .voice-row { margin-top: 1.1em; }
+.voice-row > :first-child { color: #c6d6e8; font-weight: 600; }
+.voice-options, .voice-picker { display: grid; gap: .6em; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.voice-row .btn, .voice-row select { min-height: 2.95em; }
+.voice-picker { grid-template-columns: 3em minmax(0, 1fr) 3em auto; }
+.voice-row select {
+  font: inherit; min-width: 0; width: 100%; padding: .5em .8em; border-radius: .7em;
+  background: #10243a; color: var(--text); border: 1px solid #547395;
+}
+.voice-picker [data-act=testVoice] { background: #176358; color: #e2fff4; border-color: #42b999; padding-inline: 1em; }
+.voice-picker [data-act=testVoice]:hover { background: #217867; }
+.voice-tip { font-size: .85em; line-height: 1.45; margin-top: .8em; }
+.voice-panel .voice-tip { border-top: 1px solid #ffffff20; padding-top: .9em; margin-top: 1.4em; }
+.voice-status { display: flex; align-items: center; flex-wrap: wrap; gap: .4em; }
+.voice-status span { flex: 1 1 16em; }
+.voice-panel .fam-line { font-size: .85em; line-height: 1.45; color: var(--muted); margin-top: .15em; }
+.voice-row + .fam-line { border-top: 1px solid #ffffff20; padding-top: .45em; margin-top: .6em; }
+.voice-panel .fam-line.warn { color: var(--gold); font-weight: 700; }
+.voice-panel form { margin-top: 1em; }
+
+/* Leave room for pass details, usage and the extra cloud mood control. */
+.voice-panel:has(.voice-status) { padding-block: 1em; }
+.voice-panel:has(.voice-status) .voice-row + .voice-row { margin-top: .65em; }
+.voice-panel .voice-status { padding-top: .65em; margin-top: .8em; }
+.settings-open .lobby-right:has(.familybox) { gap: .65em; }
+.familybox, .familybox ~ .speechbox { padding-block: .65em; }
+.familybox ~ .speechbox h3 { margin-bottom: .45em; }
+.familybox ~ .speechbox .speech-modes .btn { min-height: 4.9em; gap: .3em; }
+.familybox ~ .speechbox .speech-modes svg { width: 1.8em; height: 1.8em; }
+.familybox ~ .voice-panel .voice-row + .voice-row { margin-top: .55em; }
+.familybox ~ .speechbox .voice-row :is(.btn, select) { min-height: 2.45em; padding-block: .35em; }
+.familybox ~ .speechbox .voice-tip { padding-top: .45em; margin-top: .6em; }
+.familybox .section-h { margin: 0; }
+@media (min-width: 641px) {
+  .familybox:has(form) { display: grid; grid-template-columns: auto 1fr; column-gap: 1em; align-items: center; }
+  .familybox #familyForm { margin: 0; }
+  .familybox .voice-tip { grid-column: 1 / -1; }
+}
+.familybox .voice-tip { margin-top: .35em; }
+@media (max-width: 640px) {
+  .settings-open .lobby-right { min-width: 0; }
+  .speech-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .voice-row { grid-template-columns: minmax(0, 1fr); gap: .4em; }
+  .voice-picker { grid-template-columns: 3em minmax(0, 1fr) 3em; grid-auto-flow: row; }
+  .voice-picker [data-act=testVoice] { grid-column: 1 / -1; }
+  .voice-options { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .voice-options [data-act=engine]:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
 
 /* ---------- Name That Tune: quickest-wins ladder ---------- */
 .ladder { display: flex; gap: .5em; justify-content: center; margin-top: .5em; }
@@ -412,15 +422,6 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .chip:has(.cheese) { padding-top: .2em; padding-bottom: .2em; }
 .cat-tile { padding: .55em 1em; }
 .cat-tile .ic { font-size: 1.5em; }
-.players-list.two { display: grid; grid-template-columns: 1fr 1fr; gap: .25em .35em; }
-.players-list.two .p { font-size: 1em; padding: .15em .8em; }
-.speechbox { background: var(--panel); border-radius: var(--radius); padding: .8em 1.2em; margin-top: 1em; }
-.speechbox .row { gap: .5em; }
-.gamecard .d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.25; }
-.gamecard .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.joinbox .qr img, .joinbox .qr svg { width: 9.5em; height: 9.5em; }
-.joinbox { padding: .8em 1.2em; }
-.joinbox .code { font-size: 2.6em; }
 .section-h.row .btn { text-transform: none; letter-spacing: 0; }
 .chip .status.neg { color: var(--bad); }
 
@@ -436,7 +437,6 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 }
 .voice-tip.warn { color: var(--bad); }
 .linkbtn.small { font-size: .95em; padding: 0 .4em; }
-.voice-row select { max-width: 12em; }
 
 /* ---------- Phone buzzer ---------- */
 .player .prompt.small { font-size: 1em; font-weight: 600; color: var(--muted); }
@@ -538,12 +538,6 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .mb-score { font-weight: 900; font-size: 1.5em; color: var(--gold); min-width: 2.6em; display: flex; align-items: center; gap: .3em; justify-content: flex-end; }
 .mb-delta { font-size: .55em; background: var(--good); color: #111; border-radius: 99px; padding: 0 .4em; }
 .mb-delta.neg { background: var(--bad); color: #fff; }
-/* v13: two-line game descriptions */
-.lobby .gamecard { padding: .35em .8em; }
-.lobby .gamecard .t { font-size: 1.1em; }
-.lobby .gamecard .d { font-size: .8em; }
-.lobby .games { gap: .45em; }
-
 /* v15: Music Quiz bars fill towards the most you can score, with the score at the end */
 .mboard { grid-template-columns: auto minmax(0, 1fr) minmax(0, 2.4fr); }
 .mb-bar { display: flex; align-items: center; height: auto; min-height: 1.9em; padding-right: .3em; }
@@ -551,9 +545,6 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .mb-score { min-width: 0; margin-left: .35em; justify-content: flex-start; font-size: 1.35em; }
 .mb-scale { text-align: center; color: var(--muted); font-size: .8em; padding: 0 .4em; }
 
-.mood-row { display: flex; align-items: center; flex-wrap: wrap; gap: .2em .5em; }
-.mood-row .mood-l { color: var(--text); font-size: 1.15em; }
-.mood-row select { font-size: 1.1em; }
 
 /* v17: buzz in or play it safe, half the screen each */
 .buzz-split { flex: 1; display: flex; flex-direction: column; gap: 18px; min-height: 60vh; }
@@ -748,10 +739,6 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 /* The 3D dice lands on the roll button's own dice (see Dice3D.AIM): hide the flat one under it. */
 .dice3d-on .player .rollbtn .pdie { opacity: 0; animation: none; }
 
-/* Family pass (js/family.js): whose games these are, and today's voice allowance. */
-.familybox { margin-top: 1em; }
-.familybox .fam-line { font-size: .8em; margin-top: .3em; }
-.familybox .fam-line.warn { color: var(--gold); font-weight: 700; }
 /* "ElevenLabs used up: Azure takes over", across the top of the TV for a few seconds. */
 #notice {
   position: fixed; top: .6em; left: 50%; transform: translate(-50%, -150%); z-index: 50;
@@ -760,9 +747,3 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
   font-weight: 700; text-align: center; opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none;
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
-
-/* Player list on the TV menu: one line per player, however long their name (it ends in "…"). */
-.players-list .p { min-width: 0; flex: none; }
-.players-list .p .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.players-list .p .trophies { flex: none; white-space: nowrap; }
-.players-list .p .dot, .players-list .p .x { flex: none; }

@@ -137,6 +137,18 @@ function wav() {
   check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters used today/.test(document.body.innerText)), '... while Azure is still counted by the day');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
+  check(await tv.evaluate(() => {
+    const panel = document.querySelector('.voice-panel');
+    const usage = panel.querySelectorAll('.fam-line');
+    return usage.length === 2 && panel.lastElementChild === usage[1] &&
+      usage[0].matches('.fam-line.warn') && panel.innerText.split('limit of ElevenLabs voices').length === 2 &&
+      usage[0].innerText.includes('this month’s limit of ElevenLabs voices') &&
+      usage[1].innerText.includes('Azure:') && !document.querySelector('.familybox .fam-line');
+  }), 'the ElevenLabs warning and Azure usage appear once at the bottom of TV voice');
+  check(await tv.evaluate(() => {
+    const panel = document.querySelector('.lobby-right');
+    return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1;
+  }), 'the usage warning, mood and voice controls fit together without scrolling');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done tucks them away again');
