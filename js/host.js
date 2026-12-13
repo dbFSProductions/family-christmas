@@ -621,8 +621,9 @@ const Host = {
       const versions = [g];
       for (let k = i + 1; GAME_LIST[k] && !GAME_LIST[k].card.title; k++) versions.push(GAME_LIST[k]);
       const { art, title, desc, wide } = g.card;
-      // The artwork and text start the first version. Each button handles its own click.
-      return `<div class="gamecard pair ${wide ? 'wide' : 'compact'}" data-art="${art}" data-act="startGame" data-val="${g.id}">
+      // Only a single-mode game can start from the whole tile.
+      const action = versions.length === 1 ? ` data-act="startGame" data-val="${g.id}"` : '';
+      return `<div class="gamecard pair ${wide ? 'wide' : 'compact'}" data-art="${art}"${action}>
         <img class="game-art" src="icons/lobby/${art}.webp" alt="">
         <div class="pair-txt"><div class="t">${esc(title)}</div><div class="d">${esc(desc)}</div></div>
         <div class="pair-btns">${versions.map(x => `<button class="btn" data-act="startGame" data-val="${x.id}" title="${esc(x.title)}" aria-label="${esc(title)} – ${esc(x.card.btn)}">${esc(x.card.btn)}</button>`).join('')}</div>

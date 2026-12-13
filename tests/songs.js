@@ -157,8 +157,8 @@ function wav(file) {
   const op = await oldCtx.newPage(); await op.goto(`${BASE}?join=OLDS&local`); await op.fill('#nameIn', 'Ann'); await op.click('.pbig[type=submit]');
   await waitFor(() => old.evaluate(() => Host.activePlayers().length === 1));
   check(await old.evaluate(() => typeof QuizSongs === 'undefined'), 'without the song file: QuizSongs really is missing');
-  await old.locator('.gamecard.pair', { has: old.locator('.t', { hasText: 'Music Quiz' }) }).locator('.t').click();
-  check(await waitFor(() => old.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), '…clicking Music Quiz still starts it');
+  await old.getByRole('button', { name: 'Music Quiz – Pick from 4' }).click();
+  check(await waitFor(() => old.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), '…Pick from 4 still starts Music Quiz');
   for (let r = 0; r < 16; r++) {
     await old.evaluate(() => Host.game.reveal()); await sleep(80);
     await old.evaluate(() => Host.onAction(HOST_ACTOR, 'next')); await sleep(80);

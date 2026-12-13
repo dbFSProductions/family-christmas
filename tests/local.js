@@ -116,12 +116,28 @@ const speechStub = () => {
   await tv.click('.lobby-right [data-act=settings]'); // ✓ Done: back to the games
   await tv.evaluate(() => { Host.trophies = {}; Host.save(); Host.update(); });
 
-  // Clicking a grouped card's title starts its first version; its own buttons start theirs.
+  // No default mode: clicking outside a grouped card's buttons must leave the lobby open.
+  const tile = title => tv.locator('.gamecard', { has: tv.locator('.t', { hasText: title }) });
+  for (const title of ['Triv Purs Board Game', 'Triv Purs Questions Only', 'Bluff', 'Music Quiz', 'Snakes & Questions']) {
+    for (const part of ['.game-art', '.t', '.d']) {
+      await tile(title).locator(part).click();
+      const started = await tv.evaluate(() => Host.game?.listId);
+      check(!started, `menu: clicking ${title} ${part} leaves the choice of mode open`);
+      if (started) await tv.evaluate(() => Host.endGame());
+    }
+  }
+
+  // Each labelled choice starts its own game. Single-mode tiles still work anywhere.
   for (const [card, sel, want] of [
-    ['Music Quiz', '.t', 'musicquiz'], ['Music Quiz', '.d', 'musicquiz'], ['Music Quiz', 'button:has-text("Buzz in")', 'musicquiz-hard'],
-    ['Triv Purs Board Game', '.t', 'cake-quick'], ['Triv Purs Board Game', 'button:has-text("Full")', 'cake'],
+    ['Music Quiz', 'button:has-text("Pick from 4")', 'musicquiz'], ['Music Quiz', 'button:has-text("Buzz in")', 'musicquiz-hard'],
+    ['Triv Purs Board Game', 'button:has-text("Quick")', 'cake-quick'], ['Triv Purs Board Game', 'button:has-text("Full")', 'cake'],
+    ['Triv Purs Questions Only', 'button:has-text("Quick")', 'trivia-quick'], ['Triv Purs Questions Only', 'button:has-text("Full")', 'trivia-full'],
+    ['Triv Purs Questions Only', 'button:has-text("Buzz in")', 'trivia-hard'],
+    ['Bluff', 'button:has-text("5 words")', 'bluff-5'], ['Bluff', 'button:has-text("8 words")', 'bluff-8'],
+    ['Snakes & Questions', 'button:has-text("Quick")', 'snakes-quick'], ['Snakes & Questions', 'button:has-text("Full")', 'snakes'],
+    ['Brothers Not Brothers', '.t', 'brothers'], ['Name That Tune', '.game-art', 'music'],
   ]) {
-    await tv.locator('.gamecard.pair', { has: tv.locator('.t', { hasText: card }) }).locator(sel).first().click();
+    await tile(card).locator(sel).click();
     const got = await tv.evaluate(() => Host.game?.listId);
     check(await tv.evaluate(w => Host.game?.listId === w, want), `menu: clicking ${card} ${sel} starts ${want} (${got})`);
     await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
