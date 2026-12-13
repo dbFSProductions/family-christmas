@@ -1,8 +1,9 @@
-# Claude reviews every pull request Codex opens (branches starting "codex/"),
+# Claude reviews every pull request Codex or Gemini opens (branches starting
+# "codex/" or "gemini/"),
 # once, when it's opened or a draft is marked ready, the same way Codex
 # reviews Claude's. Later reviews are on request: comment "@claude review".
-# Claude only comments here: it never changes Codex's code by itself.
-name: Claude reviews Codex
+# Claude only comments here: it never changes their code by itself.
+name: Claude reviews Codex and Gemini
 
 on:
   pull_request:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   review:
     name: Claude's review
-    if: startsWith(github.event.pull_request.head.ref, 'codex/') && !github.event.pull_request.draft
+    if: (startsWith(github.event.pull_request.head.ref, 'codex/') || startsWith(github.event.pull_request.head.ref, 'gemini/')) && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 45
     concurrency:
@@ -60,7 +61,7 @@ jobs:
           additional_permissions: |
             actions: read
           prompt: |
-            Codex has opened pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
+            ${{ startsWith(github.event.pull_request.head.ref, 'gemini/') && 'Gemini' || 'Codex' }} has opened pull request #${{ github.event.pull_request.number }} in ${{ github.repository }}.
             Review it. Read its title, description and changes with gh pr view and
             gh pr diff; the pull request's code is checked out here, and the game is
             served on port 8080 with Playwright installed.

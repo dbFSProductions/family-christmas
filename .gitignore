@@ -1,2 +1,6 @@
 # Installed by the test set-up (npm install playwright); never commit it.
 node_modules/
+
+# Gemini CLI (the @gemini-cli review on GitHub)
+.gemini/
+gha-creds-*.json

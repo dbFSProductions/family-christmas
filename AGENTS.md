@@ -1,4 +1,7 @@
-# Notes for Codex
+# Notes for Codex (and Gemini)
+
+These rules are for Codex. Gemini follows the same coding guidelines (see
+`GEMINI.md`), on `gemini/` branches instead of `codex/` ones.
 
 The repo owner (Finbar) is a product manager with no coding background.
 Explain anything they need to do in plain language, one step at a time.
@@ -27,6 +30,8 @@ When you're asked to make a change:
   or weaken a test to get a green tick.
 - Keep the look consistent with the rest of the game: reuse the existing
   styles in `css/style.css` rather than adding new colours or fonts.
+- **Reviews of others' work:** you review a pull request only when someone
+  comments `@codex review` (automatic reviews are off, to save tokens).
 - **Name your branch `codex/<something>`.** Claude then reviews the pull
   request automatically when it's opened (or when a draft is marked ready),
   the same way you review Claude's, and posts a comment starting "Claude's
