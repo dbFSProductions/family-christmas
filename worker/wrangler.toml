@@ -6,7 +6,7 @@ compatibility_date = "2025-06-01"
 
 [vars]
 # The region of your Azure Speech resource (Azure portal ▸ Keys and Endpoint).
-AZURE_REGION = "uksouth"
+AZURE_REGION = "northeurope"
 # The day of the month your ElevenLabs plan renews (your ElevenLabs account page says).
 # Each family's monthly ElevenLabs allowance starts again on this day too.
 ELEVEN_RESET_DAY = "26"
