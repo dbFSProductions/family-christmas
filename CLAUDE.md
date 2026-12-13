@@ -5,9 +5,19 @@ Explain anything they need to do in plain language, one step at a time.
 
 ## Pull request workflow
 
-The routine: Finbar asks for a change → Claude opens a PR → Codex reviews it on
-GitHub → Finbar says "check the Codex review" → Claude fixes → Finbar merges once
-the tests pass and the review is clean.
+The routine: Finbar asks for a change → Claude opens a PR and asks Gemini to
+review it → Finbar says "check the reviews" (or "check the Codex review") →
+Claude fixes → Finbar merges once the tests pass and the review is clean.
+
+### Who reviews (Claude asks; nothing reviews Claude's PRs by itself)
+- **Gemini, every time.** It's free. Right after opening a PR, comment
+  `@gemini-cli /review` on it. After pushing fixes, ask again the same way.
+- **Codex, only occasionally:** its tokens are scarce. Comment `@codex review`
+  only when Finbar asks, or for a big or risky change (the voice Worker, scoring
+  or game rules, the GitHub workflows), at most once per PR, and tell Finbar you
+  did.
+- Codex's own PRs (`codex/` branches) are still reviewed by Claude
+  automatically.
 
 ### Branches and PRs
 - Always work on a feature branch. Never commit or push to `main`.
@@ -49,9 +59,10 @@ Here or on GitHub:
    disagreed with.
 6. Never skip, remove or weaken a test to get a green tick.
 
-### "Check the Codex review"
+### "Check the reviews" (or "check the Codex review")
 When Finbar says this:
-1. Read all of Codex's feedback on the PR, in all three places:
+1. Read all the reviewers' feedback on the PR (Gemini's, and Codex's if it was
+   asked), in all three places:
    - reviews: `gh api repos/{owner}/{repo}/pulls/{n}/reviews`
    - inline comments: `gh api repos/{owner}/{repo}/pulls/{n}/comments`
    - general comments: `gh api repos/{owner}/{repo}/issues/{n}/comments`
@@ -73,11 +84,10 @@ When Finbar says this:
    conversations to be resolved before merging.
 
 ### Follow-up reviews
-- Codex reviews automatically only when a PR is opened (or a draft is marked
-  ready). It does **not** re-review after new pushes, so after pushing fixes,
-  ask for a follow-up review yourself.
-- Comment `@codex review` only if Codex hasn't already reviewed the latest
-  commit. Get the head commit with
+- Nothing re-reviews after new pushes by itself: after pushing fixes, ask Gemini
+  again (`@gemini-cli /review`). Ask Codex again only on Finbar's say-so.
+- If Codex is asked, comment `@codex review` only if it hasn't already reviewed
+  the latest commit. Get the head commit with
   `gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`, then look for it in
   either place:
   - a review from Codex whose `commit_id` matches (Codex posts a formal review
