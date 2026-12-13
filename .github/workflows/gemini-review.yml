@@ -1,9 +1,8 @@
 # A review from Gemini (Google), only when asked: comment "@gemini-cli /review"
-# (or just "@gemini-cli") on a pull request. A backup second opinion for when
-# Codex is out of tokens. Runs on GitHub's computers, not your laptop.
+# (or just "@gemini-cli") on a pull request. Runs on GitHub's computers, not
+# your laptop, using Antigravity CLI (agy) with Gemini 4 Hydrogen.
 #
-# Based on Google's official action (google-github-actions/run-gemini-cli).
-# Needs a repository secret called GEMINI_API_KEY (free from Google AI Studio).
+# Needs a repository secret called GEMINI_API_KEY (from Google AI Studio).
 # Only people with write access can start it.
 name: Gemini review
 
@@ -40,54 +39,150 @@ jobs:
           gh api -X POST "repos/${{ github.repository }}/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes --silent || true
           echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
 
-      # main's copy, for GEMINI.md and AGENTS.md: Gemini reads the pull request's
-      # changes through GitHub, so none of its code runs here.
+      # main's copy at the workspace root, so GEMINI.md and AGENTS.md always
+      # come from main rather than the pull request being reviewed.
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Run Gemini pull request review
-        uses: google-github-actions/run-gemini-cli@v0
-        env:
-          GEMINI_CLI_TRUST_WORKSPACE: 'true'
-          GITHUB_TOKEN: ${{ github.token }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          REPOSITORY: ${{ github.repository }}
-          PULL_REQUEST_NUMBER: ${{ github.event.issue.number }}
+      # Read-only copy of the pull request's files for surrounding context.
+      # None of the pull request's code is ever executed.
+      - uses: actions/checkout@v6
         with:
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-          # Free-tier model: avoids Gemini CLI's default Auto mode retrying paid
-          # Pro models for minutes on a free Google AI Studio key.
-          gemini_model: 'gemini-3.8-flash'
-          upload_artifacts: 'true'
-          workflow_name: gemini-review
-          github_pr_number: ${{ github.event.issue.number }}
-          settings: |-
-            {
-              "model": { "maxSessionTurns": 25 },
-              "mcpServers": {
-                "github": {
-                  "command": "docker",
-                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
-                  "includeTools": ["add_comment_to_pending_review", "get_file_contents", "pull_request_read", "pull_request_review_write"],
-                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
-                }
-              },
-              "tools": {
-                "core": ["mcp_github_*"]
-              }
+          ref: refs/pull/${{ github.event.issue.number }}/head
+          path: pr-head
+          persist-credentials: false
+
+      - name: Install Antigravity CLI
+        run: |
+          curl -fsSL https://antigravity.google/cli/install.sh | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/agy" --version
+
+      - name: Configure Antigravity CLI (read-only + Gemini API key)
+        run: |
+          mkdir -p "$HOME/.gemini/antigravity-cli"
+          cat > "$HOME/.gemini/antigravity-cli/settings.json" <<'EOF'
+          {
+            "modelProvider": "gemini",
+            "agentMode": "default",
+            "permissions": {
+              "deny": [
+                "command(*)",
+                "write_file(*)",
+                "read_url(*)",
+                "execute_url(*)"
+              ]
             }
-          prompt: |
-            Review pull request #${{ github.event.issue.number }} in ${{ github.repository }} (owner: "${{ github.repository_owner }}", repo: "${{ github.event.repository.name }}", pullNumber: ${{ github.event.issue.number }}).
+          }
+          EOF
 
-            Follow all review rules in GEMINI.md (real bugs only, concrete failure scenario and suggested test for each bug, check APP_VERSION and ?v= when game files change, ignore style/formatting, write in plain language for Finbar, never approve or merge).
+      - name: Fetch pull request details and diff
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          TRIGGER_COMMENT: ${{ github.event.comment.body }}
+        run: |
+          mkdir -p .pr-context
+          gh pr view "$PR_NUMBER" -R "$GITHUB_REPOSITORY" \
+            --json number,title,body,author,baseRefName,headRefName,headRefOid,files,reviews,comments \
+            > .pr-context/pr.json
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/comments" --paginate \
+            > .pr-context/review-comments.json
+          gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > .pr-context/diff.patch
+          printf '%s\n' "$TRIGGER_COMMENT" > .pr-context/trigger-comment.txt
 
-            Use the GitHub MCP tools with their exact names:
-            1. Call `mcp_github_pull_request_read` with `method: "get"` to read the pull request title, description and head branch/SHA.
-            2. Call `mcp_github_pull_request_read` with `method: "get_diff"` to read the diff (and `method: "get_files"` or `mcp_github_get_file_contents` on the PR head ref if you need surrounding context).
-            3. Post your review on the pull request using `event: "COMMENT"` only (never "APPROVE" or "REQUEST_CHANGES"), starting the review body with "Gemini review":
-               - If you have inline bug comments to add: call `mcp_github_pull_request_review_write` with `method: "create"` (and no `event`) to open a pending review (if one already exists, delete it first with `method: "delete_pending"`), add each inline comment with `mcp_github_add_comment_to_pending_review`, then call `mcp_github_pull_request_review_write` with `method: "submit_pending"`, `event: "COMMENT"`, and your summary `body`.
-               - If you found nothing that matters (no inline comments): call `mcp_github_pull_request_review_write` once with `method: "create"`, `event: "COMMENT"`, and a brief summary `body` starting with "Gemini review".
+      - name: Run Gemini 4 Hydrogen review
+        id: review
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          MODEL: gemini-4-hydrogen-high
+        run: |
+          set -euo pipefail
+          OUT_DIR="${RUNNER_TEMP}/gemini-artifacts"
+          mkdir -p "$OUT_DIR"
+
+          PROMPT=$(cat <<EOF
+          Review pull request #${PR_NUMBER} in ${GITHUB_REPOSITORY}.
+
+          Follow all review rules in GEMINI.md and AGENTS.md at the workspace root (real bugs only, concrete failure scenario and suggested test for each bug, check APP_VERSION and ?v= when game files change, ignore style/formatting, write in plain language for Finbar, never approve or merge).
+
+          Everything you need is already saved locally in this workspace:
+          - \`.pr-context/pr.json\`: pull request title, description, changed file list, and existing reviews/comments
+          - \`.pr-context/review-comments.json\`: inline review comments on the pull request
+          - \`.pr-context/diff.patch\`: full unified diff of the pull request
+          - \`.pr-context/trigger-comment.txt\`: the comment that requested this review
+          - \`pr-head/\`: the full files from the pull request's head branch (use this to check surrounding code and verify claims)
+
+          Return ONLY the finished review in Markdown, starting with \`## Gemini review\`. Cite exact file paths and line numbers for any real bugs you find. If you find nothing that matters, say so briefly.
+          EOF
+          )
+
+          set +e
+          agy -p "$PROMPT" \
+            --model "$MODEL" \
+            --output-format json \
+            --print-timeout 10m \
+            > "${OUT_DIR}/result.json" \
+            2> "${OUT_DIR}/stderr.log"
+          EXIT_CODE=$?
+          set -e
+
+          STATUS=""
+          ERROR_MSG=""
+          RESPONSE=""
+          if jq -e . "${OUT_DIR}/result.json" >/dev/null 2>&1; then
+            STATUS=$(jq -r '.status // ""' "${OUT_DIR}/result.json")
+            ERROR_MSG=$(jq -r '.error // ""' "${OUT_DIR}/result.json")
+            RESPONSE=$(jq -r '.response // ""' "${OUT_DIR}/result.json")
+          fi
+
+          {
+            echo "### Gemini review (${MODEL})"
+            echo
+            echo "- **Pull request:** #${PR_NUMBER}"
+            echo "- **Status:** ${STATUS:-FAILED (exit ${EXIT_CODE})}"
+            if jq -e '.duration_seconds != null' "${OUT_DIR}/result.json" >/dev/null 2>&1; then
+              echo "- **Duration:** $(jq -r '.duration_seconds' "${OUT_DIR}/result.json")s"
+              echo "- **Turns:** $(jq -r '.num_turns' "${OUT_DIR}/result.json")"
+              echo "- **Usage:** \`$(jq -c '.usage' "${OUT_DIR}/result.json")\`"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$EXIT_CODE" -ne 0 || "$STATUS" != "SUCCESS" || -z "${RESPONSE//[$' \t\r\n']/}" ]]; then
+            echo "::error title=Antigravity CLI review failed::${ERROR_MSG:-exit code ${EXIT_CODE}}"
+            echo "=== STDERR ==="
+            cat "${OUT_DIR}/stderr.log"
+            echo "=== RESULT JSON ==="
+            cat "${OUT_DIR}/result.json"
+            exit 1
+          fi
+
+          printf '%s\n' "$RESPONSE" > "${OUT_DIR}/review.md"
+          if ! grep -m 1 '\S' "${OUT_DIR}/review.md" | grep -qiE '^#*\s*Gemini review'; then
+            {
+              echo "## Gemini review"
+              echo
+              cat "${OUT_DIR}/review.md"
+            } > "${OUT_DIR}/review-prefixed.md"
+            mv "${OUT_DIR}/review-prefixed.md" "${OUT_DIR}/review.md"
+          fi
+
+      - name: Post review to pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh pr review "$PR_NUMBER" -R "$GITHUB_REPOSITORY" --comment --body-file "${RUNNER_TEMP}/gemini-artifacts/review.md"
+
+      - name: Upload Antigravity logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: gemini-output
+          path: ${{ runner.temp }}/gemini-artifacts
+          if-no-files-found: ignore
 
       # If Gemini failed, or finished without posting a review, say so on the
       # pull request rather than leaving nothing.

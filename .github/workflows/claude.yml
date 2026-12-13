@@ -64,5 +64,9 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Let one command run for up to 10 minutes (the default is 2): some test
+          # files take longer than 2 minutes on GitHub's computers.
+          settings: |
+            {"env": {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "900000"}}
           claude_args: |
             --allowedTools "Bash(node tests/*),Bash(git diff *),Bash(git log *),Bash(git status *)"

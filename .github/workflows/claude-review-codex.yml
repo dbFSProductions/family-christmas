@@ -54,6 +54,10 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Let one command run for up to 10 minutes (the default is 2): some test
+          # files take longer than 2 minutes on GitHub's computers.
+          settings: |
+            {"env": {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "900000"}}
           additional_permissions: |
             actions: read
           prompt: |
@@ -70,6 +74,8 @@ jobs:
             ?v= numbers when the game changes. Run the tests that cover what changed
             (node tests/<name>.js, as listed in CLAUDE.md) and report what passed and
             failed, with the failing lines.
+            Each test file can take several minutes on GitHub's computers: give each
+            one up to 10 minutes (a 600000 ms timeout) rather than giving up early.
 
             Then post ONE comment on the pull request with gh pr comment, in plain
             language for Finbar (a product manager with no coding background):
