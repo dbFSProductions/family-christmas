@@ -17,6 +17,10 @@ on:
         description: "Also run the 'Ask Claude to fix' job, even if the tests pass (to check it works)"
         type: boolean
         default: false
+      pretend_install_fails:
+        description: "Pretend downloading the test tools failed (to check Claude reports it)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +42,7 @@ jobs:
 
       - name: Install Playwright and Chromium
         run: |
+          if [ "${{ inputs.pretend_install_fails }}" = "true" ]; then echo "Pretending the download failed (Run workflow option)"; exit 1; fi
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
           fc-match system-ui || true
@@ -92,10 +97,24 @@ jobs:
         with:
           node-version: 22
 
+      # If this fails too (say the download site is down), Claude still runs, is told
+      # so, and reports it with the error instead of running the tests.
       - name: Install Playwright and Chromium
+        id: install
+        continue-on-error: true
         run: |
-          npm install --no-save --no-package-lock playwright@1.63.0
-          npx playwright install --with-deps chromium
+          set -o pipefail
+          {
+            if [ "${{ inputs.pretend_install_fails }}" = "true" ]; then echo "Pretending the download failed (Run workflow option)"; exit 1; fi
+            npm install --no-save --no-package-lock playwright@1.63.0
+            npx playwright install --with-deps chromium
+          } 2>&1 | tee "$RUNNER_TEMP/install.log"
+
+      - name: Keep the end of the set-up's output for Claude
+        id: installlog
+        if: steps.install.outcome == 'failure'
+        run: |
+          { echo 'tail<<END_OF_INSTALL_LOG'; tail -n 30 "$RUNNER_TEMP/install.log" | grep -v '^END_OF_INSTALL_LOG$' || true; echo 'END_OF_INSTALL_LOG'; } >> "$GITHUB_OUTPUT"
 
       - name: Serve the game
         run: |
@@ -116,6 +135,13 @@ jobs:
             If this is a trial run and the result is "success", only open an issue
             titled "Nightly fix job: trial run" listing which tests you ran and
             whether they passed, then stop.
+
+            Setting up the test tools (Playwright and Chromium) in this job: ${{ steps.install.outcome }}.
+            If that is "failure", the tests can't run here, so don't try them. Do step 1
+            below; otherwise open an issue titled "Nightly tests failed: test tools
+            didn't install", saying in plain language what failed, with the error lines.
+            Change no code, then stop. The end of the set-up's output:
+            ${{ steps.installlog.outputs.tail }}
 
             Follow CLAUDE.md, including its section on running on GitHub. The game
             is already served on port 8080 and Playwright is installed.
