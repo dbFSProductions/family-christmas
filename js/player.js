@@ -41,19 +41,19 @@ const Player = {
 
   renderJoin(error = '') {
     $('#app').innerHTML = `
-      <div class="player">
+      <div class="player phone-entry">
         <div class="content">
+          <div class="entry-head">🎄 ${esc(familyTitle())}</div>
           <form class="joinform" id="joinForm" autocomplete="off">
-            <div class="title" style="font-size:1.6em">🎄 ${esc(familyTitle())}</div>
             <label for="nameIn">Your name</label>
             <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>
             <label for="codeIn">Game code (on the TV)</label>
             <input id="codeIn" class="code" maxlength="4" value="${esc(this.code)}" placeholder="ABCD" autocapitalize="characters" required>
-            ${error ? `<div style="color:var(--bad);font-weight:700">${esc(error)}</div>` : ''}
+            ${error ? `<div class="entry-error">${esc(error)}</div>` : ''}
             <button class="pbig" type="submit">Join the game ▶</button>
-            ${InstallHelp.buttonHtml()}
-            ${versionHtml()}
           </form>
+          ${InstallHelp.buttonHtml()}
+          ${versionHtml()}
         </div>
       </div>`;
     const nameIn = $('#nameIn');
@@ -229,7 +229,7 @@ const Player = {
         ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
       ${this.buttonsHtml(v.buttons)}`;
-    $('#app').innerHTML = standalone ? `<div class="player"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);
+    $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);
     this.currentButtons = v.buttons || [];
   },
 
@@ -282,7 +282,7 @@ const Player = {
       const fg = o.textColor || st?.text || '#fff';
       const sym = o.sym ?? st?.sym ?? '';
       const sel = v.selected != null && v.selected === o.value;
-      return `<button class="pbtn ${sel ? 'sel' : ''}" data-opt="${i}" style="background:${bg};color:${fg}" ${o.disabled ? 'disabled' : ''}>
+      return `<button class="pbtn ${sel ? 'sel' : ''}" data-opt="${i}" style="background-color:${bg};color:${fg}" ${o.disabled ? 'disabled' : ''}>
         ${sym ? `<span class="sym">${esc(sym)}</span>` : ''}
         <span class="lbl">${esc(o.label)}${o.note ? `<span class="pnote">${esc(o.note)}</span>` : ''}</span>
       </button>`;
@@ -366,7 +366,7 @@ const Player = {
     if (old) this.draft = old.value;
     const helpers = (v.helpers || []).map((h, i) => {
       const st = ANSWER_STYLES[(h.style ?? i) % ANSWER_STYLES.length];
-      return `<button class="pbtn" data-helper="${i}" style="background:${st.color};color:${st.text}">
+      return `<button class="pbtn" data-helper="${i}" style="background-color:${st.color};color:${st.text}">
         <span class="sym">${st.sym}</span><span class="lbl">${esc(h.label)}</span></button>`;
     }).join('');
     $('#app').innerHTML = this.shell(`

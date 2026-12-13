@@ -248,26 +248,39 @@
   .lobby-left h2 { font-size: 1.18em; }
 }
 
-/* Phone lobby: mirrors the TV's frosty midnight backdrop, glowing colour-coded cards and pill buttons. */
-.player.phone-lobby {
-  font-size: clamp(16px, 2.2vw, 20px);
+/* Shared phone backdrop, glowing header bar, cake-slice bar and focus ring across lobby, entry and in-game screens. */
+.player {
   background:
     radial-gradient(ellipse at 50% 0, #1266a555, transparent 42%),
     radial-gradient(ellipse at 5% 55%, #063660, transparent 48%),
     radial-gradient(ellipse at 90% 95%, #35225477, transparent 52%), #040e20;
 }
-.phone-lobby .bar {
-  padding: .6em 16px;
+.player :focus-visible { outline: 2.5px solid white; outline-offset: 2px; }
+.player .bar {
+  padding: .55em 16px;
   background: linear-gradient(90deg, #07192c, #14457280, #061326);
   border-bottom: 1px solid #61dfff;
   box-shadow: 0 0 12px #00bfffaa;
 }
-.phone-lobby .ver-pill {
-  font-size: .78em; color: #ffe599; background: #422d19a8;
+.player .bar .score {
+  color: #ffe58b; text-shadow: 0 0 10px #ffae0066;
+}
+.player .ver-pill {
+  font-size: .74em; font-weight: 750; color: #ffe599; background: #422d19a8;
   border: 1px solid #ffd36d; padding: 2px 9px; box-shadow: 0 0 10px #ffbb384d;
 }
+.player .pslices {
+  background: rgba(7, 24, 46, .76); border-bottom: 1px solid #57c8ff44;
+  color: #dff2ff; padding: .4em 16px;
+}
+.conn-banner {
+  background: linear-gradient(90deg, #7a1822f0, #a31f2cf0, #7a1822f0);
+  border-top: 1px solid #ff8a8a; box-shadow: 0 -4px 18px #ff2e4c55;
+}
+
+/* Phone lobby: mirrors the TV's glowing colour-coded cards and pill buttons. */
+.player.phone-lobby { font-size: clamp(16px, 2.2vw, 20px); }
 .phone-lobby .content { max-width: 600px; padding: 18px 14px 28px; gap: 14px; }
-.phone-lobby :focus-visible { outline: 2.5px solid white; outline-offset: 2px; }
 .plobby-header { text-align: center; display: flex; flex-direction: column; gap: 6px; padding-bottom: 2px; }
 .plobby-head {
   font-size: 1.38em; line-height: 1.15; font-weight: 900; letter-spacing: -.015em;
@@ -317,8 +330,395 @@
 }
 .plobby-btn:is(:hover, :focus-visible) { border-color: white; filter: brightness(1.08); }
 .plobby-btn:active { transform: scale(.96); }
-.phone-lobby .linkbtn { color: #ffe599; margin-top: 4px; }
+.phone-lobby .linkbtn, .landing .linkbtn, .phone-entry .linkbtn, .player .linkbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .35em;
+  padding: 9px 16px; border-radius: 999px; text-decoration: none;
+  font-size: .86em; line-height: 1.3; font-weight: 700; color: #ffe599; text-wrap: balance;
+  background: rgba(16, 42, 72, .62); border: 1px solid #5084a799;
+  box-shadow: inset 0 1px 1px #98e3ff44, 0 4px 12px #02071466;
+  transition: border-color .15s ease, background .15s ease, transform .1s ease;
+}
+.phone-lobby .linkbtn:is(:hover, :focus-visible),
+.landing .linkbtn:is(:hover, :focus-visible),
+.phone-entry .linkbtn:is(:hover, :focus-visible),
+.player .linkbtn:is(:hover, :focus-visible) {
+  border-color: #ffd36d; background: rgba(24, 58, 94, .82);
+}
+.phone-lobby .linkbtn:active,
+.landing .linkbtn:active,
+.phone-entry .linkbtn:active,
+.player .linkbtn:active { transform: scale(.97); }
+.phone-lobby .linkbtn { margin-top: 4px; }
+.phone-lobby .ver, .landing .ver, .phone-entry .ver, .player .ver {
+  display: inline-block; align-self: center;
+  font-size: .82rem; font-weight: 700; letter-spacing: .01em;
+  color: #ffe599; background: #422d19a8;
+  border: 1px solid #ffd36d; border-radius: 999px;
+  padding: 3px 13px; box-shadow: 0 0 10px #ffbb384d;
+}
 @media (max-width: 360px) {
   .plobby-btns { padding-left: 0; }
 }
 
+/* Landing screen: mirrors the TV lobby's frosty midnight backdrop, gold heading and glowing cards. */
+.landing {
+  position: relative; isolation: isolate; overflow-x: hidden;
+  min-height: 100vh; min-height: 100dvh;
+  padding: 28px 20px 36px; gap: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0, #1266a555, transparent 42%),
+    radial-gradient(ellipse at 5% 55%, #063660, transparent 48%),
+    radial-gradient(ellipse at 90% 95%, #35225477, transparent 52%), #040e20;
+}
+.landing::before, .landing::after {
+  content: ''; pointer-events: none; position: fixed; z-index: -1;
+  background: url(../icons/lobby/garland.webp) center / contain no-repeat;
+  width: 260px; height: 100px; bottom: -46px; left: -24px; transform: rotate(12deg);
+}
+.landing::after { left: auto; right: -24px; transform: scaleX(-1) rotate(12deg); }
+.landing :focus-visible { outline: 2.5px solid white; outline-offset: 3px; }
+.landing h1 {
+  display: flex; align-items: center; justify-content: center; gap: .45em;
+  width: 100%; max-width: 1080px; margin: 0; overflow-wrap: anywhere;
+  font-size: clamp(1.75rem, 4.4vw, 3.25rem); line-height: 1.12; font-weight: 900;
+  text-transform: uppercase; letter-spacing: -.02em; color: #ffe58b;
+  text-shadow: 0 .05em #a66109, 0 .09em .13em #703200, 0 0 .45em #ffa70da8;
+}
+.landing h1::before, .landing h1::after {
+  content: ''; flex: 1; min-width: 48px; max-width: 160px; height: .18em; border-block: 1px solid #f7bd4d;
+  background: linear-gradient(#ffe49c, #ffe49c) center / 100% 1px no-repeat;
+  mask-image: linear-gradient(90deg, transparent, black);
+}
+.landing h1::after { transform: scaleX(-1); }
+.landing .choices {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px; width: 100%; max-width: 820px;
+}
+.landing .choice {
+  --light: #ffcd56; --tint: #633409; --ink: #fff0ae;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 32px 24px 30px; border-radius: 22px;
+  font-size: 1.5rem; font-weight: 850; letter-spacing: -.015em; color: var(--ink);
+  text-shadow: 0 2px 5px #050611;
+  border: 1.5px solid var(--light);
+  background:
+    linear-gradient(175deg, #ffffff18, transparent 55%),
+    linear-gradient(115deg, var(--tint), #04091cc4 62%, #050a1955),
+    var(--tint);
+  box-shadow:
+    inset 0 0 20px color-mix(in srgb, var(--light) 34%, transparent),
+    0 0 18px color-mix(in srgb, var(--light) 26%, transparent),
+    inset 0 1px 1px #ffffff66,
+    0 12px 28px #02071488;
+  transition: transform .15s ease, filter .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.landing #goJoin { --light: #3ae5ff; --tint: #004778; --ink: #9bf5ff; }
+.landing .choice .big {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.8em; height: 1.8em; margin-bottom: 14px; border-radius: 50%;
+  font-size: 3.1rem; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, #ffffff26, color-mix(in srgb, var(--tint) 70%, #030916));
+  border: 1.5px solid color-mix(in srgb, var(--light) 70%, transparent);
+  box-shadow: inset 0 1px 2px #ffffff55, 0 0 20px color-mix(in srgb, var(--light) 35%, transparent);
+}
+.landing .choice small {
+  display: block; margin-top: 8px; font-size: .98rem; font-weight: 500;
+  line-height: 1.35; color: #e8f4ff; text-shadow: none; max-width: 28ch; text-wrap: balance;
+}
+.landing .choice:is(:hover, :focus-visible) {
+  transform: translateY(-3px); filter: brightness(1.1); border-color: #fff;
+  box-shadow:
+    inset 0 0 24px color-mix(in srgb, var(--light) 44%, transparent),
+    0 0 24px color-mix(in srgb, var(--light) 42%, transparent),
+    inset 0 1px 1px #ffffff88,
+    0 16px 32px #02071499;
+}
+.landing .choice:active { transform: scale(.98); }
+
+@media (max-width: 900px) {
+  .landing::before, .landing::after { display: none; }
+}
+@media (max-width: 680px) {
+  .landing { padding: 20px 14px 24px; gap: 16px; }
+  .landing h1 { font-size: clamp(1.55rem, 6.8vw, 2.1rem); }
+  .landing h1::before, .landing h1::after { display: none; }
+  .landing .choices { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .landing .choice { padding: 20px 18px; border-radius: 18px; font-size: 1.3rem; }
+  .landing .choice .big { font-size: 2.35rem; margin-bottom: 10px; }
+  .landing .choice small { font-size: .92rem; margin-top: 5px; }
+}
+
+/* Phone entry screens (Join form + Connecting / Can't find game / Removed). */
+.player.phone-entry { font-size: clamp(16px, 2.2vw, 20px); }
+.phone-entry .content {
+  max-width: 480px; justify-content: center;
+  padding: 22px 16px 28px; gap: 16px;
+}
+.entry-head {
+  text-align: center; font-size: 1.5em; line-height: 1.15; font-weight: 900;
+  letter-spacing: -.015em; text-transform: uppercase; color: #ffe58b;
+  text-shadow: 0 2px #a66109, 0 3px 6px #703200, 0 0 14px #ffa70da8;
+}
+.phone-entry .joinform {
+  max-width: 100%; padding: 20px 18px; gap: 14px; border-radius: 20px;
+  border: 1.5px solid #5084a7;
+  background: linear-gradient(125deg, #163855e0, #0c1932ed 65%, #103252d9);
+  box-shadow: inset 0 1px 1px #98e3ff66, inset 0 0 1.25em #30baff16, 0 10px 28px #02071499;
+}
+.phone-entry .joinform label {
+  font-size: .92em; font-weight: 700; color: #c9e6f4; margin-bottom: -6px;
+}
+.phone-entry .joinform input, .player .textanswer {
+  font-size: 1.18em; padding: .62em .8em; border-radius: 14px;
+  border: 1.5px solid #5084a7; background: #061326; color: #fff;
+  box-shadow: inset 0 2px 6px #01060f88;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.phone-entry .joinform input::placeholder, .player .textanswer::placeholder { color: #6e92b4; }
+.phone-entry .joinform input:focus, .player .textanswer:focus {
+  outline: none; border-color: #61dfff;
+  box-shadow: inset 0 2px 6px #01060f88, 0 0 0 3px #61dfff33, 0 0 14px #00bfff55;
+}
+.phone-entry .joinform input.code {
+  font-size: 1.48em; letter-spacing: .32em; padding-left: calc(.8em + .32em);
+  color: #ffe897; text-shadow: 0 0 12px #ffb42166;
+}
+.entry-error {
+  padding: 10px 14px; border-radius: 12px; font-size: .92em; font-weight: 700;
+  color: #ffd0d0; background: #5a1720cc; border: 1px solid #ff6b6baa; text-align: center;
+}
+.phone-entry .joinform .pbig { margin-top: 4px; }
+
+/* Phone in-game screens: headings, frosted message cards, glossy choice/action/buzzer/dice controls. */
+.player .title {
+  color: #ffe58b; letter-spacing: -.01em;
+  text-shadow: 0 2px #864300, 0 0 12px #ffa70d66;
+}
+.player .prompt { color: #f4f9ff; text-wrap: balance; }
+.player .prompt.small { color: #c9e6f4; }
+.player .note { color: #b8daf0; font-size: .92em; text-wrap: balance; }
+.player .content:has(> .bigmsg) { justify-content: center; max-width: 540px; gap: 14px; }
+.player .bigmsg {
+  flex: 0 1 auto; padding: 24px 20px; gap: 10px; border-radius: 22px;
+  border: 1.5px solid #5084a7;
+  background: linear-gradient(125deg, #163855e0, #0c1932ed 65%, #103252d9);
+  box-shadow: inset 0 1px 1px #98e3ff66, inset 0 0 1.25em #30baff16, 0 10px 28px #02071499;
+}
+.player .bigmsg.good {
+  border-color: #52e592bb;
+  box-shadow: inset 0 1px 1px #a8ffd055, inset 0 0 1.4em #22c55e28, 0 10px 28px #02071499;
+}
+.player .bigmsg.bad {
+  border-color: #ff7878bb;
+  box-shadow: inset 0 1px 1px #ffb8b844, inset 0 0 1.4em #ef444428, 0 10px 28px #02071499;
+}
+.player .bigmsg .emoji { font-size: 3.4em; filter: drop-shadow(0 4px 10px #02071488); }
+.player .bigmsg .head {
+  font-size: 1.45em; line-height: 1.2; color: #ffe58b;
+  text-shadow: 0 2px #864300, 0 0 12px #ffa70d66;
+}
+.player .bigmsg.good .head { color: #75ffaa; text-shadow: 0 2px #0f522b, 0 0 14px #22c55e77; }
+.player .bigmsg.bad .head { color: #ff8f8f; text-shadow: 0 2px #6e1515, 0 0 14px #ef444477; }
+.player .bigmsg .text { font-size: 1em; line-height: 1.45; color: #d8eeff; text-wrap: balance; }
+.player .standing {
+  margin-top: .3em; padding: 10px 22px; border-radius: 16px;
+  background: #422d1970; border: 1px solid #ffd36d88;
+  box-shadow: inset 0 1px 1px #fff3, 0 0 14px #ffbb3828;
+}
+.player .standing .place {
+  color: #ffe58b; text-shadow: 0 2px #864300, 0 0 12px #ffa70d77;
+}
+.player .pprog { margin-top: .3em; }
+.player .pp-head { color: #ffe58b; text-shadow: 0 0 10px #ffae0066; }
+.player .pp-cell {
+  background: rgba(6, 18, 36, .72); border: 1px solid #5084a777;
+  box-shadow: inset 0 1px 2px #0006;
+}
+.player .pp-cell.hl { border-color: #fff; box-shadow: inset 0 0 0 2px #fff, 0 0 10px #ffffff55; }
+.player .sl-pq { color: #f6fbff; font-size: 1.15em; line-height: 1.3; }
+.player .sl-pa {
+  background: rgba(16, 86, 52, .62); border: 1.5px solid #52e592;
+  border-radius: 14px; padding: .45em .75em; color: #f0fff6;
+  box-shadow: inset 0 1px 1px #a8ffd044, 0 0 14px rgba(60, 207, 122, .22);
+}
+
+/* Glossy primary action pills across phone entry, install modal and in-game screens. */
+.player .pbig, .install-box .pbig {
+  min-height: 60px; padding: 12px 20px; border-radius: 999px;
+  font-size: 1.15em; font-weight: 850; letter-spacing: .02em; color: #fff;
+  border: 1.5px solid #75ffaa;
+  background: linear-gradient(#ffffff44, transparent 45%, #0001 68%, #fff2), #18964c;
+  text-shadow: 0 1px 2px #0005;
+  box-shadow: inset 0 1px 3px #fffb, inset 0 -2px 5px #0003, 0 0 16px #1ed7605c;
+  transition: transform .1s ease, filter .12s ease, border-color .12s ease;
+}
+.player .pbig.good {
+  border-color: #75ffaa;
+  background: linear-gradient(#ffffff44, transparent 45%, #0001 68%, #fff2), #18964c;
+  box-shadow: inset 0 1px 3px #fffb, inset 0 -2px 5px #0003, 0 0 16px #1ed7605c;
+}
+.player .pbig.bad {
+  border-color: #ff9494;
+  background: linear-gradient(#ffffff38, transparent 45%, #0001 68%, #fff2), #cc2c2c;
+  box-shadow: inset 0 1px 3px #fff9, inset 0 -2px 5px #0003, 0 0 16px #ef44445c;
+}
+.player .pbig.blue, .install-box .pbig.blue {
+  border-color: #61dfff;
+  background: linear-gradient(#ffffff44, transparent 45%, #0001 68%, #fff2), #006cb4;
+  box-shadow: inset 0 1px 3px #fffb, inset 0 -2px 5px #0003, 0 0 14px #0095ff5c;
+}
+.player .pbig.gold, .install-box .pbig.gold {
+  color: #311800; border-color: #ffe485;
+  background: linear-gradient(#ffffff55, transparent 45%, #0001 68%, #fff3), #ffac00;
+  text-shadow: 0 1px 1px #fff4;
+  box-shadow: inset 0 1px 3px #fffd, inset 0 -2px 5px #0003, 0 0 14px #ffac0070;
+}
+.player .pbig:is(:hover, :focus-visible),
+.install-box .pbig:is(:hover, :focus-visible) { border-color: white; filter: brightness(1.08); }
+.player .pbig:active,
+.install-box .pbig:active { transform: scale(.97); }
+
+/* Glossy choice buttons (4-up grid, category/square lists, A–Z buzz-in keypad). */
+.player .pbtn {
+  border: 2px solid rgba(255, 255, 255, .34);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .28) 0%, rgba(255, 255, 255, .04) 44%, rgba(0, 0, 0, .09) 72%, rgba(255, 255, 255, .14) 100%);
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, .52), inset 0 -4px 6px rgba(0, 0, 0, .2), 0 5px 0 rgba(0, 0, 0, .38), 0 8px 18px rgba(2, 7, 20, .42);
+  transition: transform .08s ease, filter .12s ease, border-color .12s ease;
+}
+.player .pbtn:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, .4), 0 2px 0 rgba(0, 0, 0, .38);
+}
+.player .pbtn.sel {
+  border-color: #fff;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, .7), 0 0 0 3px rgba(255, 255, 255, .55), 0 0 20px rgba(255, 255, 255, .45), 0 5px 0 rgba(0, 0, 0, .38);
+}
+.player .pbtn.sel::after {
+  top: 8px; right: 10px; width: 1.45em; height: 1.45em; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .32); font-size: .95em;
+}
+.player .pbtns.letters .pbtn {
+  background-color: #006cb4 !important;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, .36) 0%, transparent 48%, rgba(0, 0, 0, .14) 76%, rgba(255, 255, 255, .16) 100%);
+  border: 1.5px solid #61dfff;
+  box-shadow: inset 0 1px 2px #fff9, 0 3px 0 #07284d, 0 0 8px #0095ff40;
+}
+.player .countdown-bar {
+  background: #08182e; border: 1.5px solid #5084a7;
+  box-shadow: inset 0 2px 6px #01060f88, 0 4px 14px #02071488;
+}
+.player .countdown-bar > div {
+  background: linear-gradient(180deg, #6effa8, #1fa358);
+  box-shadow: 0 0 14px #22c55e88;
+}
+.player .countdown-bar > div.low {
+  background: linear-gradient(180deg, #ff9999, #dc2626);
+  box-shadow: 0 0 14px #ef444488;
+}
+.player .countdown-bar span { text-shadow: 0 1px 3px #000a; }
+
+/* Glossy arcade Buzzer & Play it safe split screen. */
+.player .buzzer {
+  border: 2px solid #ff9494;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .24) 0%, transparent 42%),
+    radial-gradient(circle at 50% 30%, #ff6363 0%, #d92626 55%, #991b1b 100%);
+  text-shadow: 0 3px 6px #4a0606aa;
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .52), inset 0 -6px 12px rgba(0, 0, 0, .28), 0 8px 0 #5c0c0c, 0 0 34px rgba(255, 68, 68, .44);
+}
+.player .buzzer:active, .player .buzzer.pressed {
+  transform: translateY(5px);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .4), 0 3px 0 #5c0c0c, 0 0 40px rgba(255, 92, 92, .65);
+}
+.player .safe-btn {
+  border: 2px solid #75e4ff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .24) 0%, transparent 42%),
+    radial-gradient(circle at 50% 30%, #38bdf8 0%, #0277bd 55%, #0a426e 100%);
+  text-shadow: 0 2px 5px #041d38aa;
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .48), inset 0 -6px 12px rgba(0, 0, 0, .24), 0 8px 0 #072947, 0 0 26px rgba(56, 189, 248, .36);
+}
+.player .safe-btn:active {
+  transform: translateY(5px);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .36), 0 3px 0 #072947;
+}
+
+/* Festive emerald-glass Dice Roll table. */
+.player .rollbtn {
+  border: 2px solid #75ffaa;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, transparent 38%),
+    radial-gradient(circle at 50% 35%, #239954 0%, #126137 58%, #093520 100%);
+  color: #f4fff8; text-shadow: 0 2px 6px #031c0e;
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .38), inset 0 0 36px rgba(117, 255, 170, .18), 0 8px 0 #052113, 0 0 28px rgba(34, 197, 94, .32);
+}
+.player .rollbtn:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .32), 0 4px 0 #052113, 0 0 34px rgba(34, 197, 94, .45);
+}
+
+/* Bluff text entry card & glowing word. */
+.player .bluff-word {
+  margin: 0; color: #ffe58b;
+  text-shadow: 0 2px #a66109, 0 3px 6px #703200, 0 0 18px #ffa70d88;
+}
+.player #textForm {
+  padding: 16px; border-radius: 20px; border: 1.5px solid #5084a7;
+  background: linear-gradient(125deg, #163855e0, #0c1932ed 65%, #103252d9);
+  box-shadow: inset 0 1px 1px #98e3ff66, inset 0 0 1.25em #30baff16, 0 10px 28px #02071499;
+}
+.player #textForm .prompt { font-size: 1em; color: #c9e6f4; }
+.player .or {
+  display: flex; align-items: center; gap: 12px;
+  color: #b8daf0; font-size: .92em;
+}
+.player .or::before, .player .or::after {
+  content: ''; flex: 1; height: 1px;
+  background: linear-gradient(90deg, transparent, #57c8ff66);
+}
+.player .or::after { transform: scaleX(-1); }
+
+/* Pop-ups: Home Screen instructions and in-page confirmation boxes. */
+.install-overlay, .dialog-overlay {
+  background: rgba(3, 10, 24, .76);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.install-box {
+  background: linear-gradient(135deg, #163855f4, #0b1830fa 65%, #103252f2);
+  border: 1.5px solid #61dfff99; border-radius: 22px; padding: 20px 20px 22px;
+  box-shadow: inset 0 1px 1px #98e3ff66, 0 18px 48px #020714cc, 0 0 24px #00bfff33;
+}
+.install-box h2 {
+  color: #ffe58b; text-shadow: 0 2px #864300, 0 0 12px #ffa70d66;
+  padding-bottom: 10px; border-bottom: 1px solid #57c8ff44;
+}
+.install-box h3 { color: #82edff; font-size: 1.04em; margin-top: .5em; }
+.install-box p { color: #c9e6f4; line-height: 1.45; }
+.install-box ol { color: #eef6ff; line-height: 1.45; }
+.install-box .kbd {
+  background: #0d2540; border: 1px solid #61dfff77; color: #e8f7ff;
+  border-radius: 7px; padding: 0 .4em;
+}
+.install-box .pbig { margin-top: 6px; min-height: 54px; }
+
+.dialog-box {
+  background: linear-gradient(135deg, #163855f5, #0b1830fa 65%, #103252f2);
+  border: 1.5px solid #61dfff99; border-radius: 22px; padding: 1.45em 1.65em;
+  box-shadow: inset 0 1px 1px #98e3ff66, 0 18px 48px #020714cc, 0 0 28px #00bfff38;
+}
+.dialog-msg { color: #f6f9ff; line-height: 1.35; }
+.dialog-btns .btn {
+  border-radius: 999px; padding: .52em 1.25em;
+  border: 1.5px solid #6596b8; color: #cdeaff; font-weight: 750;
+  background: linear-gradient(#214565, #0d233d);
+}
+.dialog-btns .btn:is(:hover, :focus-visible) { border-color: #ffdf79; color: #ffdf79; }
+.dialog-btns .btn.primary {
+  border-color: #75ffaa; color: #fff; font-weight: 800;
+  background: linear-gradient(#ffffff44, transparent 45%, #0001 68%, #fff2), #18964c;
+  text-shadow: 0 1px 2px #0005;
+  box-shadow: inset 0 1px 3px #fffb, inset 0 -2px 5px #0003, 0 0 .85em #1ed76066;
+}
+.dialog-btns .btn.primary:is(:hover, :focus-visible) { border-color: #fff; color: #fff; filter: brightness(1.08); }
+.dialog-box :focus-visible { outline: 2.5px solid white; outline-offset: 2px; }
