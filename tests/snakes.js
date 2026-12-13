@@ -79,7 +79,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(() => {
     const g = Host.game;
     g.__later = g.later;
-    g.later = function (ms, fn) { if (this.phase === 'choose') { window.__heldMove = fn; return; } return this.__later(ms, fn); };
+    window.__delays = [];   // the TV's real waits, from the roll to moving the piece
+    g.later = function (ms, fn) { window.__delays.push(ms); if (this.phase === 'choose') { window.__heldMove = fn; return; } return this.__later(ms, fn); };
   });
   // Watch Gran's phone for the whole roll: the screens go by faster than the checks below.
   await gran.evaluate(() => {
@@ -109,8 +110,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
   const landed = await waitFor(() => diceState().then(d => !d.idle && d.t >= d.ms && d.top === 5), 15000, 50);
   check(landed, "the 3D dice on Gran's phone lands showing a 5");
   // With the move held, check by the numbers that a phone drawing normally lands it in time:
-  // its tumble (1.1s) is shorter than the TV's wait before moving the piece (1.1s + 1.6s).
-  check((await diceState()).ms < 1100 + 1600, "…and its tumble is shorter than the TV's wait before moving the piece");
+  // its tumble is shorter than the TV's real wait before moving the piece (the delays the
+  // game actually asked for, from the roll to the move: 1.1s + 1.6s today).
+  const tumble = (await diceState()).ms, wait = await G(() => window.__delays.reduce((a, b) => a + b, 0));
+  check(tumble < wait, `…and its tumble (${tumble} ms) is shorter than the TV's wait before moving the piece (${wait} ms)`);
   if (!landed || process.env.DICE_DEBUG) console.log('  dice after', Date.now() - landStart, 'ms:', JSON.stringify(await diceState()));
   check(await waitFor(() => gran.evaluate(() => window.__held), 4000),
     '…and stays up showing the 5 on the result screen, instead of the flat dice');
