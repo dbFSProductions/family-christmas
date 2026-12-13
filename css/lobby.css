@@ -153,7 +153,7 @@
 .gamecard {
   --light: #ffcd56; --tint: #633409; --ink: #fff0ae; --button: #ffac00; --label: #311800;
   display: grid; grid-template-columns: 10.6em minmax(0, 1fr) auto; align-items: center;
-  position: relative; gap: .6em; padding: .3em .76em .3em 0; cursor: pointer;
+  position: relative; gap: .6em; padding: .3em .76em .3em 0;
   border-radius: .82em; border: .1em solid var(--light);
   background: linear-gradient(175deg, #ffffff12, transparent 55%), linear-gradient(100deg, var(--tint), #04091cb8 58%, #050a194d), var(--tint);
   box-shadow: inset 0 0 .85em color-mix(in srgb, var(--light) 44%, transparent),
@@ -191,11 +191,12 @@
 .compact .btn { padding-inline: .8em; font-size: .79em; }
 .compact[data-art=brothers] .t { font-size: 1.22em; }
 .compact[data-art=brothers] .btn { font-size: .92em; padding-inline: 1.75em; margin-top: .25em; }
-.gamecard:is(:hover, :focus-within) { filter: brightness(1.12); }
-.pair-btns .btn:hover { transform: translateY(-.1em); border-color: white; }
+.gamecard[data-act] { cursor: pointer; }
+.gamecard[data-act]:is(:hover, :focus-within) { filter: brightness(1.12); }
+.pair-btns .btn:is(:hover, :focus-visible) { transform: translateY(-.1em); border-color: white; }
 .pair-btns .btn:active { transform: scale(.97); }
 @media (prefers-reduced-motion: no-preference) {
-  .gamecard:hover .game-art { transform: translateY(-.14em) rotate(-2deg); }
+  .gamecard[data-act]:hover .game-art { transform: translateY(-.14em) rotate(-2deg); }
 }
 
 /* Settings uses the same glass panels and illuminated selections. */
