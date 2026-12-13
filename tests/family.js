@@ -29,8 +29,8 @@ function wav() {
   });
 
   // The real Worker (worker/index.js), run here in Node, with pretend Azure and ElevenLabs
-  // behind it. Smith's pass: 60 characters of ElevenLabs a day, plenty of Azure.
-  const { default: worker, Usage } = await import(require('url').pathToFileURL(require('path').join(__dirname, '../worker/index.js')));
+  // behind it. Smith's pass: 60 characters of ElevenLabs a month (from the 26th), plenty of Azure a day.
+  const { default: worker, Usage, period } = await import(require('url').pathToFileURL(require('path').join(__dirname, '../worker/index.js')));
   const objects = new Map();
   const USAGE = {
     idFromName: n => n,
@@ -43,7 +43,7 @@ function wav() {
       return { fetch: (url, init) => o.fetch(new Request(url, init)) };
     },
   };
-  const env = { AZURE_KEY: 'AZ', ELEVEN_KEY: 'EL', AZURE_REGION: 'uksouth', USAGE,
+  const env = { AZURE_KEY: 'AZ', ELEVEN_KEY: 'EL', AZURE_REGION: 'uksouth', ELEVEN_RESET_DAY: '26', USAGE,
     FAMILIES: JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 60, azure: 100000 }]) };
   let azureDown = false;
   const upstreamFetch = async url => {
@@ -131,7 +131,10 @@ function wav() {
   check(said(mark, 'eleven').length === 0 && await tv.evaluate(() => window.__notices === 0), '... without trying ElevenLabs again or another notice');
 
   await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached today’s limit of ElevenLabs voices')), 'settings say the daily ElevenLabs limit has been reached');
+  const back = new Date(period('eleven', env).resets + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  check(await tv.evaluate(b => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices') && document.body.innerText.includes(`It starts again on ${b}.`), back),
+    `settings say this month's ElevenLabs limit has been reached, and that it starts again on ${back}`);
+  check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters used today/.test(document.body.innerText)), '... while Azure is still counted by the day');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
@@ -143,7 +146,7 @@ function wav() {
   await waitFor(() => tv.evaluate(() => Family.usage.azure.used > 0));
   check(await tv.evaluate(() => Family.on() && !document.querySelector('.speechbox') && document.title.startsWith('Smith')), 'after a reload: still the Smiths, settings still tucked away');
   await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached today’s limit of ElevenLabs voices')), 'and settings still say the ElevenLabs limit is reached');
+  check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices')), 'and settings still say the ElevenLabs limit is reached');
   await tv.click('.lobby-right [data-act=settings]');
 
   // Azure stops working too: the laptop's voice.
@@ -154,12 +157,23 @@ function wav() {
   check((await noticeText()).includes('Azure stopped working') && (await noticeText()).includes('laptop'), 'and the TV says so: ' + await noticeText());
   azureDown = false;
 
-  // A new day: the allowance is back.
+  // A new month: the allowance is back.
   objects.clear();
   await tv.evaluate(() => { Family.reached.eleven = '2000-01-01'; Family.save(); for (const c of Speech.clouds()) c.failedAt = 0; });
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Good morning!'));
-  check(await waitFor(async () => said(mark, 'eleven').length === 1), 'the next day ElevenLabs reads again');
+  check(await waitFor(async () => said(mark, 'eleven').length === 1), 'once the month starts again, ElevenLabs reads again');
+  // Used up until the 26th, then you raise the family's limit: on the next check the
+  // TV tries ElevenLabs again straight away, rather than waiting for the 26th.
+  await tv.evaluate(async () => { Family.reached.eleven = '2999-01-01'; Family.save(); await Family.refresh(); });
+  check(await tv.evaluate(() => Family.limitReached('eleven')), 'still marked as used up while the limit is the same');
+  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 500, azure: 100000 }]);
+  await tv.evaluate(() => Family.refresh());
+  check(await tv.evaluate(() => !Family.limitReached('eleven') && Family.usage.eleven.limit === 500), 'the limit raised to 500: no longer marked as used up');
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  mark = calls.length;
+  await tv.evaluate(() => Speech.say('Still here.'));
+  check(await waitFor(async () => said(mark, 'eleven').length === 1), '... and ElevenLabs reads again');
 
   // Signing out, while the start-up check of the pass is still waiting for its answer.
   await tv.evaluate(() => {

@@ -38,7 +38,7 @@ function cloudVoice(title, engine, own) {
     // for) the cloud before every line; then give it another go, in case it was a blip.
     active() { return Speech.engine === this.engine && this.usable(); },
     /* Ready to read (whether chosen or as the stand-in for another voice)? Not while
-       today's allowance on a family pass has run out (js/family.js). */
+       the allowance on a family pass has run out (js/family.js). */
     usable() { return this.configured() && !(Date.now() - this.failedAt < 60000) && !this.limitReached(); },
     viaFamily() { return typeof Family !== 'undefined' && Family.allows(this.engine); },
     limitReached() { return this.viaFamily() && Family.limitReached(this.engine); },
@@ -50,8 +50,9 @@ function cloudVoice(title, engine, own) {
     failed(e, next) {
       const instead = next ? `the ${next} voice` : 'the laptop’s voice';
       if (e.limit) {
-        this.status = `You’ve reached today’s limit of ${this.title} voices: using ${instead} until tomorrow.`;
-        if (Family.reach(this.engine)) Host.notice?.(`🎙️ That’s today’s ${this.title} voices used up, so ${instead} takes over until tomorrow.`);
+        const per = Family.periodWord(this.engine), back = Family.backWhen(this.engine);
+        this.status = `You’ve reached ${per} limit of ${this.title} voices: using ${instead} until ${back.replace(/^on /, '')}.`;
+        if (Family.reach(this.engine)) Host.notice?.(`🎙️ That’s ${per} ${this.title} voices used up, so ${instead} takes over until ${back.replace(/^on /, '')}.`);
       } else {
         if (this.ok || !this.told) Host.notice?.(`⚠️ ${this.title} stopped working, so ${instead} takes over.`);
         this.told = true;

@@ -26,8 +26,9 @@ function familyTitle() { return `${familyName()} Family Games`; }
 const Family = {
   pass: '',
   name: '',
+  // per: what the limit is for ('month' for ElevenLabs, 'day' for Azure); resets: when it starts again
   usage: { eleven: { used: 0, limit: 0 }, azure: { used: 0, limit: 0 } },
-  reached: {},   // service → the day (UTC) its allowance ran out
+  reached: {},   // service → the date (UTC) its used-up allowance starts again
   status: '',    // shown in settings
   busy: false,   // signing in
 
@@ -41,6 +42,16 @@ const Family = {
   allows(service) { return this.on() && this.usage[service]?.limit > 0; },
   headers() { return { 'X-Family-Pass': this.pass }; },
   today() { return new Date().toISOString().slice(0, 10); },
+  tomorrow() { const d = new Date(); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); },
+  monthly(service) { return this.usage[service]?.per === 'month'; },
+  /* For the TV's messages: "today’s" or "this month’s" … */
+  periodWord(service) { return this.monthly(service) ? 'this month’s' : 'today’s'; },
+  /* … and when it comes back: "tomorrow" or "on 26 December". */
+  backWhen(service) {
+    const r = this.usage[service]?.resets;
+    if (!this.monthly(service) || !r) return 'tomorrow';
+    return 'on ' + new Date(r + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  },
 
   init() {
     const s = store.get('bdg-family', null);
@@ -52,17 +63,18 @@ const Family = {
     store.set('bdg-family', { pass: this.pass, name: this.name, usage: this.usage, reached: this.reached });
   },
 
-  /* Has today's allowance of this voice run out? */
-  limitReached(service) { return this.on() && this.reached[service] === this.today(); },
-  /* The Worker said it's run out. True the first time today (to tell the family once). */
+  /* Has this voice's allowance (today's, or this month's for ElevenLabs) run out?
+     reached holds the date it starts again. */
+  limitReached(service) { const r = this.reached[service]; return this.on() && !!r && this.today() < r; },
+  /* The Worker said it's run out. True the first time (to tell the family once). */
   reach(service) {
     if (this.limitReached(service)) return false;
-    this.reached[service] = this.today();
+    this.reached[service] = this.usage[service]?.resets || this.tomorrow();
     this.save();
     return true;
   },
 
-  /* Ask the Worker who this pass belongs to and how much is used today. */
+  /* Ask the Worker who this pass belongs to and how much is used so far. */
   async check(pass) {
     const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = ctl && setTimeout(() => ctl.abort(), 10000);
@@ -80,10 +92,13 @@ const Family = {
     this.name = String(s.name || '').slice(0, 30);
     for (const k of ['eleven', 'azure']) {
       const u = s[k] || {};
-      this.usage[k] = { used: +u.used || 0, limit: +u.limit || 0 };
-      // The Worker counts from midnight UTC: a new day, a new allowance.
-      if (this.reached[k] && this.reached[k] !== s.day) delete this.reached[k];
-      if (this.usage[k].limit && this.usage[k].used >= this.usage[k].limit && s.day) this.reached[k] = s.day;
+      const was = this.usage[k] || {};
+      this.usage[k] = { used: +u.used || 0, limit: +u.limit || 0, per: u.per === 'month' ? 'month' : 'day', resets: String(u.resets || '') };
+      // Past the date it starts again, or more allowed since it ran out (its limit
+      // raised, or the counts started again): try that voice again rather than wait.
+      const more = this.usage[k].limit > (+was.limit || 0) || this.usage[k].used < (+was.used || 0);
+      if (this.reached[k] && (!this.limitReached(k) || more)) delete this.reached[k];
+      if (this.usage[k].limit && this.usage[k].used >= this.usage[k].limit && u.resets) this.reached[k] = this.usage[k].resets;
     }
     store.set('bdg-family-name', this.name);
     this.save();
@@ -109,7 +124,7 @@ const Family = {
     return true;
   },
 
-  /* On start: is the pass still good, and how much is used today? */
+  /* On start: is the pass still good, and how much is used so far? */
   async refresh() {
     if (!this.on()) return;
     const pass = this.pass;
@@ -132,22 +147,27 @@ const Family = {
     try { localStorage.removeItem('bdg-family'); localStorage.removeItem('bdg-family-name'); } catch { /* ignore */ }
   },
 
-  /* Every line the Worker reads says how much of today's allowance is used. */
+  /* Every line the Worker reads says how much of the allowance is used. */
   track(r) {
     const service = r.headers?.get?.('X-Service');
     if (!service || !this.usage[service]) return;
-    this.usage[service] = { used: +r.headers.get('X-Used') || 0, limit: +r.headers.get('X-Limit') || 0 };
+    const u = this.usage[service];
+    this.usage[service] = { ...u, used: +r.headers.get('X-Used') || 0, limit: +r.headers.get('X-Limit') || 0, resets: r.headers.get('X-Resets') || u.resets || '' };
     this.save();
   },
 
-  /* A Worker refusal, as an Error the voices understand (limit: true = today's allowance
+  /* A Worker refusal, as an Error the voices understand (limit: true = the allowance
      has run out), or null if this answer isn't one. */
   async problem(r) {
     if (!this.on() || !String(r.url || '').startsWith(this.url() + '/')) return null; // your own key's answer
     if (r.status === 401) return new Error('The family pass was refused.');
     let j = null;
     try { j = await r.clone().json(); } catch { /* not JSON */ }
-    if (r.status === 429 && j?.error === 'daily_limit') return Object.assign(new Error('Today’s allowance has run out.'), { limit: true });
+    if (r.status === 429 && (j?.error === 'daily_limit' || j?.error === 'monthly_limit')) {
+      const u = this.usage[j.service];
+      if (u) Object.assign(u, { per: j.error === 'monthly_limit' ? 'month' : 'day', resets: String(j.resets || u.resets || '') });
+      return Object.assign(new Error(j.error === 'monthly_limit' ? 'This month’s allowance has run out.' : 'Today’s allowance has run out.'), { limit: true });
+    }
     if (j?.error === 'upstream_refused') {
       const name = j.service === 'eleven' ? 'ElevenLabs' : 'Azure';
       if (j.detail === 'quota_exceeded') return new Error(`The ${name} account’s allowance has run out.`);
