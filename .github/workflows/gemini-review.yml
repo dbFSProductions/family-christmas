@@ -1,0 +1,68 @@
+# A review from Gemini (Google), only when asked: comment "@gemini-cli /review"
+# (or just "@gemini-cli") on a pull request. A backup second opinion for when
+# Codex is out of tokens. Runs on GitHub's computers, not your laptop.
+#
+# Based on Google's official example (google-github-actions/run-gemini-cli,
+# examples/workflows/pr-review). Needs a repository secret called GEMINI_API_KEY
+# (free from Google AI Studio). Only people with write access can start it.
+name: Gemini review
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Gemini's review
+    if: |
+      github.event.issue.pull_request &&
+      github.event.sender.type == 'User' &&
+      startsWith(github.event.comment.body, '@gemini-cli') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: gemini-review-${{ github.event.issue.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      # main's copy, for GEMINI.md and AGENTS.md: Gemini reads the pull request's
+      # changes through GitHub, so none of its code runs here.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run Gemini pull request review
+        uses: google-github-actions/run-gemini-cli@v0
+        env:
+          GEMINI_CLI_TRUST_WORKSPACE: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          workflow_name: gemini-review
+          github_pr_number: ${{ github.event.issue.number }}
+          settings: |-
+            {
+              "model": { "maxSessionTurns": 25 },
+              "mcpServers": {
+                "github": {
+                  "command": "docker",
+                  "args": ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server:v0.27.0"],
+                  "includeTools": ["add_comment_to_pending_review", "pull_request_read", "pull_request_review_write"],
+                  "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+                }
+              },
+              "tools": { "core": [] }
+            }
+          extensions: |
+            [
+              "https://github.com/gemini-cli-extensions/code-review"
+            ]
+          prompt: '/pr-code-review'
