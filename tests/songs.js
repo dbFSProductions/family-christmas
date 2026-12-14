@@ -42,7 +42,7 @@ function wav(file) {
   // Start a Music Quiz whose questions are all the Dusty Springfield one.
   const start = (id, row = PREACHER) => tv.evaluate(([id, row]) => {
     Host.onAction(HOST_ACTOR, 'menu');
-    Host.onAction(HOST_ACTOR, 'startGame', id);
+    Host.onAction(HOST_ACTOR, 'startGame', id); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady');
     Host.game.draw = dec => { const [q, correct, ...wrong] = row; const opts = [correct, ...wrong]; return { dec, q, opts, correct: 0 }; };
   }, [id, row]);
   const audioOn = () => tv.evaluate(() => !document.getElementById('audio').paused && !!QuizSongs.playing);
@@ -59,7 +59,7 @@ function wav(file) {
   });
   check(!diff.length, `the new apostrophe handling matches the old one on every question${diff.length ? ' (' + diff.slice(0, 3).join(' | ') + ')' : ''}`);
   // If the song code ever fails, the quiz still starts.
-  await tv.evaluate(() => { window.__count = QuizSongs.ready; QuizSongs.ready = () => { throw new Error('boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); });
+  await tv.evaluate(() => { window.__count = QuizSongs.ready; QuizSongs.ready = () => { throw new Error('boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); });
   check(await waitFor(() => tv.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), 'with the song code broken, the Music Quiz still starts and asks a question');
   await tv.evaluate(() => { QuizSongs.ready = window.__count; Host.onAction(HOST_ACTOR, 'menu'); });
 
@@ -158,6 +158,7 @@ function wav(file) {
   await waitFor(() => old.evaluate(() => Host.activePlayers().length === 1));
   check(await old.evaluate(() => typeof QuizSongs === 'undefined'), 'without the song file: QuizSongs really is missing');
   await old.getByRole('button', { name: 'Music Quiz – Pick from 4' }).click();
+  await old.click('[data-act=rulesReady]');   // the voice is off: "How to play" first
   check(await waitFor(() => old.evaluate(() => Host.game?.listId === 'musicquiz' && Host.game.phase === 'question')), '…Pick from 4 still starts Music Quiz');
   for (let r = 0; r < 16; r++) {
     await old.evaluate(() => Host.game.reveal()); await sleep(80);
@@ -167,7 +168,7 @@ function wav(file) {
   await old.evaluate(() => Host.onAction(HOST_ACTOR, 'menu'));
   check(!oldErrors.length, `…with no page errors${oldErrors.length ? ' (' + oldErrors[0] + ')' : ''}`);
   // A game that throws on start says so on the TV, instead of doing nothing.
-  await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); const g = GAME_LIST.find(x => x.id === 'musicquiz'); window.__make = g.make; g.make = () => { throw new Error('test boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); g.make = window.__make; });
+  await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'menu'); const g = GAME_LIST.find(x => x.id === 'musicquiz'); window.__make = g.make; g.make = () => { throw new Error('test boom'); }; Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); g.make = window.__make; });
   check(await waitFor(() => tv.evaluate(() => /couldn't start .*test boom/.test(document.body.innerText) && !Host.game)), "a game that fails to start says so on the TV");
 
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');

@@ -232,11 +232,11 @@ const speechStub = () => {
   await mia.click(`[data-opt="${(correct + 1) % 4}"]`);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'reveals when everyone left has answered');
   check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.points[id('Uncle Bob')] === 1 && !g.W(id('Uncle Bob')).length; }),
-    'a right answer from the four: +1, no cheese');
+    'a right answer from the four: +1, no slice of cake');
   await tv.click('[data-act=next]');
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await shot(tv, 'tv-pick-board');
-  // Gran already has 3 geography points, so a right buzz (+3) makes 6 and wins the cheese.
+  // Gran already has 3 geography points, so a right buzz (+3) makes 6 and wins the slice of cake.
   await tv.evaluate(() => { const g = Host.game, id = Host.players.find(p => p.name === 'Gran').pid; g.catPts[id].geo = 3; g.points[id] += 3; });
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
   await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]')));
@@ -249,7 +249,7 @@ const speechStub = () => {
   await press(gran, L2);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'a right letter reveals the answer straight away');
   check(await tv.evaluate(() => { const g = Host.game, id = Host.players.find(p => p.name === 'Gran').pid; return g.P(id, 'geo') === 6 && g.W(id).includes('geo'); }), '…+3 makes 6 geography points, which wins the cheese');
-  check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pprog .pp-cell').length === 6 && document.body.innerText.includes('You won the Geography cheese'))), 'the phone shows its 6 categories and the new cheese');
+  check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pprog .pp-cell').length === 6 && document.body.innerText.includes('You won the Geography slice of cake'))), 'the phone shows its 6 categories and the new cheese');
   await shot(gran, 'phone-reveal-progress');
   await shot(tv, 'tv-reveal');
   check(await tv.evaluate(() => document.querySelectorAll('.qboard .qb-name').length === 8 && !!document.querySelector('.qb-cell.won.new')), 'the TV board shows every player, with the new cheese');
@@ -281,7 +281,7 @@ const speechStub = () => {
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await tv.evaluate(() => { const g = Host.game; Host.players.forEach((p, i) => { g.wedges[p.pid] = TRIVIA_CATEGORIES.slice(0, i % 4).map(c => c.id); g.catPts[p.pid] = Object.fromEntries(TRIVIA_CATEGORIES.map((c, j) => [c.id, j < i % 4 ? 6 : (i + j) % 6])); }); Host.update(); });
   await sleep(200);
-  await shot(tv, 'tv-pick-cheeses');
+  await shot(tv, 'tv-pick-cakes');
   // With 4 players the board's text is bigger than with 8.
   const px8 = await tv.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.qboard')).fontSize));
   // (Measured in one go, so the real player list is never changed.)
@@ -325,7 +325,7 @@ const speechStub = () => {
   }
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'reveal')), 'ordinary quiz reveals');
   check(await tv.evaluate(() => { const g = Host.game, id = n => Host.players.find(p => p.name === n).pid; return g.P(id('Gran'), 'geo') === 2 && g.P(id('Ben'), 'geo') === 0 && !g.W(id('Gran')).length; }),
-    'ordinary quiz: a right answer scores 2 in that category (no cheese yet)');
+    'ordinary quiz: a right answer scores 2 in that category (no slice of cake yet)');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- 🌱 Easier questions: the chooser's level decides, for everyone ---------- */

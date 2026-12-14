@@ -233,15 +233,15 @@ const Player = {
     this.currentButtons = v.buttons || [];
   },
 
-  /* Triv Purs: my points in each category, and the cheeses I've won. */
+  /* Triv Purs: my points in each category, and the slices of cake I've won. */
   progressHtml(pr) {
     const cells = pr.cats.map(c => {
       const d = c.delta ? `<span class="pp-delta ${c.delta < 0 ? 'neg' : ''}">${c.delta > 0 ? '+' : '−'}${Math.abs(c.delta)}</span>` : '';
-      if (c.won) return `<div class="pp-cell won ${c.hl ? 'hl' : ''}" style="background:${c.color}"><span class="ic">${c.icon}</span><b>🧀</b>${d}</div>`;
+      if (c.won) return `<div class="pp-cell won ${c.hl ? 'hl' : ''}" style="background:${c.color}"><span class="ic">${c.icon}</span><b>🍰</b>${d}</div>`;
       const w = Math.max(0, Math.min(100, (100 * c.pts) / pr.need));
       return `<div class="pp-cell ${c.hl ? 'hl' : ''}"><div class="pp-fill" style="height:${w}%;background:${c.color}"></div><span class="ic">${c.icon}</span><b>${c.pts < 0 ? '−' + -c.pts : c.pts}<small>/${pr.need}</small></b>${d}</div>`;
     }).join('');
-    return `<div class="pprog"><div class="pp-head">🧀 ${pr.have} of ${pr.target} cheeses</div><div class="pp-row">${cells}</div></div>`;
+    return `<div class="pprog"><div class="pp-head">🍰 ${pr.have} of ${pr.target} slices of cake</div><div class="pp-row">${cells}</div></div>`;
   },
 
   /* Phone lobby: matches the TV's grouped coloured cards and glossy mode pills,
