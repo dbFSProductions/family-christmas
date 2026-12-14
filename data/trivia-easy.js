@@ -44,6 +44,10 @@ const TRIVIA_EASY = {
     ['Which English city did the Beatles come from?', 'Liverpool', 'Manchester', 'Birmingham', 'Leeds'],
     ['Which is the largest island in the world?', 'Greenland', 'Australia', 'Madagascar', 'Great Britain'],
     ['What is the capital of Greece?', 'Athens', 'Sparta', 'Thessaloniki', 'Corfu'],
+    // Added December 2026: questions for everyone, so families outside the UK have enough (see data/trivia-regions.js).
+    ["What is the capital of Portugal?", "Lisbon", "Porto", "Madrid", "Faro"],
+    ["Which is the longest river in Africa?", "The Nile", "The Congo", "The Niger", "The Zambezi"],
+    ["In which country are the Pyramids of Giza?", "Egypt", "Mexico", "Peru", "Greece"],
   ],
   tv: [
     ['In "Toy Story", what is the name of the cowboy?', 'Woody', 'Buzz', 'Jessie', 'Bullseye'],
@@ -118,6 +122,13 @@ const TRIVIA_EASY = {
     ['Who was the famous admiral killed at the Battle of Trafalgar in 1805?', 'Lord Nelson', 'Francis Drake', 'Walter Raleigh', 'The Duke of Wellington'],
     ['Which ancient people built the pyramids at Giza?', 'The Egyptians', 'The Romans', 'The Greeks', 'The Aztecs'],
     ['Which queen reigned during most of the 1800s and gave her name to an era?', 'Queen Victoria', 'Queen Anne', 'Elizabeth I', 'Queen Mary'],
+    // Added December 2026: questions for everyone, so families outside the UK have enough (see data/trivia-regions.js).
+    ["Which ancient city was tricked by a giant wooden horse?", "Troy", "Rome", "Athens", "Sparta"],
+    ["In which country did samurai warriors fight?", "Japan", "China", "India", "Korea"],
+    ["In which country was the Terracotta Army found?", "China", "Japan", "Egypt", "Mexico"],
+    ["Which people built Machu Picchu?", "The Incas", "The Aztecs", "The Egyptians", "The Romans"],
+    ["Which French emperor was beaten at the Battle of Waterloo?", "Napoleon", "Charlemagne", "Louis XVI", "Julius Caesar"],
+    ["Which of the Seven Wonders of the Ancient World is still standing?", "The Great Pyramid of Giza", "The Colossus of Rhodes", "The Hanging Gardens of Babylon", "The Lighthouse of Alexandria"],
   ],
   music: [
     ['Which band were John, Paul, George and Ringo in?', 'The Beatles', 'The Rolling Stones', 'The Who', 'The Kinks'],
@@ -229,13 +240,14 @@ const TRIVIA_EASY = {
     ['In snooker, what colour are the 15 balls in the triangle at the start?', 'Red', 'Green', 'Black', 'Yellow'],
     ['Which sport is played at Twickenham Stadium?', 'Rugby', 'Cricket', 'Tennis', 'Football'],
     ['In football, how long is a normal match, not counting extra time?', '90 minutes', '60 minutes', '80 minutes', '100 minutes'],
+    // Added December 2026: questions for everyone, so families outside the UK have enough (see data/trivia-regions.js).
+    ["Which Spanish tennis player won the French Open 14 times?", "Rafael Nadal", "Carlos Alcaraz", "Novak Djokovic", "Roger Federer"],
+    ["In which American sport do players hit a ball with a bat and run round four bases?", "Baseball", "Cricket", "Hockey", "Golf"],
+    ["In which country is the Tour de France cycle race held?", "France", "Spain", "Italy", "Belgium"],
+    ["How many players does a handball team have on court, including the goalkeeper?", "Seven", "Six", "Five", "Eleven"],
+    ["In which city were the 2024 Summer Olympics held?", "Paris", "Tokyo", "Los Angeles", "London"],
+    ["What colour is the centre of an archery target?", "Yellow (gold)", "Red", "Blue", "Black"],
   ],
 };
 
-/* The question bank for whoever answers: the easier one if they've asked for easier
-   questions (and that category has some), otherwise the main one. Each bank keeps its
-   own list of which questions have been asked. */
-function triviaBank(catId, easy) {
-  if (easy && TRIVIA_EASY[catId]?.length) return { all: TRIVIA_EASY[catId], key: 'bdg-used-easy-' + catId };
-  return { all: TRIVIA_QUESTIONS[catId], key: 'bdg-used-' + catId };
-}
+/* triviaBank(), which picks the bank (and the region's questions), is in data/trivia-regions.js. */

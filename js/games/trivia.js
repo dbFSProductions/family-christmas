@@ -83,7 +83,7 @@ class TriviaGame {
      player with 🌱 easier questions picks the category, it comes from the easier bank. */
   draw(catId) {
     const easy = !!this.h.player(this.chooser)?.easy;
-    const { all, key } = triviaBank(catId, easy);
+    const { all, key, easy: fromEasy } = triviaBank(catId, easy);
     const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
@@ -93,7 +93,7 @@ class TriviaGame {
     store.set(key, used);
     const [q, correct, ...wrong] = all[i];
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: all !== TRIVIA_QUESTIONS[catId] };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy };
   }
 
   pick(catId) {

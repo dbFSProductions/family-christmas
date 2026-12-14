@@ -1,0 +1,126 @@
+// Checks "Questions for" (UK / Worldwide / Catalunya, data/trivia-regions.js): UK games are
+// exactly as before, the other regions leave out the very British questions, Catalunya adds
+// Catalan ones, every category still has plenty, and the TV's setting is remembered.
+// Run: python3 -m http.server 8080 (in this folder), then node tests/regions.js [screenshot-folder]
+const { chromium } = require('playwright');
+const BASE = 'http://localhost:8080/index.html';
+const SHOTS = process.argv[2] || '';
+let failures = 0;
+const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };
+
+(async () => {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  const tv = await ctx.newPage();
+  tv.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
+  await tv.goto(`${BASE}?host&local&code=REGN`);
+  await tv.waitForFunction(() => typeof Host !== 'undefined' && Host.netStatus === 'ready' && typeof triviaBank === 'function');
+
+  const r = await tv.evaluate(() => {
+    const cats = TRIVIA_CATEGORIES.map(c => c.id);
+    const res = {};
+    const set = region => { store.set('bdg-region', region); };
+
+    // Every question everywhere: five different, non-empty answers, and no [square brackets]
+    // (the ElevenLabs v4 voice would act them out).
+    const rows = [];
+    for (const c of cats) rows.push(...TRIVIA_QUESTIONS[c], ...(TRIVIA_EASY[c] || []),
+      ...(TRIVIA_CATALAN.main[c] || []), ...(TRIVIA_CATALAN.easy[c] || []));
+    res.badRows = rows.filter(x => x.length !== 5 || new Set(x).size !== 5 || x.some(s => typeof s !== 'string' || !s.trim() || /[[\]]/.test(s))).map(x => x[0]);
+
+    // Each UK-only wording matches exactly one question in its bank.
+    res.badUk = [];
+    for (const [level, bank] of [['main', TRIVIA_QUESTIONS], ['easy', TRIVIA_EASY]]) {
+      for (const [c, list] of Object.entries(TRIVIA_UK_ONLY[level])) {
+        for (const q of list) if ((bank[c] || []).filter(x => x[0] === q).length !== 1) res.badUk.push(`${level} ${c}: ${q}`);
+      }
+    }
+
+    // UK: the very same lists and memory keys as before this change.
+    set('uk');
+    res.ukSame = cats.every(c => {
+      const m = triviaBank(c, false), e = triviaBank(c, true);
+      return m.all === TRIVIA_QUESTIONS[c] && m.key === 'bdg-used-' + c && m.easy === false &&
+        e.all === TRIVIA_EASY[c] && e.key === 'bdg-used-easy-' + c && e.easy === true;
+    });
+
+    // Worldwide and Catalunya: no British questions; Catalan ones only in Catalunya;
+    // their own memory keys; and enough questions in every category (and enough that buzz-in can ask).
+    const ukText = level => new Set(Object.values(TRIVIA_UK_ONLY[level]).flat());
+    const catText = level => new Set(Object.values(TRIVIA_CATALAN[level]).flat().map(x => x[0]));
+    res.counts = {};
+    res.problems = [];
+    for (const region of ['world', 'cat']) {
+      set(region);
+      for (const c of cats) for (const easy of [false, true]) {
+        const level = easy ? 'easy' : 'main';
+        const b = triviaBank(c, easy);
+        const texts = b.all.map(x => x[0]);
+        if (texts.some(t => ukText(level).has(t))) res.problems.push(`${region} ${level} ${c}: has a British question`);
+        const catalan = texts.filter(t => catText(level).has(t)).length;
+        if (region === 'world' && catalan) res.problems.push(`${region} ${level} ${c}: has a Catalan question`);
+        if (region === 'cat' && catalan !== (TRIVIA_CATALAN[level][c] || []).length) res.problems.push(`${region} ${level} ${c}: Catalan questions missing`);
+        if (b.key !== `bdg-used-${easy ? 'easy-' : ''}${region}-${c}`) res.problems.push(`${region} ${level} ${c}: key ${b.key}`);
+        if (b.easy !== easy) res.problems.push(`${region} ${level} ${c}: easy flag`);
+        const buzz = b.all.filter(x => Blind.canAsk(x[0], x[1])).length;
+        res.counts[`${region} ${level} ${c}`] = `${b.all.length} (${buzz} buzz-in)`;
+        if (b.all.length < (easy ? 28 : 30)) res.problems.push(`${region} ${level} ${c}: only ${b.all.length} questions`);
+        if (buzz < 15) res.problems.push(`${region} ${level} ${c}: only ${buzz} for buzz-in`);
+      }
+    }
+    set('uk');
+    return res;
+  });
+  check(!r.badRows.length, `every question has five different answers and no [brackets]${r.badRows.length ? ': ' + r.badRows.slice(0, 5).join(' | ') : ''}`);
+  check(!r.badUk.length, `every UK-only wording matches exactly one question${r.badUk.length ? ': ' + r.badUk.slice(0, 5).join(' | ') : ''}`);
+  check(r.ukSame, 'UK: the same question lists and memory as before');
+  check(!r.problems.length, `Worldwide and Catalunya: no British questions, Catalan ones only in Catalunya, own memory, and enough in every category${r.problems.length ? ': ' + r.problems.join(' | ') : ''}`);
+  console.log('     questions left per category: ' + Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(', '));
+
+  // A real game draws from the region's questions, and still says when they're the easier ones.
+  const game = await tv.evaluate(() => {
+    store.set('bdg-region', 'world');
+    Host.startGame('trivia-quick');
+    const g = Host.game;
+    const uk = new Set(Object.values(TRIVIA_UK_ONLY.main).flat());
+    const ukEasy = new Set(Object.values(TRIVIA_UK_ONLY.easy).flat());
+    g.h.player = () => ({ easy: false });
+    const main = [...Array(60)].map(() => g.draw(TRIVIA_CATEGORIES[Math.floor(Math.random() * 6)].id));
+    g.h.player = () => ({ easy: true });
+    const easy = [...Array(40)].map(() => g.draw('hist'));
+    store.set('bdg-region', 'cat');
+    g.h.player = () => ({ easy: false });
+    const catTexts = new Set(TRIVIA_CATALAN.main.sport.map(x => x[0]));
+    const cat = [...Array(60)].map(() => g.draw('sport'));
+    Host.endGame();
+    store.set('bdg-region', 'uk');
+    return {
+      worldMain: main.every(q => !uk.has(q.q) && !q.easy),
+      worldEasy: easy.every(q => !ukEasy.has(q.q) && q.easy),
+      catHasCatalan: cat.some(q => catTexts.has(q.q)) && cat.every(q => !uk.has(q.q)),
+    };
+  });
+  check(game.worldMain, 'Worldwide Triv Purs never asks a British question');
+  check(game.worldEasy, '...nor an easier British one, and still marks easier questions as easier');
+  check(game.catHasCatalan, 'Catalunya Triv Purs asks Catalan questions too');
+
+  // The setting, in ⚙️ Settings: UK to start with, remembered after a reload, and it fits.
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(() => triviaRegion() === 'uk' && document.querySelector('[data-act=region][data-val=uk]')?.getAttribute('aria-pressed') === 'true'), 'UK to start with');
+  await tv.click('[data-act=region][data-val=cat]');
+  check(await tv.evaluate(() => triviaRegion() === 'cat' && document.querySelector('[data-act=region][data-val=cat]')?.getAttribute('aria-pressed') === 'true' &&
+    document.querySelector('[data-act=region][data-val=cat]').title.includes('adds Catalan ones')), 'pressing Catalunya chooses it, and its tip says what it does');
+  check(await tv.evaluate(() => { const t = document.querySelector('.settings-title'); return t.contains(document.querySelector('.regionbox')) && t.getBoundingClientRect().height < 80; }),
+    '"Questions for" sits on the Settings title line, adding no height');
+  check(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'Settings still fits the TV');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-regions.png` });
+  await tv.reload();
+  await tv.waitForFunction(() => typeof triviaRegion === 'function');
+  check(await tv.evaluate(() => triviaRegion() === 'cat'), 'it is remembered after a reload');
+  await tv.evaluate(() => store.set('bdg-region', 'mars'));
+  check(await tv.evaluate(() => triviaRegion() === 'uk'), 'a setting it does not know counts as UK');
+
+  await browser.close();
+  console.log(failures ? `${failures} failed` : 'All passed');
+  process.exit(failures ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
