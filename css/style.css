@@ -748,6 +748,9 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
 
+/* Settings: "ElevenLabs always speaks at its own normal speed" under the greyed-out speeds. */
+.voice-note { color: var(--muted); font-size: .9em; margin: .35em 0 0 6.1em; }
+
 /* "How to play", before a game when the voice is off (RulesCard in js/host.js). */
 .rules-card { max-width: 48em; margin: .6em auto 0; text-align: center; }
 .rules-card .rules-game { color: var(--text); }

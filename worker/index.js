@@ -22,10 +22,10 @@
  *   GET  /azure/voices            Azure's list of voices
  *   POST /azure/speak             SSML in, MP3 out
  *   GET  /eleven/voices           your ElevenLabs voices
- *   POST /eleven/speak/<voice id> { text, stability, speed } in, MP3 out
+ *   POST /eleven/speak/<voice id> { text, stability } in, MP3 out (Eleven v4 has no speed: one sent by an older TV is ignored)
  */
 
-const ELEVEN_MODEL = 'eleven_multilingual_v2'; // the same model the game uses with your own key
+const ELEVEN_MODEL = 'eleven_v4_turbo'; // the same model the game uses with your own key (Eleven v4 Turbo)
 const MAX_CHARS = 2500;      // the longest single line the TV may ask for
 const DEFAULT_LIMITS = { eleven: 2000, azure: 100000 };   // eleven a month, azure a day
 const SERVICES = ['eleven', 'azure'];
@@ -187,7 +187,7 @@ async function handle(req, env) {
       body: JSON.stringify({
         text,
         model_id: ELEVEN_MODEL,
-        voice_settings: { stability: num(body.stability, 0, 1, 0.5), similarity_boost: 0.75, speed: num(body.speed, 0.7, 1.2, 1) },
+        voice_settings: { stability: num(body.stability, 0, 1, 0.5), similarity_boost: 0.75 },
       }),
     }));
   }

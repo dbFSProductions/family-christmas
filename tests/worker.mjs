@@ -69,7 +69,7 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   const el = upstream.at(-1);
   const sent = JSON.parse(el.init.body);
   check(el.url === 'https://api.elevenlabs.io/v1/text-to-speech/abc123' && el.init.headers['xi-api-key'] === 'EL-SECRET', 'the Worker adds the ElevenLabs key');
-  check(sent.model_id === 'eleven_multilingual_v2' && sent.voice_settings.speed === 1.2 && sent.voice_settings.stability === 0.3, 'the model is fixed and the speed kept in range');
+  check(sent.model_id === 'eleven_v4_turbo' && !('speed' in sent.voice_settings) && sent.voice_settings.stability === 0.3, 'the model is fixed (Eleven v4 Turbo), and a speed from an older TV is left out');
 
   r = await say('x'.repeat(80));
   const over = await r.json();
