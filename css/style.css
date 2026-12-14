@@ -293,7 +293,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   .pbtns.grid { grid-auto-rows: minmax(110px, 1fr); gap: 10px; }
   .pbtn { font-size: 1em; }
 }
-/* ---------- Cheeses (Triv Purs) ---------- */
+/* ---------- Slices of cake (Triv Purs; the class names still say cheese) ---------- */
 .cheese { flex: none; display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
 .cheese .cheese-rim { fill: #f5bb3d; stroke: #fff0bc; stroke-width: 3; }
 .cheese .cheese-hub { fill: #fff0bc; stroke: #b87926; stroke-width: 2; }
@@ -750,3 +750,11 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 
 /* Settings: "ElevenLabs always speaks at its own normal speed" under the greyed-out speeds. */
 .voice-note { color: var(--muted); font-size: .9em; margin: .35em 0 0 6.1em; }
+
+/* "How to play", before a game when the voice is off (RulesCard in js/host.js). */
+.rules-card { max-width: 48em; margin: .6em auto 0; text-align: center; }
+.rules-card .rules-game { color: var(--text); }
+.rules-list { text-align: left; font-size: 1.35em; line-height: 1.4; margin: 0 auto 1em; padding-left: 1.2em; }
+.rules-list li { margin-bottom: .35em; }
+.rules-go { font-size: 1.4em; padding: .6em 1.4em; margin-bottom: .8em; }
+.bigmsg .rules-list { font-size: .95em; margin: .4em 0 0; color: var(--text); }
