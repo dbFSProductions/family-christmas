@@ -241,9 +241,9 @@ const TRIVIA_EASY = {
     ['Which sport is played at Twickenham Stadium?', 'Rugby', 'Cricket', 'Tennis', 'Football'],
     ['In football, how long is a normal match, not counting extra time?', '90 minutes', '60 minutes', '80 minutes', '100 minutes'],
     // Added December 2026: questions for everyone, so families outside the UK have enough (see data/trivia-regions.js).
-    ["Which Spanish tennis player won the French Open 14 times?", "Rafael Nadal", "Carlos Alcaraz", "Novak Djokovic", "Roger Federer"],
+    ["How many rings are on the Olympic flag?", "Five", "Four", "Six", "Seven"],
     ["In which American sport do players hit a ball with a bat and run round four bases?", "Baseball", "Cricket", "Hockey", "Golf"],
-    ["In which country is the Tour de France cycle race held?", "France", "Spain", "Italy", "Belgium"],
+    ["In which sport can you score a slam dunk?", "Basketball", "Volleyball", "Netball", "Handball"],
     ["How many players does a handball team have on court, including the goalkeeper?", "Seven", "Six", "Five", "Eleven"],
     ["In which city were the 2024 Summer Olympics held?", "Paris", "Tokyo", "Los Angeles", "London"],
     ["What colour is the centre of an archery target?", "Yellow (gold)", "Red", "Blue", "Black"],
