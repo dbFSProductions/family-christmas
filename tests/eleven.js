@@ -90,7 +90,7 @@ function wav() {
   check(await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-act=rate]')]; return b.length === 4 && b.every(x => x.disabled && x.getAttribute('aria-pressed') === 'false'); }),
     'with ElevenLabs the four speeds are greyed out');
   check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs always speaks at its own normal speed')), '...with a note saying why');
-  check(!sent.length || !('speed' in JSON.parse(sent[0].body).voice_settings), 'no speed is sent with a mood either');
+  check(sent.length && !('speed' in JSON.parse(sent[0].body).voice_settings), 'no speed is sent with a mood either');
   // Back on the laptop voice, the speeds work again.
   await tv.click('[data-act=engine][data-val=browser]');
   await sleep(200);
@@ -125,8 +125,17 @@ function wav() {
   await tv.evaluate(() => Speech.say('Question one. What is the capital of France?'));
   check(await waitFor(() => tv.evaluate(() => window.__said.join(' ').includes('capital of France'))), 'if ElevenLabs fails, the laptop voice reads it instead');
   check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('allowance has run out'))), 'the TV menu says the allowance has run out');
+  check(await tv.evaluate(() => [...document.querySelectorAll('[data-act=rate]')].every(b => !b.disabled) && !document.body.innerText.includes('ElevenLabs always speaks')),
+    'once another voice has taken over, its speeds can be chosen again');
   check(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'the TV menu still fits with that long message');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-eleven-quota.png` });
+  // A request ElevenLabs rejects (e.g. a setting the model doesn't take) shows its own reason.
+  check(await tv.evaluate(async () => {
+    const one = await ElevenVoice.problem(new Response(JSON.stringify({ detail: [{ msg: 'stability must be 0, 0.5 or 1' }] }), { status: 422 }));
+    const two = await ElevenVoice.problem(new Response(JSON.stringify({ detail: { status: 'invalid_model', message: 'Unknown model' } }), { status: 400 }));
+    const three = await ElevenVoice.problem(new Response('oops', { status: 500 }));
+    return one === 'ElevenLabs answered 422: stability must be 0, 0.5 or 1' && two === 'ElevenLabs answered 400: Unknown model' && three === 'ElevenLabs answered 500.';
+  }), "a rejected request shows ElevenLabs' own reason");
 
   // Switching engines back and forth keeps each one's settings.
   await tv.click('[data-act=engine][data-val=browser]');

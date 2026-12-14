@@ -733,9 +733,10 @@ const Host = {
   },
 
   // All three providers share the same picker, preview and speed controls. ElevenLabs
-  // (Eleven v4) has no speed setting: it always speaks at its own pace, so the speeds are greyed out.
+  // (Eleven v4) has no speed setting: it always speaks at its own pace, so the speeds are greyed
+  // out while it's the voice speaking (not once Azure or the laptop has taken over from it).
   voiceControlsHtml(id, options, mood = '') {
-    const fixed = Speech.engine === 'eleven';
+    const fixed = typeof ElevenVoice !== 'undefined' && ElevenVoice.active();
     const rate = (r, label) => `<button ${settingsChoice(!fixed && Math.abs(Speech.rate - r) < 0.01)} data-act="rate" data-val="${r}"${fixed ? ' disabled' : ''}>${label}</button>`;
     const step = (direction, label) => {
       const title = label + ' voice' + (Speech.engine === 'eleven' ? ' (plays its sample)' : '');

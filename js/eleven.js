@@ -80,14 +80,19 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
 
   /* What went wrong, in words, from an ElevenLabs error answer. */
   async problem(r) {
-    let why = '';
-    try { const j = await r.clone().json(); why = j?.detail?.status || ''; } catch { /* not JSON */ }
+    let why = '', said = '';
+    try {
+      const d = (await r.clone().json())?.detail;
+      why = d?.status || '';
+      said = String(d?.message || (Array.isArray(d) && d[0]?.msg) || '').slice(0, 160);
+    } catch { /* not JSON */ }
     if (why === 'quota_exceeded') return 'This month’s ElevenLabs allowance has run out.';
     if (why === 'missing_permissions') return 'That key isn’t allowed to do this: in ElevenLabs, let it use Text to Speech and read Voices.';
     if (why === 'detected_unusual_activity') return 'ElevenLabs has paused free use on this account.';
     if (r.status === 401 || r.status === 403) return 'ElevenLabs didn’t accept that key.';
     if (r.status === 429) return 'Too many requests at once.';
-    return `ElevenLabs answered ${r.status}.`;
+    // Anything else (such as a setting the model doesn't accept): show ElevenLabs' own reason.
+    return `ElevenLabs answered ${r.status}${said ? `: ${said}` : '.'}`;
   },
 
   /* Fetch the list of voices. This also checks the key works. */
