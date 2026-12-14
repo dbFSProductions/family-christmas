@@ -96,6 +96,8 @@ jobs:
         with:
           ref: ${{ steps.check.outputs.head_ref }}
           fetch-depth: 0
+          # No GitHub key left in the folder Agy works in: the push step adds it.
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         if: steps.check.outputs.proceed == 'true'
@@ -133,8 +135,7 @@ jobs:
             "permissions": {
               "allow": [
                 "write_file(*)",
-                "command(regex:^node tests/[a-zA-Z0-9._-]+\\.(js|mjs)$)",
-                "command(regex:^git (status|diff|log)(\\s|$))"
+                "command(regex:^node tests/[a-zA-Z0-9._-]+\\.(js|mjs)$)"
               ],
               "deny": [
                 "write_file(.github/workflows/*)",
@@ -156,10 +157,17 @@ jobs:
           TRIGGER_COMMENT: ${{ github.event.comment.body }}
         run: |
           mkdir -p .pr-context
+          # The repository is public, so anyone can comment: Agy only sees comments
+          # and reviews from people with write access and the review bots.
+          BOTS='["claude","claude[bot]","github-actions","github-actions[bot]","chatgpt-codex-connector","chatgpt-codex-connector[bot]"]'
           gh pr view "$PR_NUMBER" -R "$GITHUB_REPOSITORY" \
             --json number,title,body,author,baseRefName,headRefName,headRefOid,files,reviews,comments \
+            | jq --argjson bots "$BOTS" '
+                def trusted: (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR")) or ((.author.login // "") as $l | $bots | index($l));
+                .comments |= map(select(trusted)) | .reviews |= map(select(trusted))' \
             > .pr-context/pr.json
-          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/comments" --paginate \
+          gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/comments?per_page=100" --paginate \
+            | jq -s --argjson bots "$BOTS" 'add // [] | map(select((.author_association | IN("OWNER","MEMBER","COLLABORATOR")) or (.user.login as $l | $bots | index($l))))' \
             > .pr-context/review-comments.json
           gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > .pr-context/diff.patch
           printf '%s\n' "$TRIGGER_COMMENT" > .pr-context/trigger-comment.txt
@@ -186,11 +194,15 @@ jobs:
           - Never skip, remove or weaken a test just to get a green tick.
           - If game files (\`js/\`, \`css/\`, \`data/\`, \`index.html\`) are changed, confirm \`APP_VERSION\` in \`js/common.js\` and every \`?v=\` in \`index.html\` and \`3d-test.html\` still match (only raise the number if this PR hasn't already bumped it ahead of \`main\`).
           - The game is already served on http://localhost:8080 and Playwright is installed. Run each test as its own command (for example \`node tests/versions.js\` and \`node tests/family.js\`, without \`&&\` chaining) to confirm your fix passes.
-          - Do NOT run \`git commit\` or \`git push\` — this workflow will commit, push your changes to \`${HEAD_REF}\`, and trigger GitHub's full "Run tests" check automatically.
+          - You can't use git (\`.pr-context/diff.patch\` shows the pull request's changes). This workflow will commit, push your changes to \`${HEAD_REF}\`, and trigger GitHub's full "Run tests" check automatically.
+          - Don't change \`.github/\`, \`CLAUDE.md\`, \`GEMINI.md\` or \`AGENTS.md\`: changes there are undone before pushing.
           - Write your final reply in plain language for Finbar (a product manager with no coding background), starting with \`## Gemini fix\`: say what you changed and which tests you ran and passed.
           EOF
           )
 
+          # Agy can't reach the git history or settings, so nothing it writes can
+          # change how the fix is committed and pushed (hooks, remotes, keys).
+          mv .git "$RUNNER_TEMP/pr.git"
           set +e
           agy -p "$PROMPT" \
             --model "$MODEL" \
@@ -200,6 +212,8 @@ jobs:
             2> "${OUT_DIR}/stderr.log"
           EXIT_CODE=$?
           set -e
+          rm -rf .git
+          mv "$RUNNER_TEMP/pr.git" .git
 
           STATUS=""
           ERROR_MSG=""
@@ -251,17 +265,24 @@ jobs:
           set -euo pipefail
           OUT_DIR="${RUNNER_TEMP}/gemini-fix-artifacts"
 
-          # Clean up temporary context and guard against any workflow edits.
+          # Clean up temporary context, and undo any change to the workflows or
+          # the rules files (Agy isn't allowed to change them).
           rm -rf .pr-context
-          git checkout -- .github/workflows/ 2>/dev/null || true
-          git clean -fd -- .github/workflows/ 2>/dev/null || true
+          PROTECTED=(.github CLAUDE.md GEMINI.md AGENTS.md)
+          if [ -n "$(git status --porcelain -- "${PROTECTED[@]}")" ]; then
+            git checkout -- "${PROTECTED[@]}" 2>/dev/null || true
+            git clean -fd -- "${PROTECTED[@]}" 2>/dev/null || true
+            printf '\n\n_Agy changed the workflows or the rules files; those changes were undone._\n' >> "${OUT_DIR}/summary.md"
+          fi
 
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "Gemini (Antigravity)"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add -A
-            git commit -m "Apply /agy fix for PR #${PR_NUMBER} [agy-fix]"
-            git push origin "HEAD:refs/heads/${HEAD_REF}"
+            git -c core.hooksPath=/dev/null commit -m "Apply /agy fix for PR #${PR_NUMBER} [agy-fix]"
+            git -c core.hooksPath=/dev/null \
+              -c http.https://github.com/.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+              push origin "HEAD:refs/heads/${HEAD_REF}"
             SHA=$(git rev-parse --short HEAD)
 
             # A push with GITHUB_TOKEN does not fire pull_request workflows, so

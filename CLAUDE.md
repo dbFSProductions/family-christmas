@@ -16,6 +16,12 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
   a clear bug or failing test to fix, comment `/agy fix ...` with the exact
   instruction and Gemini will edit the branch, run tests, and push the fix
   (capped at 2 automatic fixes per PR).
+  - If the fix needs a decision Finbar would make (a look, a rule, a
+    trade-off), ask the advisor, not Finbar, then put its decision in the
+    `/agy fix` instruction and tell Finbar it was the advisor's call.
+  - Afterwards, Claude reviews Agy's fix: read the change and run the tests.
+    **Nobody reviews their own fix:** don't ask Gemini (`/agy`) to review
+    Agy's fix, and Claude's own fixes go to Gemini.
 - **Codex, only occasionally:** its tokens are scarce. Comment `@codex review`
   only when Finbar asks, or for a big or risky change (the voice Worker, scoring
   or game rules, the GitHub workflows), at most once per PR, and tell Finbar you

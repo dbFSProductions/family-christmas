@@ -43,6 +43,16 @@ const speechStub = () => {
   };
   const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
+  const landing = await page({ width: 375, height: 700 });
+  await landing.goto(BASE);
+  check(await landing.evaluate(() =>
+    !!document.querySelector('#goHost') && !!document.querySelector('#goJoin') &&
+    document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+    document.querySelector('.ver').getBoundingClientRect().bottom <= window.innerHeight + 1
+  ), 'landing screen shows TV and player choices and fits a phone screen');
+  await shot(landing, 'phone-landing');
+  await landing.close();
+
   const tv = await page();
   await tv.goto(`${BASE}?host&local&code=TEST`);
   await waitFor(() => tv.evaluate(() => Host.netStatus === 'ready'));
@@ -50,7 +60,13 @@ const speechStub = () => {
   for (const name of ['Gran', 'Ben', 'Auntie Sue', 'Grandad', 'Lily', 'Tom', 'Uncle Bob', 'Mia']) {
     const p = await page({ width: 375, height: 700 });
     await p.goto(`${BASE}?join=TEST&local`);
-    if (!phones.length) await shot(p, 'phone-join');
+    if (!phones.length) {
+      check(await p.evaluate(() =>
+        !!document.querySelector('.phone-entry #joinForm') &&
+        document.documentElement.scrollWidth <= window.innerWidth + 1
+      ), 'phone join screen uses entry layout and fits a phone width');
+      await shot(p, 'phone-join');
+    }
     await p.fill('#nameIn', name);
     await p.click('.pbig[type=submit]');
     phones.push(p);
