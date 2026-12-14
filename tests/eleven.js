@@ -70,7 +70,8 @@ function wav() {
   await sleep(500);
   let sent = ttsCalls(before);
   check(sent.length && sent.every(c => c.url.endsWith('/text-to-speech/gb1')) && sent.some(c => c.body.includes('This is my voice.')), 'picking a voice speaks with it through ElevenLabs');
-  check(JSON.parse(sent[0].body).model_id === 'eleven_multilingual_v2', 'it uses the Multilingual v2 model (reads years properly)');
+  check(JSON.parse(sent[0].body).model_id === 'eleven_v4_turbo', 'it uses the Eleven v4 Turbo model');
+  check(!('speed' in JSON.parse(sent[0].body).voice_settings), 'and sends no speed (Eleven v4 has none)');
   check(await tv.evaluate(() => window.__said.length === 0), 'the laptop voice stays quiet while ElevenLabs works');
 
   // ▶ plays the next voice's free sample, not a paid one.
@@ -80,20 +81,25 @@ function wav() {
   check(await tv.evaluate(() => ElevenVoice.settings.voice === 'us1'), '▶ moves to the next voice');
   check(calls.slice(before).some(c => c.url.endsWith('rachel.wav')) && !ttsCalls(before).length, '▶ plays the voice’s own sample, using none of the allowance');
 
-  // Mood and speed.
+  // Mood, and the speeds greyed out (ElevenLabs always speaks at its own pace).
   before = calls.length;
   await tv.selectOption('#elevenMoodPick', 'wild');
   await sleep(500);
   sent = ttsCalls(before);
   check(sent.length && JSON.parse(sent[0].body).voice_settings.stability === 0.05, '"Over the top" mood sends a low stability');
-  before = calls.length;
+  check(await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-act=rate]')]; return b.length === 4 && b.every(x => x.disabled && x.getAttribute('aria-pressed') === 'false'); }),
+    'with ElevenLabs the four speeds are greyed out');
+  check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs always speaks at its own normal speed')), '...with a note saying why');
+  check(!sent.length || !('speed' in JSON.parse(sent[0].body).voice_settings), 'no speed is sent with a mood either');
+  // Back on the laptop voice, the speeds work again.
+  await tv.click('[data-act=engine][data-val=browser]');
+  await sleep(200);
+  check(await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-act=rate]')]; return b.length === 4 && b.every(x => !x.disabled) && !document.body.innerText.includes('ElevenLabs always speaks'); }),
+    'with the laptop voice the speeds can be chosen again');
   await tv.click('[data-act=rate][data-val="1.3"]');
-  await sleep(500);
-  sent = ttsCalls(before);
-  check(sent.length && JSON.parse(sent[0].body).voice_settings.speed === 1.2, '🎤 Game show asks for ElevenLabs’ top speed (1.2)');
-  await tv.click('[data-act=rate][data-val="0.8"]');
+  check(await tv.evaluate(() => Speech.rate === 1.3), '...and Game show still sets the speed');
+  await tv.click('[data-act=engine][data-val=eleven]');
   await sleep(300);
-  check(await tv.evaluate(() => ElevenVoice.speed() === 0.87), '🐢 Slower is 0.87');
 
   // No "..." is sent (ElevenLabs reads it as an "err"), and phrases come one at a time with a pause.
   let from = calls.length;

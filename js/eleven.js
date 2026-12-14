@@ -9,10 +9,10 @@
  * takes over, so the game never goes silent.
  */
 const ELEVEN_API = 'https://api.elevenlabs.io/v1';
-// Multilingual v2: the cheaper Flash model reads numbers badly (ElevenLabs' own
-// example: "one thousand thousand dollars"), and the quiz is full of years.
-// Flash ('eleven_flash_v2_5') would make the allowance go twice as far.
-const ELEVEN_MODEL = 'eleven_multilingual_v2';
+// Eleven v4 Turbo: it reads years properly (the older Flash model didn't, and the quiz
+// is full of years) at half the price per character of v4 or Multilingual v2.
+// Eleven v4 has no speed setting, so none is sent. The Worker uses the same model.
+const ELEVEN_MODEL = 'eleven_v4_turbo';
 // "Mood" here is how steady the voice is: lower is more expressive (and more unhinged).
 const ELEVEN_MOODS = [
   { id: 'calm', label: 'Calm', stability: 0.75 },
@@ -123,20 +123,18 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     return this.ok;
   },
 
-  /* ElevenLabs only goes from 0.7× to 1.2×; our "Normal" (0.92) is its 1×. */
-  speed() { return Math.min(1.2, Math.max(0.7, Math.round(Speech.rate / 0.92 * 100) / 100)); },
-
   fetchAudio(text) {
     this.ensure();
     const mood = this.mood();
-    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${mood.stability}|${this.speed()}|${text}`;
+    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${mood.stability}|${text}`;
     // With a family pass the Worker adds the key and the model; it just needs the words.
+    // No speed: Eleven v4 has none, so ElevenLabs always speaks at its own pace.
     if (this.viaFamily()) {
       return this.cached(key, signal => fetch(`${Family.url()}/eleven/speak/${encodeURIComponent(this.settings.voice)}`, {
         signal,
         method: 'POST',
         headers: { ...Family.headers(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, stability: mood.stability, speed: this.speed() }),
+        body: JSON.stringify({ text, stability: mood.stability }),
       }), r => this.problem(r));
     }
     return this.cached(key, signal => fetch(`${ELEVEN_API}/text-to-speech/${encodeURIComponent(this.settings.voice)}`, {
@@ -146,7 +144,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
       body: JSON.stringify({
         text,
         model_id: ELEVEN_MODEL,
-        voice_settings: { stability: mood.stability, similarity_boost: 0.75, speed: this.speed() },
+        voice_settings: { stability: mood.stability, similarity_boost: 0.75 },
       }),
     }), r => this.problem(r));
   },

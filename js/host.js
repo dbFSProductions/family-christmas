@@ -732,9 +732,11 @@ const Host = {
     return this.laptopVoiceHtml();
   },
 
-  // All three providers share the same picker, preview and speed controls.
+  // All three providers share the same picker, preview and speed controls. ElevenLabs
+  // (Eleven v4) has no speed setting: it always speaks at its own pace, so the speeds are greyed out.
   voiceControlsHtml(id, options, mood = '') {
-    const rate = (r, label) => `<button ${settingsChoice(Math.abs(Speech.rate - r) < 0.01)} data-act="rate" data-val="${r}">${label}</button>`;
+    const fixed = Speech.engine === 'eleven';
+    const rate = (r, label) => `<button ${settingsChoice(!fixed && Math.abs(Speech.rate - r) < 0.01)} data-act="rate" data-val="${r}"${fixed ? ' disabled' : ''}>${label}</button>`;
     const step = (direction, label) => {
       const title = label + ' voice' + (Speech.engine === 'eleven' ? ' (plays its sample)' : '');
       return `<button class="btn" data-act="voiceStep" data-val="${direction}" aria-label="${title}" title="${title}">${lobbyIcon(direction < 0 ? 'prev' : 'next')}</button>`;
@@ -755,7 +757,8 @@ const Host = {
         <div class="voice-options">
           ${rate(0.8, 'Slower')}${rate(0.92, 'Normal')}${rate(1.05, 'Faster')}${rate(1.3, 'Game show')}
         </div>
-      </div>`;
+      </div>
+      ${fixed ? '<div class="voice-note">ElevenLabs always speaks at its own normal speed.</div>' : ''}`;
   },
 
   /* Where the voices come from: this laptop, Azure (js/azure.js) or ElevenLabs (js/eleven.js). */

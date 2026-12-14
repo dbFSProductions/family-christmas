@@ -747,3 +747,6 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
   font-weight: 700; text-align: center; opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none;
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
+
+/* Settings: "ElevenLabs always speaks at its own normal speed" under the greyed-out speeds. */
+.voice-note { color: var(--muted); font-size: .9em; margin: .35em 0 0 6.1em; }
