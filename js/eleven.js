@@ -135,7 +135,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
   fetchAudio(line) {
     this.ensure();
     const { tag } = this.mood();
-    const text = tag ? `${tag} ${line}` : line;
+    const text = tag && line.trim() ? `${tag} ${line}` : line; // never a tag on its own
     const key = `${this.settings.voice}|${ELEVEN_MODEL}|${text}`;
     // With a family pass the Worker adds the key and the model; it just needs the words.
     // No speed: Eleven v4 has none, so ElevenLabs always speaks at its own pace.

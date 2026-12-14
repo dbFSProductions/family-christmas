@@ -116,6 +116,10 @@ function wav() {
   await waitFor(() => Promise.resolve(ttsCalls(from).length >= 3), 10000);
   const words = ttsCalls(from).map(c => JSON.parse(c.body).text);
   check(words.join('|') === '[shouting excitedly] Word 1.|[shouting excitedly] Gobbledygook.|[shouting excitedly] What does it mean?', `a list of phrases is read one phrase at a time (${words.join('|')})`);
+  from = calls.length;
+  await tv.evaluate(() => ElevenVoice.fetchAudio(' ').catch(() => {}));
+  await sleep(300);
+  check(ttsCalls(from).every(c => !JSON.parse(c.body).text.includes('[')), 'a blank line never sends the mood tag on its own');
   await tv.evaluate(() => Speech.stop());
 
   // Reload: remembered.
