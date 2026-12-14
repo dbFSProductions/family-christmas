@@ -50,6 +50,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(fits, 'TV menu still fits with the new game tile');
   await tv.evaluate(() => { window.__said = []; Speech.say = t => window.__said.push(t); });
   await tv.click('[data-act=startGame][data-val=snakes]');
+  await tv.click('[data-act=rulesReady]');   // the voice is off: "How to play" first
   const id = n => tv.evaluate(n => Host.players.find(p => p.name === n).pid, n);
   const G = (fn, arg) => tv.evaluate(fn, arg);
   const phase = () => G(() => Host.game.phase);

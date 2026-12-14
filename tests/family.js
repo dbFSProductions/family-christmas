@@ -79,7 +79,7 @@ function wav() {
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a family pass?" button');
-  check(await tv.evaluate(() => document.title === 'Fin’s Family Games — TV' && theFamilyTitle() === 'Fin’s Family Games'), 'with no pass it\'s Fin’s Family Games (and no "the" when the TV says it)');
+  check(await tv.evaluate(() => document.title === 'Christmas Family Games — TV' && theFamilyTitle() === 'the Christmas Family Games'), 'with no pass it\'s the Christmas Family Games');
 
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=${WORKER}`);
   check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=passSignIn]')?.textContent.includes('Got a family pass?')), 'with a Worker and no pass: the TV asks "Got a family pass? Sign in"');
@@ -91,7 +91,7 @@ function wav() {
   await tv.fill('#famPass', 'wrong-pass');
   await tv.click('#familyForm [type=submit]');
   check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('wasn’t accepted'))), 'a wrong pass says so');
-  check(await tv.evaluate(() => !Family.on() && document.title.startsWith('Fin’s')), 'and changes nothing');
+  check(await tv.evaluate(() => !Family.on() && document.title.startsWith('Christmas Family Games')), 'and changes nothing');
 
   let mark = calls.length;
   await tv.fill('#famPass', 'plum-lantern-crisp');
@@ -115,7 +115,7 @@ function wav() {
   await phone.goto(`${BASE}?join=FAMS&local`);
   await phone.evaluate(() => localStorage.removeItem('bdg-family-name'));
   await phone.goto(`${BASE}?join=FAMS&local`);
-  check(await phone.evaluate(() => document.title === 'Fin’s Family Games'), 'a phone that hasn\'t joined yet doesn\'t know');
+  check(await phone.evaluate(() => document.title === 'Christmas Family Games'), 'a phone that hasn\'t joined yet doesn\'t know');
   await phone.fill('#nameIn', 'Gran');
   await phone.click('.pbig[type=submit]');
   check(await waitFor(() => phone.evaluate(() => document.title === 'Smith Family Games')), 'once joined, the phone says Smith Family Games');
@@ -230,10 +230,10 @@ function wav() {
   await tv.click('#hostHeader [data-act=settings]');
   await tv.click('[data-act=familyOut]');
   await tv.click('[data-dlg="1"]');
-  check(await waitFor(() => tv.evaluate(() => !Family.on() && document.title === 'Fin’s Family Games — TV' && !!document.querySelector('#familyForm'))), 'signing out goes back to Fin’s Family Games');
+  check(await waitFor(() => tv.evaluate(() => !Family.on() && document.title === 'Christmas Family Games — TV' && !!document.querySelector('#familyForm'))), 'signing out goes back to Christmas Family Games');
   check(await tv.evaluate(() => Speech.engine === 'browser' && !localStorage.getItem('bdg-family')), '... with the laptop\'s voice, and the pass forgotten');
   await tv.evaluate(async () => { window.__answer(); await window.__refreshed; await new Promise(r => setTimeout(r, 100)); });
-  check(await tv.evaluate(() => !Family.name && !localStorage.getItem('bdg-family-name') && document.title === 'Fin’s Family Games — TV'),
+  check(await tv.evaluate(() => !Family.name && !localStorage.getItem('bdg-family-name') && document.title === 'Christmas Family Games — TV'),
     'the old pass\'s answer, arriving after signing out, doesn\'t bring the Smiths\' name back');
 
   await browser.close();
