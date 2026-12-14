@@ -377,6 +377,7 @@ const Host = {
       const act = el.dataset.act;
       const val = el.dataset.val;
       switch (act) {
+        case 'region': if (TRIVIA_REGIONS.some(r => r.id === val)) store.set('bdg-region', val); this.update(); return;
         case 'speech': Speech.mode = val; store.set('bdg-speech', val); if (val !== 'off') Speech.say('Speech is on.', { force: true }); this.update(); return;
         case 'remove': this.removePlayer(val); return;
         case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
@@ -705,6 +706,18 @@ const Host = {
     }).join('');
   },
 
+  /* Which questions suit the family: UK, worldwide, or worldwide plus Catalan ones (data/trivia-regions.js). */
+  regionHtml() {
+    const now = triviaRegion();
+    const tip = { uk: 'All the questions, including the very British ones',
+      world: 'Leaves out the very British questions', cat: 'Leaves out the very British questions and adds Catalan ones' };
+    return `
+      <div class="regionbox" role="group" aria-label="Questions for">
+        <span>Questions for</span>${TRIVIA_REGIONS.map(r =>
+          `<button ${settingsChoice(now === r.id)} data-act="region" data-val="${r.id}" title="${tip[r.id]}">${esc(r.label)}</button>`).join('')}
+      </div>`;
+  },
+
   settingsHtml() {
     const mode = (value, label, icon) => `
       <button ${settingsChoice(Speech.mode === value)} data-act="speech" data-val="${value}">
@@ -713,6 +726,7 @@ const Host = {
     return `
       <div class="settings-title">
         <h2>${lobbyIcon('sliders')} Settings</h2>
+        ${this.regionHtml()}
         <button class="btn gold" data-act="settings">✓ Done</button>
       </div>
       ${this.familyHtml()}
