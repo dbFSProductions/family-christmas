@@ -1,6 +1,6 @@
 {
-  "name": "Fin’s Family Games",
-  "short_name": "Fin’s Games",
+  "name": "Christmas Family Games",
+  "short_name": "Christmas Games",
   "description": "Family party games: play on your phone, watch on the TV.",
   "start_url": "./?join",
   "scope": "./",
