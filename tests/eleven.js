@@ -86,7 +86,9 @@ function wav() {
   await tv.selectOption('#elevenMoodPick', 'wild');
   await sleep(500);
   sent = ttsCalls(before);
-  check(sent.length && JSON.parse(sent[0].body).voice_settings.stability === 0.05, '"Over the top" mood sends a low stability');
+  check(sent.length && JSON.parse(sent[0].body).text.startsWith('[shouting excitedly] Welcome to'), 'the [shouting excitedly] mood puts that tag before the line sent to ElevenLabs: ' + (sent[0] && JSON.parse(sent[0].body).text));
+  check(sent.length && JSON.parse(sent[0].body).voice_settings.stability === 0.5, '... and the stability stays at 0.5');
+  check(await tv.evaluate(() => [...document.querySelectorAll('#elevenMoodPick option')].map(o => o.textContent).join('|') === 'Normal (no tag)|[calmly]|[excited]|[shouting excitedly]'), 'the moods are named after their tags');
   check(await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-act=rate]')]; return b.length === 4 && b.every(x => x.disabled && x.getAttribute('aria-pressed') === 'false'); }),
     'with ElevenLabs the four speeds are greyed out');
   check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs always speaks at its own normal speed')), '...with a note saying why');

@@ -126,10 +126,12 @@ function wav() {
 
   // The family switches to ElevenLabs, and its allowance runs out partway through the day.
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
-  await tv.evaluate(() => Speech.setEngine('eleven'));
+  await tv.evaluate(() => { Speech.setEngine('eleven'); ElevenVoice.ensure(); ElevenVoice.setMood('wild'); });
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Which famous river flows through London and past the Houses of Parliament?'));
   check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Which famous river'))), 'over the ElevenLabs limit: the same question is read by Azure straight away');
+  check(said(mark, 'eleven').some(c => c.body.includes('[shouting excitedly] Which famous river')) && !said(mark, 'azure').some(c => c.body.includes('[')),
+    '... the ElevenLabs mood tag went only to ElevenLabs, never to Azure');
   check(said(mark, 'eleven').length === 1, '... after one try of ElevenLabs');
   check((await noticeText()).includes('ElevenLabs voices used up') && (await noticeText()).includes('Azure'), 'the TV shows that Azure has taken over: ' + await noticeText());
   await tv.evaluate(() => { window.__notices = 0; const n = Host.notice.bind(Host); Host.notice = t => { window.__notices++; n(t); }; });

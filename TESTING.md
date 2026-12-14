@@ -60,11 +60,11 @@ browser and what was on screen.
 - [ ] Choose **🗣️ Rules & scores**, then play a few turns of the board game: the TV says whose turn it is, the rules and the scores, but **not the questions**; the other phones say "Read this out to …".
 - [ ] 🤥 Bluff: each new word is read a phrase at a time with a clear pause: "Word 1." … the word … "What does it mean?" … "Make up a convincing definition."
 - [ ] 🧠 Music Quiz — buzz in: the rules are read out **in full** before the first question appears (no cut-off, no odd noise at the end).
-- [ ] ElevenLabs voice: start the board game and listen to the opening lines: no "err" or "aoah" between sentences. (If it still happens, note which **Mood** is chosen: *Lively* and *Over the top* are less steady by design.)
+- [ ] ElevenLabs voice: start the board game and listen to the opening lines: no "err" or "aoah" between sentences. (If it still happens, note which **Mood** is chosen.)
 - [ ] On the TV menu, open the **Voice** list. It lists the laptop's English voices. Pick one, and it says "Hello! This is my voice." **▶ Test**, **🐢 Slower** and **Faster** all work. Reload the TV page: the choice is remembered.
 - [ ] Try the same in **Edge** if the TV laptop has it: the "(Natural)" voices should sound much better.
 - [ ] **☁️ Azure:** press **☁️ Azure**, paste your key and region, and press **Save**. It says "Connected" and lists English voices; pick one and press **▶ Test**. Play a few quiz questions: the Azure voice reads them. Reload the TV page: still connected. Unplug the internet briefly and press **🔊 Read again** during a question: the laptop voice reads it and the menu says Azure stopped working.
-- [ ] **🎙️ ElevenLabs:** press **🎙️ ElevenLabs**, paste your API key and press **Save**. It says "Connected" and lists voices; press **▶** a few times (each plays the voice's own sample) and **🔊 Test**. Try **Mood ▸ Over the top**. Play a few quiz questions: the ElevenLabs voice reads them. Reload the TV page: still connected.
+- [ ] **🎙️ ElevenLabs:** press **🎙️ ElevenLabs**, paste your API key and press **Save**. It says "Connected" and lists voices; press **▶** a few times (each plays the voice's own sample) and **🔊 Test**. Try **Mood ▸ [calmly]** and **Mood ▸ [shouting excitedly]**: they should sound clearly different, and the voice should never say the words in brackets. Play a few quiz questions: the ElevenLabs voice reads them. Reload the TV page: still connected.
 
 Set **🔊 Questions + answers** on the TV menu, then:
 

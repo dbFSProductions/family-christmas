@@ -13,13 +13,17 @@ const ELEVEN_API = 'https://api.elevenlabs.io/v1';
 // is full of years) at half the price per character of v4 or Multilingual v2.
 // Eleven v4 has no speed setting, so none is sent. The Worker uses the same model.
 const ELEVEN_MODEL = 'eleven_v4_turbo';
-// "Mood" here is how steady the voice is: lower is more expressive (and more unhinged).
+// "Mood" is an ElevenLabs audio tag: a stage direction in square brackets that the voice
+// acts out rather than reads. It's added only to what goes to ElevenLabs, never to the
+// Azure or laptop voices. (Eleven v4 hardly changes with "stability", so that stays at 0.5.)
+// The ids are the old ones, so a mood chosen before is kept.
 const ELEVEN_MOODS = [
-  { id: 'calm', label: 'Calm', stability: 0.75 },
-  { id: '', label: 'Normal', stability: 0.5 },
-  { id: 'lively', label: 'Lively', stability: 0.3 },
-  { id: 'wild', label: 'Over the top', stability: 0.05 },
+  { id: '', label: 'Normal (no tag)', tag: '' },
+  { id: 'calm', label: '[calmly]', tag: '[calmly]' },
+  { id: 'lively', label: '[excited]', tag: '[excited]' },
+  { id: 'wild', label: '[shouting excitedly]', tag: '[shouting excitedly]' },
 ];
+const ELEVEN_STABILITY = 0.5;
 
 const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
   storeKey: 'bdg-eleven', // settings: { key, voice, mood }; voices: [{ name (the voice id), label, preview }]
@@ -76,7 +80,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     this.settings.mood = mood;
     store.set(this.storeKey, this.settings);
   },
-  mood() { return ELEVEN_MOODS.find(m => m.id === (this.settings?.mood || '')) || ELEVEN_MOODS[1]; },
+  mood() { return ELEVEN_MOODS.find(m => m.id === (this.settings?.mood || '')) || ELEVEN_MOODS[0]; },
 
   /* What went wrong, in words, from an ElevenLabs error answer. */
   async problem(r) {
@@ -128,10 +132,11 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     return this.ok;
   },
 
-  fetchAudio(text) {
+  fetchAudio(line) {
     this.ensure();
-    const mood = this.mood();
-    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${mood.stability}|${text}`;
+    const { tag } = this.mood();
+    const text = tag ? `${tag} ${line}` : line;
+    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${text}`;
     // With a family pass the Worker adds the key and the model; it just needs the words.
     // No speed: Eleven v4 has none, so ElevenLabs always speaks at its own pace.
     if (this.viaFamily()) {
@@ -139,7 +144,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
         signal,
         method: 'POST',
         headers: { ...Family.headers(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, stability: mood.stability }),
+        body: JSON.stringify({ text, stability: ELEVEN_STABILITY }),
       }), r => this.problem(r));
     }
     return this.cached(key, signal => fetch(`${ELEVEN_API}/text-to-speech/${encodeURIComponent(this.settings.voice)}`, {
@@ -149,7 +154,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
       body: JSON.stringify({
         text,
         model_id: ELEVEN_MODEL,
-        voice_settings: { stability: mood.stability, similarity_boost: 0.75 },
+        voice_settings: { stability: ELEVEN_STABILITY, similarity_boost: 0.75 },
       }),
     }), r => this.problem(r));
   },

@@ -899,7 +899,7 @@ const Host = {
     return `
       ${this.voiceControlsHtml('elevenVoicePick', opts || `<option>${esc(E.settings.voice || '')}</option>`, `
         <label for="elevenMoodPick">Mood</label>
-        <select id="elevenMoodPick" title="Lower is more expressive">
+        <select id="elevenMoodPick" title="An ElevenLabs stage direction, added before every line">
           ${ELEVEN_MOODS.map(m => `<option value="${m.id}" ${m.id === mood ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}
         </select>`)}
       ${this.cloudStatusHtml(E)}`;
