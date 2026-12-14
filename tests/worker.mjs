@@ -119,6 +119,11 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   check((await call('/azure/voices')).status === 200 && upstream.at(-1).url.endsWith('/voices/list'), 'the Azure voice list is passed on');
   check((await call('/eleven/voices')).status === 200 && upstream.at(-1).url === 'https://api.elevenlabs.io/v1/voices', 'the ElevenLabs voice list is passed on');
   check((await call('/eleven/../v1/user')).status === 404, 'anything else is refused');
+  // A mood is an audio tag at the start of the line: passed on to ElevenLabs exactly, and counted.
+  const env3 = { ...env, FAMILIES: JSON.stringify([{ name: 'Tags', pass: 'tags-pass-1' }]) };
+  r = await worker.fetch(new Request(W + '/eleven/speak/abc123', { method: 'POST', body: JSON.stringify({ text: '[shouting excitedly] Roll the dice!', stability: 0.5 }), headers: { 'X-Family-Pass': 'tags-pass-1' } }), env3);
+  check(r.status === 200 && JSON.parse(upstream.at(-1).init.body).text === '[shouting excitedly] Roll the dice!' && r.headers.get('X-Used') === '35',
+    'a mood tag reaches ElevenLabs unchanged, and its characters count towards the allowance');
   check((await call('/eleven/speak/abc/../../user', { method: 'POST', body: '{}' })).status === 404, '... including other ElevenLabs paths');
   check((await call('/eleven/history')).status === 404, '... such as the account\'s history');
 

@@ -71,6 +71,7 @@ function wav() {
   let sent = ttsCalls(before);
   check(sent.length && sent.every(c => c.url.endsWith('/text-to-speech/gb1')) && sent.some(c => c.body.includes('This is my voice.')), 'picking a voice speaks with it through ElevenLabs');
   check(JSON.parse(sent[0].body).model_id === 'eleven_v4_turbo', 'it uses the Eleven v4 Turbo model');
+  check(sent.every(c => !JSON.parse(c.body).text.includes('[')) && sent.some(c => /^[^\[]*This is my voice\./.test(JSON.parse(c.body).text)), 'with the Normal mood the line is sent exactly as it is, with no tag');
   check(!('speed' in JSON.parse(sent[0].body).voice_settings), 'and sends no speed (Eleven v4 has none)');
   check(await tv.evaluate(() => window.__said.length === 0), 'the laptop voice stays quiet while ElevenLabs works');
 
@@ -104,16 +105,17 @@ function wav() {
   await sleep(300);
 
   // No "..." is sent (ElevenLabs reads it as an "err"), and phrases come one at a time with a pause.
+  // The [shouting excitedly] mood chosen above is still on, so each line starts with its tag.
   let from = calls.length;
   await tv.evaluate(() => Speech.say('Triv Purs, the board game! Roll the dice... then choose where to go.'));
   await waitFor(() => Promise.resolve(ttsCalls(from).length >= 1));
   const one = ttsCalls(from).map(c => JSON.parse(c.body).text);
-  check(one.length === 1 && !one[0].includes('...') && one[0] === 'Triv Purs, the board game! Roll the dice, then choose where to go.', `no "..." sent to ElevenLabs (${one[0]})`);
+  check(one.length === 1 && !one[0].includes('...') && one[0] === '[shouting excitedly] Triv Purs, the board game! Roll the dice, then choose where to go.', `no "..." sent to ElevenLabs (${one[0]})`);
   from = calls.length;
   await tv.evaluate(() => Speech.say(['Word 1.', 'Gobbledygook.', 'What does it mean?'], { gap: 900 }));
   await waitFor(() => Promise.resolve(ttsCalls(from).length >= 3), 10000);
   const words = ttsCalls(from).map(c => JSON.parse(c.body).text);
-  check(words.join('|') === 'Word 1.|Gobbledygook.|What does it mean?', `a list of phrases is read one phrase at a time (${words.join('|')})`);
+  check(words.join('|') === '[shouting excitedly] Word 1.|[shouting excitedly] Gobbledygook.|[shouting excitedly] What does it mean?', `a list of phrases is read one phrase at a time (${words.join('|')})`);
   await tv.evaluate(() => Speech.stop());
 
   // Reload: remembered.
