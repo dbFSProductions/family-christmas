@@ -1,5 +1,5 @@
-# A review from Gemini (Google), only when asked: comment "@gemini-cli /review"
-# (or just "@gemini-cli") on a pull request. Runs on GitHub's computers, not
+# A review from Gemini (Google), only when asked: comment "/agy" on a pull
+# request ("@gemini-cli" still works too). Runs on GitHub's computers, not
 # your laptop, using Antigravity CLI (agy) with Gemini 4 Hydrogen.
 #
 # Needs a repository secret called GEMINI_API_KEY (from Google AI Studio).
@@ -18,9 +18,14 @@ jobs:
     name: Gemini's review
     if: |
       github.event.issue.pull_request &&
-      github.event.sender.type == 'User' &&
-      startsWith(github.event.comment.body, '@gemini-cli') &&
-      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)
+      (
+        (github.event.sender.type == 'User' && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) ||
+        github.event.sender.login == 'claude[bot]'
+      ) &&
+      (
+        (startsWith(github.event.comment.body, '/agy') && !startsWith(github.event.comment.body, '/agy fix')) ||
+        startsWith(github.event.comment.body, '@gemini-cli')
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -31,7 +36,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      # 👀 on the "@gemini-cli" comment, so you can see Gemini has started.
+      # 👀 on the "/agy" comment, so you can see Gemini has started.
       - name: Show Gemini has started
         env:
           GH_TOKEN: ${{ github.token }}
