@@ -293,7 +293,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   .pbtns.grid { grid-auto-rows: minmax(110px, 1fr); gap: 10px; }
   .pbtn { font-size: 1em; }
 }
-/* ---------- Cheeses (Triv Purs) ---------- */
+/* ---------- Slices of cake (Triv Purs; the class names still say cheese) ---------- */
 .cheese { flex: none; display: block; overflow: visible; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); }
 .cheese .cheese-rim { fill: #f5bb3d; stroke: #fff0bc; stroke-width: 3; }
 .cheese .cheese-hub { fill: #fff0bc; stroke: #b87926; stroke-width: 2; }
