@@ -32,27 +32,69 @@ function lobbyIcon(name) {
 }
 
 const GAME_LIST = [
-  { id: 'cake-quick',   title: '🍰 Trivial Pursuit Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', make: h => new CakeGame(h, 3),
+  { id: 'cake-quick',   title: '🍰 Trivial Pursuit Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', rules: ["Roll the dice on your phone, then choose where to go.", "Answer the question right and you roll again.", "Answer right on a cake square to win its slice of cake.", "With 3 slices, head for the market square in the middle and answer the final question to win."],
+    make: h => new CakeGame(h, 3),
     card: { art: 'village', title: 'Trivial Pursuit Board Game', desc: 'Win 3 or 6 cake slices, then face the final question.', btn: 'Quick', wide: true } },
-  { id: 'cake',         title: '🍰 Trivial Pursuit Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
-  { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3),
+  { id: 'cake',         title: '🍰 Trivial Pursuit Board Game — full',  desc: 'The same, but you need all 6 cake slices. A long game: 1½ hours or more.', rules: ["Roll the dice on your phone, then choose where to go.", "Answer the question right and you roll again.", "Answer right on a cake square to win its slice of cake.", "With all 6 slices, head for the market square in the middle and answer the final question to win."],
+    make: h => new CakeGame(h, 6), card: { btn: 'Full' } },
+  { id: 'trivia-quick', title: '🎓 Triv Purs Questions Only — quick', desc: 'Pick from 4: right +2. 6 points in a category wins its 🧀. First to 3 🧀 wins.', rules: ["Take turns to choose a category.", "Everyone answers on their phone, picking from 4 answers.", "A right answer scores 2 points in that category. 6 points wins its 🧀.", "The first to win 3 🧀 wins the game."],
+    make: h => new TriviaGame(h, 3),
     card: { art: 'quiz', title: 'Triv Purs Questions Only', desc: 'Score 6 points in a category to win a cheese.', btn: 'Quick', wide: true } },
-  { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
-  { id: 'trivia-hard',  title: '🧠 Triv Purs Questions Only — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', make: h => new TriviaGame(h, 3, true), card: { btn: 'Buzz in' } },
-  { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', make: h => new BluffGame(h, 5),
+  { id: 'trivia-full',  title: '🎓 Triv Purs Questions Only — full',  desc: 'Same rules, but you need all 6 🧀 to win. A longer game.', rules: ["Take turns to choose a category.", "Everyone answers on their phone, picking from 4 answers.", "A right answer scores 2 points in that category. 6 points wins its 🧀.", "The first to win all 6 🧀 wins the game."],
+    make: h => new TriviaGame(h, 6), card: { btn: 'Full' } },
+  { id: 'trivia-hard',  title: '🧠 Triv Purs Questions Only — buzz in', desc: 'Answers hidden. Buzz, then the first letter: +3 right, −1 wrong. First to 3 🧀 wins.', rules: ["Take turns to choose a category. The answers are hidden.", "Know it? Buzz, then give the first letter: right is +3.", "Wrong or too slow: −1, and you sit out that question.", "If nobody gets it, the rest pick from the 4 answers for +1.", "6 points in a category wins its 🧀. First to win 3 🧀 wins."],
+    make: h => new TriviaGame(h, 3, true), card: { btn: 'Buzz in' } },
+  { id: 'bluff-5',      title: '🤥 Bluff — 5 words',        desc: 'Fake meanings for odd words: fool the family. Most points after 5 words wins.', rules: ["The TV shows an odd word hardly anyone knows.", "Everyone makes up a meaning on their phone. Make it convincing!", "Then vote for the meaning you think is real.", "+2 for spotting the real one, and +1 for everyone you fool.", "Most points after 5 words wins."],
+    make: h => new BluffGame(h, 5),
     card: { art: 'bluff', title: 'Bluff', desc: 'Make up convincing definitions and fool the family.', btn: '5 words', wide: true } },
-  { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
-  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', make: h => new MusicQuizGame(h, 16),
+  { id: 'bluff-8',      title: '🤥 Bluff — 8 words',        desc: 'The same, but over 8 words. Most points wins.', rules: ["The TV shows an odd word hardly anyone knows.", "Everyone makes up a meaning on their phone. Make it convincing!", "Then vote for the meaning you think is real.", "+2 for spotting the real one, and +1 for everyone you fool.", "Most points after 8 words wins."],
+    make: h => new BluffGame(h, 8), card: { btn: '8 words' } },
+  { id: 'musicquiz',    title: '🎤 Music Quiz',              desc: '16 questions, 60s–2000s. Pick from 4 answers: right +1. Highest score wins.', rules: ["16 questions about songs from the 1960s to the 2000s.", "Everyone answers on their phone, picking from 4 answers.", "A right answer is +1. The highest score wins."],
+    make: h => new MusicQuizGame(h, 16),
     card: { art: 'music-quiz', title: 'Music Quiz', desc: '16 questions from the 1960s to the 2000s.', btn: 'Pick from 4' } },
-  { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
-  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', make: h => new BrothersGame(h, 10),
+  { id: 'musicquiz-hard', title: '🧠 Music Quiz — buzz in',  desc: '16 questions, answers hidden. Buzz: +3 right, −1 wrong. Highest score wins.', rules: ["16 questions about songs from the 1960s to the 2000s. The answers are hidden.", "Know it? Buzz, then give the first letter: right is +3.", "Wrong or too slow: −1, and you sit out that question.", "If nobody gets it, everyone else picks from the 4 answers for +1.", "The highest score wins."],
+    make: h => new MusicQuizGame(h, 16, true), card: { btn: 'Buzz in' } },
+  { id: 'brothers',     title: '👬 Brothers Not Brothers',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', rules: ["10 bands. Are they really related?", "For each band, answer on your phone: related, not related, or only some of them.", "A right answer is +1. The highest score wins."],
+    make: h => new BrothersGame(h, 10),
     card: { art: 'brothers', title: 'Brothers Not Brothers', desc: 'Are they really related?', btn: 'Start' } },
-  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', make: h => new SnakesGame(h, 1),
+  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "The first piece to the finish wins. Roll too many and you bounce back."],
+    make: h => new SnakesGame(h, 1),
     card: { art: 'snakes', title: 'Snakes & Questions', desc: 'Race to the top with one piece or both.', btn: 'Quick', wide: true } },
-  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
+  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "Get both your pieces to the finish to win. Roll too many and you bounce back."],
+    make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h),
     card: { art: 'jukebox', title: 'Name That Tune', desc: 'Guess songs from your own music collection.', btn: 'Play', wide: true } },
 ];
+
+/* "How to play": shown before a game when the voice is off (Host.chooseGame).
+   Ready, on the TV or any phone, starts the game itself. */
+class RulesCard {
+  constructor(host, def) {
+    this.h = host;
+    this.def = def;
+    this.over = false;
+  }
+  onAction(actor, action) {
+    if (action === 'rulesReady') this.h.startGame(this.def.id);
+  }
+  renderHost() {
+    return `<div class="rules-card">
+        <div class="winner">How to play</div>
+        <div class="stage-sub rules-game">${esc(this.def.title)}</div>
+        <ul class="rules-list">${this.def.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        <button class="btn primary rules-go" data-act="rulesReady" data-primary>Ready: start the game ▶</button>
+        <div class="stage-sub muted">Or press Ready on any phone.</div>
+      </div>`;
+  }
+  viewFor() {
+    return {
+      kind: 'message', head: '📖 How to play',
+      html: true,
+      text: `<ul class="rules-list">${this.def.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`,
+      buttons: [{ label: 'Ready: start the game', action: 'rulesReady', style: 'good' }],
+    };
+  }
+}
 
 const Host = {
   code: null,
@@ -198,7 +240,7 @@ const Host = {
   /* ------------------------- Actions ------------------------- */
   onAction(actor, action, value) {
     if (action === 'startGame') {
-      if (!this.game) this.startGame(value);
+      if (!this.game) this.chooseGame(value);
       return;
     }
     if (action === 'menu') {
@@ -212,6 +254,21 @@ const Host = {
     // Let everyone see the answer (and hear it read out) before a phone can move things on.
     if (action === 'next' && !actor.host && this.game?.revealedAt && Date.now() - this.game.revealedAt < 3000) return;
     this.game?.onAction(actor, action, value);
+  },
+
+  /* A game picked from the menu (on the TV or a phone). With the voice off nobody
+     hears the rules, so they're shown first, on the TV and the phones, until someone
+     presses Ready. Play again skips them: everyone has just played. */
+  chooseGame(id) {
+    const def = GAME_LIST.find(g => g.id === id);
+    if (!def) return;
+    if (Speech.mode !== 'off' || !def.rules) { this.startGame(id); return; }
+    this.settingsOpen = false;
+    Speech.stop();
+    this.game?.destroy?.();
+    this.game = new RulesCard(this, def);
+    this.game.listId = id;
+    this.update();
   },
 
   startGame(id) {
@@ -326,7 +383,7 @@ const Host = {
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
         case 'menu':
-          if (this.game && !this.game.over && !(await Dialog.confirm('Stop this game and go back to the menu?', 'Stop the game'))) return;
+          if (this.game && !this.game.over && !(this.game instanceof RulesCard) && !(await Dialog.confirm('Stop this game and go back to the menu?', 'Stop the game'))) return;
           this.endGame(); return;
         case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
         case 'voiceStep': this.stepVoice(+val); return;

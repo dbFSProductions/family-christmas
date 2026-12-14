@@ -195,6 +195,7 @@ const noWebGL = () => {
   await join(ctx2, 'FLAT', ['Grandad', 'Auntie Sue', 'Christopher-John', 'Nan', 'Wwwwwwwwwwwwwwww', 'Lily-Rose Smith', 'Ben', 'Granny Pat']);
   await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 8));
   await tv2.click('[data-act=startGame][data-val=cake]');
+  await tv2.click('[data-act=rulesReady]');   // the voice is off: "How to play" first
   check(await waitFor(() => tv2.evaluate(() => Board3D.state === 'failed'), 20000), 'no WebGL: the 3D board gives up');
   check(await waitFor(() => tv2.evaluate(() => !!document.querySelector('.cb-flat'))), '…and the flat board is drawn instead');
   await tv2.evaluate(() => { Host.game.nextDice = [4]; });
@@ -253,11 +254,11 @@ const noWebGL = () => {
     await sleep(300);
     return G4(() => Dice3D.cv?.classList.contains('on'));
   };
-  await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
+  await G4(() => { Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); });
   await waitFor(() => G4(() => Board3D.ready && Dice3D.ready), 20000);
   check(await rollNow(), 'restart test: the first game shows the 3D dice');
   await G4(() => Host.onAction(HOST_ACTOR, 'menu'));
-  await G4(() => Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'));
+  await G4(() => { Host.onAction(HOST_ACTOR, 'startGame', 'cake-quick'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); });
   // On a slow computer (like GitHub's) each step here can take seconds, and the dice's own
   // timers would end the roll before the checks below. So this roll keeps tumbling until the
   // test lands it, and has no safety timer.
@@ -330,12 +331,12 @@ const noWebGL = () => {
 
   // The Music Quiz waits for its rules to be read out before the first question.
   await tv5.evaluate(() => { window.__busy = true; Speech.busy = () => window.__busy; });
-  await tv5.evaluate(() => Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz-hard'));
+  await tv5.evaluate(() => { Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz-hard'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); });
   await sleep(4500);
   check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (buzz in): no question while the rules are still being read');
   await tv5.evaluate(() => { window.__busy = false; });
   check(await waitFor(() => tv5.evaluate(() => Host.game.phase !== 'intro'), 2000), '…and the first question follows once they finish');
-  await tv5.evaluate(() => { window.__busy = true; Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); });
+  await tv5.evaluate(() => { window.__busy = true; Host.onAction(HOST_ACTOR, 'menu'); Host.onAction(HOST_ACTOR, 'startGame', 'musicquiz'); if (Host.game instanceof RulesCard) Host.onAction(HOST_ACTOR, 'rulesReady'); });
   await sleep(4500);
   check(await tv5.evaluate(() => Host.game.phase === 'intro'), 'Music Quiz (pick from 4): no question while the rules are still being read');
   await tv5.evaluate(() => { window.__busy = false; });

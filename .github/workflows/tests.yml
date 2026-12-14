@@ -62,7 +62,7 @@ jobs:
           echo "::group::versions"
           node tests/versions.js || failed="$failed versions"
           echo "::endgroup::"
-          for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes; do
+          for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard; do
             echo "::group::$t"
             node tests/$t.js || failed="$failed $t"
             echo "::endgroup::"

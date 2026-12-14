@@ -747,3 +747,11 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
   font-weight: 700; text-align: center; opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none;
 }
 #notice.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; cursor: pointer; }
+
+/* "How to play", before a game when the voice is off (RulesCard in js/host.js). */
+.rules-card { max-width: 48em; margin: .6em auto 0; text-align: center; }
+.rules-card .rules-game { color: var(--text); }
+.rules-list { text-align: left; font-size: 1.35em; line-height: 1.4; margin: 0 auto 1em; padding-left: 1.2em; }
+.rules-list li { margin-bottom: .35em; }
+.rules-go { font-size: 1.4em; padding: .6em 1.4em; margin-bottom: .8em; }
+.bigmsg .rules-list { font-size: .95em; margin: .4em 0 0; color: var(--text); }
