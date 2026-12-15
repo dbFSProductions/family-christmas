@@ -1,4 +1,4 @@
-// Brothers Not Brothers: plays a whole game with two phones in ?local mode.
+// Brothers… or not Brothers?: plays a whole game with two phones in ?local mode.
 // Run: python3 -m http.server 8080 (in this folder), then node tests/brothers.js [screenshot-folder]
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:8080/index.html';
@@ -55,7 +55,7 @@ const speechStub = () => {
   const [gran, ben] = phones;
 
   await tv.click('[data-act=startGame][data-val=brothers]');
-  check(await tv.evaluate(() => Host.game instanceof BrothersGame && document.body.innerText.includes('Brothers Not Brothers')), 'the game starts with its intro');
+  check(await tv.evaluate(() => Host.game instanceof BrothersGame && document.body.innerText.includes('Brothers… or not Brothers?')), 'the game starts with its intro');
   await shot(tv, 'bnb-intro');
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'the first band comes up after the intro');
 
@@ -70,6 +70,13 @@ const speechStub = () => {
     if (round === 0) {
       check(tiles === q.opts.length, `the TV shows ${q.opts.length} answers for ${q.band} (${q.opts.join(' / ')})`);
       check(await waitFor(() => tv.evaluate(() => __said.some(s => s.includes(Host.game.q.band)))), 'the TV reads out the band');
+      // The laptop's voice pauses at "...", so it says "Brothers", then "or not brothers?".
+      check(await tv.evaluate(() => { const w = Host.game.q.word, i = __said.findIndex(s => s.endsWith(`. ${BrothersGame.cap(w)}`) || s === BrothersGame.cap(w));
+        return i >= 0 && __said[i + 1] === `or not ${w}?`; }), 'and asks "Brothers... or not brothers?"');
+      // ElevenLabs gets a comma for the pause ("Brothers, or not brothers?"), Azure a "...".
+      check(await tv.evaluate(() => { const w = Host.game.q.word, c = Speech.chunks(`Number 1. ${Host.game.q.band}. ${BrothersGame.cap(w)}... or not ${w}?`);
+        return ElevenVoice.join(c).endsWith(`${BrothersGame.cap(w)}, or not ${w}?`) && AzureVoice.join(c).endsWith(`${BrothersGame.cap(w)} ... or not ${w}?`); }),
+        'ElevenLabs is sent "Brothers, or not brothers?" and Azure "Brothers ... or not brothers?"');
     }
     for (const p of phones) await waitFor(() => p.evaluate(n => document.querySelectorAll('[data-opt]').length === n, q.opts.length));
     if (q.opts.length === 3 && !shot3) { await shot(tv, 'bnb-question-3'); await shot(gran, 'bnb-phone-question'); shot3 = true; }
@@ -89,13 +96,13 @@ const speechStub = () => {
     await tv.click('[data-act=next]');
   }
   check(await tv.evaluate(() => MusicQuizGame.prototype.winName() === 'the Music Quiz'), 'the Music Quiz still says "wins the Music Quiz"');
-  check(await tv.evaluate(() => !document.querySelector('.answers.bnb-three') || Host.game.q.opts.length === 3), 'only Brothers Not Brothers lays 3 answers out in a row');
+  check(await tv.evaluate(() => !document.querySelector('.answers.bnb-three') || Host.game.q.opts.length === 3), 'only Brothers… or not Brothers? lays 3 answers out in a row');
   check(new Set(bands).size === 10, 'ten different bands in one game');
   check(sawThree || sawTwo, `groups get 3 buttons, pairs get 2 (saw 3: ${sawThree}, saw 2: ${sawTwo})`);
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'over')), 'the game ends after 10 bands');
   const scores = await tv.evaluate(() => Object.fromEntries(Host.players.map(p => [p.name, Host.game.scores[p.pid] || 0])));
   check(scores.Gran === 10 && scores.Ben === 0, `Gran got them all right, Ben none (${JSON.stringify(scores)})`);
-  check(await waitFor(() => tv.evaluate(() => __said.some(s => s.includes('Gran wins Brothers Not Brothers'))), 25000), 'the TV announces the winner');
+  check(await waitFor(() => tv.evaluate(() => __said.some(s => s.includes('Gran wins Brothers or not Brothers!'))), 25000), 'the TV announces the winner');
   await shot(tv, 'bnb-over');
 
   // Songs: a band on the hit list plays one of its hits; one that isn't plays nothing.
