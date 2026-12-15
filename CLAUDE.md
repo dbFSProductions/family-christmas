@@ -34,6 +34,8 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 - One focused change per pull request. If a request covers several unrelated
   things, say so and suggest splitting it.
 - **Never merge.** Finbar always merges. Don't enable auto-merge either.
+- **Never type a version number.** `APP_VERSION` stays `'dev'` and every `?v=`
+  stays `?v=dev`; GitHub numbers each version when it's merged (see `AGENTS.md`).
 
 ### Tests before opening a PR
 Run the tests and report what passed and what failed (with the failing lines).
@@ -43,7 +45,7 @@ If you skip any, say which and why.
 python3 -m http.server 8080 &          # serve this folder; stop it afterwards
 export FONTCONFIG_FILE=$PWD/tests/fonts.conf   # same font as on GitHub
 node tests/worker.mjs
-node tests/versions.js                 # ?v= numbers in index.html match APP_VERSION
+node tests/versions.js                 # the version stays 'dev'; stamping it works
 for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
   node tests/$t.js || echo "FAILED: $t"
 done

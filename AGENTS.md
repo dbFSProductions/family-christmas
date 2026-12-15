@@ -15,10 +15,11 @@ When you're asked to make a change:
 - **One focused change per pull request.** If a request covers several
   unrelated things, say so and suggest splitting it.
 - **Never merge,** and don't enable auto-merge. Finbar always merges.
-- **Changing the game itself** (anything in `js/`, `css/`, `data/` or
-  `index.html`): raise the number in `APP_VERSION` (`js/common.js`) and every
-  `?v=` in `index.html` and `3d-test.html` to match. `tests/versions.js` checks
-  this.
+- **Don't touch the version number.** `APP_VERSION` (`js/common.js`) stays
+  `'dev'` and every `?v=` in `index.html` and `3d-test.html` stays `?v=dev`.
+  GitHub puts the next number in by itself when a change is merged
+  (`.github/workflows/publish.yml`), so pull requests never clash over it.
+  `tests/versions.js` checks this.
 - **Run the tests before opening the pull request,** as listed in `CLAUDE.md`
   under "Tests before opening a PR". If your environment can't run them (they
   need Node, Playwright and Chromium), say so in the pull request and rely on
