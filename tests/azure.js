@@ -39,6 +39,7 @@ function wav() {
         { ShortName: 'en-GB-SoniaNeural', LocalName: 'Sonia', Locale: 'en-GB', Gender: 'Female' },
         { ShortName: 'en-GB-RyanNeural', LocalName: 'Ryan', Locale: 'en-GB', Gender: 'Male', StyleList: ['cheerful', 'chat'] },
         { ShortName: 'en-US-JennyNeural', LocalName: 'Jenny', Locale: 'en-US', Gender: 'Female' },
+        { ShortName: 'en-US-Ava:DragonHDLatestNeural', LocalName: 'Ava', Locale: 'en-US', Gender: 'Female' },
         { ShortName: 'fr-FR-DeniseNeural', LocalName: 'Denise', Locale: 'fr-FR', Gender: 'Female' },
       ]) });
     }
@@ -59,7 +60,7 @@ function wav() {
   await tv.fill('#azKey', 'GOODKEY');
   await tv.click('#azureForm [type=submit]');
   check(await waitFor(() => tv.evaluate(() => !!document.querySelector('#azureVoicePick'))), 'a working key shows the Azure voice list');
-  check(await tv.evaluate(() => document.querySelectorAll('#azureVoicePick option').length === 3), 'only English voices are listed');
+  check(await tv.evaluate(() => document.querySelectorAll('#azureVoicePick option').length === 4), 'only English voices are listed (with your own key, the HD ones and the rest)');
   check(await tv.evaluate(() => JSON.parse(localStorage.getItem('bdg-azure')).region === 'uksouth'), 'region tidied to "uksouth" and saved on this laptop');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-azure.png` });
   const before = calls.length;

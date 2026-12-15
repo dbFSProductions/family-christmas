@@ -18,10 +18,11 @@ When you're asked to make a change:
 - **Clashes with `main` are settled automatically** after each merge (the
   "Update pull requests" workflow, `.github/workflows/update-prs.yml`), which
   then comments on your pull request. Check what it pushed before you carry on.
-- **Changing the game itself** (anything in `js/`, `css/`, `data/` or
-  `index.html`): raise the number in `APP_VERSION` (`js/common.js`) and every
-  `?v=` in `index.html` and `3d-test.html` to match. `tests/versions.js` checks
-  this.
+- **Don't touch the version number.** `APP_VERSION` (`js/common.js`) stays
+  `'dev'` and every `?v=` in `index.html` and `3d-test.html` stays `?v=dev`.
+  GitHub puts the next number in by itself when a change is merged
+  (`.github/workflows/publish.yml`), so pull requests never clash over it.
+  `tests/versions.js` checks this.
 - **Run the tests before opening the pull request,** as listed in `CLAUDE.md`
   under "Tests before opening a PR". If your environment can't run them (they
   need Node, Playwright and Chromium), say so in the pull request and rely on
@@ -40,6 +41,26 @@ When you're asked to make a change:
   the same way you review Claude's, and posts a comment starting "Claude's
   review". Treat its findings as you would a reviewer's: check each against the
   code, fix the real ones, and say why if you disagree.
+
+## Working alongside other agents
+
+Claude, Gemini (Agy) and Codex all work on this repo, often at the same time.
+Two open pull requests that change the same lines **conflict**, and one of them
+has to be updated before Finbar can merge it. To keep that rare and quick:
+
+- **Stay in your area.** Unless Finbar says otherwise, Agy (Gemini) does how the
+  games look (boards, cards, colours, `css/`, the game screens), and Claude does
+  settings, voices, vouchers and the voice Worker (`worker/`). If a job needs
+  files in the other area, say so in the pull request.
+- **Check the open pull requests before you start.** List them
+  (`gh api repos/{owner}/{repo}/pulls?state=open`). If one already changes the
+  files you need, tell Finbar.
+- **"Update PR N from main"** (or GitHub saying "This branch has conflicts"):
+  merge the latest `main` into your branch (no rebase, no force-push). Keep both
+  sides' changes. The version stays `dev`. Run the tests again, push, and tell Finbar in plain language what
+  clashed and how you settled it. If both sides changed the same thing in
+  different ways (not just the version), ask Finbar which to keep.
+- **Keep pull requests small and short-lived,** so there's less to clash with.
 
 ## Review guidelines
 
