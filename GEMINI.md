@@ -16,6 +16,9 @@ one difference: **name your branch `gemini/<something>`** (not `codex/`). In sho
 - Run the tests listed in `CLAUDE.md` ("Tests before opening a PR") and say in
   the pull request, in plain language, what changed and which tests passed,
   failed or weren't run. Never skip, remove or weaken a test.
+- Follow "Working alongside other agents" in `AGENTS.md`: your area is how the
+  games look; check the open pull requests before you start; when asked to
+  update a pull request from `main`, merge it in (the version stays `dev`).
 
 Claude reviews every `gemini/` pull request automatically when it's opened, and
 posts a comment starting "Claude's review". Check each finding against the code,

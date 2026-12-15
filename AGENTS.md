@@ -39,6 +39,26 @@ When you're asked to make a change:
   review". Treat its findings as you would a reviewer's: check each against the
   code, fix the real ones, and say why if you disagree.
 
+## Working alongside other agents
+
+Claude, Gemini (Agy) and Codex all work on this repo, often at the same time.
+Two open pull requests that change the same lines **conflict**, and one of them
+has to be updated before Finbar can merge it. To keep that rare and quick:
+
+- **Stay in your area.** Unless Finbar says otherwise, Agy (Gemini) does how the
+  games look (boards, cards, colours, `css/`, the game screens), and Claude does
+  settings, voices, vouchers and the voice Worker (`worker/`). If a job needs
+  files in the other area, say so in the pull request.
+- **Check the open pull requests before you start.** List them
+  (`gh api repos/{owner}/{repo}/pulls?state=open`). If one already changes the
+  files you need, tell Finbar.
+- **"Update PR N from main"** (or GitHub saying "This branch has conflicts"):
+  merge the latest `main` into your branch (no rebase, no force-push). Keep both
+  sides' changes. The version stays `dev`. Run the tests again, push, and tell Finbar in plain language what
+  clashed and how you settled it. If both sides changed the same thing in
+  different ways (not just the version), ask Finbar which to keep.
+- **Keep pull requests small and short-lived,** so there's less to clash with.
+
 ## Review guidelines
 
 - Flag real bugs only, each with a concrete failure scenario: what the user

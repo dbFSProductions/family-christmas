@@ -36,6 +36,10 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 - **Never merge.** Finbar always merges. Don't enable auto-merge either.
 - **Never type a version number.** `APP_VERSION` stays `'dev'` and every `?v=`
   stays `?v=dev`; GitHub numbers each version when it's merged (see `AGENTS.md`).
+- **Other agents work here too.** Follow "Working alongside other agents" in
+  `AGENTS.md`: your area is settings, voices, vouchers and the voice Worker;
+  check the open pull requests before you start; when Finbar says "update PR N
+  from main", merge `main` in (the version stays `dev`).
 
 ### Tests before opening a PR
 Run the tests and report what passed and what failed (with the failing lines).
