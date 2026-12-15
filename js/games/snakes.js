@@ -411,42 +411,49 @@ class SnakesGame {
   pieceHtml(pid, i, extra = '') {
     const p = this.h.player(pid);
     if (!p) return '';
-    const t = TOKENS[p.token % TOKENS.length];
+    const idx = ((p.token || 0) % TOKENS.length + TOKENS.length) % TOKENS.length;
+    const t = TOKENS[idx];
     const turn = pid === this.turnPid && this.phase !== 'over';
     const moving = turn && this.move && this.move.i === i && ['moving', 'slide'].includes(this.phase);
     // A counter standing on the board: its shadow, and the token itself, which lifts off when it jumps.
-    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" title="${esc(p.name)} ${i + 1}"><span class="sl-shadow"></span><span class="sl-token" style="background-color:${t.color}">${t.emoji}<b>${i + 1}</b></span></span>`;
+    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" title="${esc(p.name)} ${i + 1}"><span class="sl-shadow"></span><span class="sl-token sl-token-art" style="--tok-col:${t.color}"><img class="sl-tok-art" src="icons/lobby/player-${idx}.webp" alt="${t.emoji}"><b>${i + 1}</b></span></span>`;
   }
 
   tileSvg(type) {
     const S = {
-      start: '<svg class="sl-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 27V7l15 5.5L8 18" fill="#ffe58f" stroke="#22442a" stroke-width="2" stroke-linejoin="round"/><rect x="6" y="5" width="3.5" height="23" rx="1.7" fill="#fff7d1" stroke="#22442a" stroke-width="1.5"/></svg>',
-      end: '<svg class="sl-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 24h22l-2-12-5.5 4.5L16 8l-3.5 8.5L7 12z" fill="#fff7d1" stroke="#6b4400" stroke-width="1.8" stroke-linejoin="round"/><rect x="5" y="24" width="22" height="3.5" rx="1.5" fill="#ffd166" stroke="#6b4400" stroke-width="1.5"/><circle cx="16" cy="6.5" r="2" fill="#fff"/><circle cx="6.5" cy="10.5" r="1.7" fill="#fff"/><circle cx="25.5" cy="10.5" r="1.7" fill="#fff"/></svg>',
-      again: '<svg class="sl-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M24 12a9 9 0 1 0 1.5 8.5" fill="none" stroke="#1b3350" stroke-width="3.2" stroke-linecap="round"/><path d="M25.5 6.5v7h-7" fill="none" stroke="#1b3350" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15.5" cy="16" r="2.2" fill="#d64541"/></svg>',
-      safe: '<svg class="sl-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4L6 8.2v7.2c0 6.2 4.3 11.4 10 13.1 5.7-1.7 10-6.9 10-13.1V8.2L16 4z" fill="#dce7ee" stroke="#263845" stroke-width="2" stroke-linejoin="round"/><path d="M16 7.5l-6.5 2.7v5c0 4.5 2.8 8.3 6.5 9.8 3.7-1.5 6.5-5.3 6.5-9.8v-5L16 7.5z" fill="#81c784" opacity=".85"/><path d="M12.5 16l2.5 2.5 4.8-5" fill="none" stroke="#1b3b24" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      snake: '<svg class="sl-ico sl-ico-sub" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v11m0 0l-4-4m4 4l4-4" fill="none" stroke="#ff9aa2" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-      ladder: '<svg class="sl-ico sl-ico-sub" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V8m0 0l-4 4m4-4l4 4" fill="none" stroke="#ffe08a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      start: '<svg class="sl-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M9 30V7l18 6.5L9 20.5" fill="#ffe58f" stroke="#143d24" stroke-width="2.2" stroke-linejoin="round"/><rect x="6.5" y="5" width="3.8" height="26" rx="1.9" fill="#fff9db" stroke="#143d24" stroke-width="1.8"/><circle cx="8.4" cy="5.2" r="2.4" fill="#ffd43b" stroke="#143d24" stroke-width="1.4"/></svg>',
+      end: '<svg class="sl-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M5 26h26l-2.6-14-6.4 5.4L18 7.5l-4 9.9-6.4-5.4Z" fill="#fffbeb" stroke="#7c4700" stroke-width="2" stroke-linejoin="round"/><rect x="5" y="26" width="26" height="4.2" rx="1.8" fill="#fbbf24" stroke="#7c4700" stroke-width="1.8"/><circle cx="18" cy="6.2" r="2.4" fill="#ef4444" stroke="#7c4700" stroke-width="1.2"/><circle cx="5.6" cy="11" r="2.1" fill="#38bdf8" stroke="#7c4700" stroke-width="1.2"/><circle cx="30.4" cy="11" r="2.1" fill="#4ade80" stroke="#7c4700" stroke-width="1.2"/></svg>',
+      again: '<svg class="sl-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M27.5 13.5a10 10 0 1 0 1.4 9.5" fill="none" stroke="#1b3350" stroke-width="3.6" stroke-linecap="round"/><path d="M29 7v7.8h-7.8" fill="none" stroke="#1b3350" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.8" cy="18" r="2.8" fill="#e11d48"/></svg>',
+      safe: '<svg class="sl-ico" viewBox="0 0 36 36" aria-hidden="true"><path d="M18 3.5L6 8.5v8.8c0 7.3 5.1 13.5 12 15.4 6.9-1.9 12-8.1 12-15.4V8.5L18 3.5Z" fill="#f1f7fc" stroke="#24384a" stroke-width="2.2" stroke-linejoin="round"/><path d="M18 7.2l-8.4 3.5v6.5c0 5.3 3.6 9.9 8.4 11.5 4.8-1.6 8.4-6.2 8.4-11.5v-6.5L18 7.2Z" fill="#63d185"/><path d="M13 18.2l3.4 3.4 6.6-7" fill="none" stroke="#133d20" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     };
     return S[type] || '';
   }
 
   squareHtml(n) {
     const s = this.sq(n), { c, row } = snakesCell(n);
-    let bg = '#253d5c', icon = '', label = '';
-    if (s.t === 'q') { const k = this.cat(s.cat); bg = k.color; icon = k.icon; }
-    else if (s.t === 'start') { bg = '#2e6b44'; icon = this.tileSvg('start'); label = 'Start'; }
-    else if (s.t === 'end') { bg = '#f7be38'; icon = this.tileSvg('end'); label = 'Finish'; }
-    else if (s.t === 'again') { bg = '#eef3f7'; icon = this.tileSvg('again'); label = 'Again'; }
-    else if (s.t === 'safe') { bg = '#5c7585'; icon = this.tileSvg('safe'); label = 'Safe'; }
-    else if (s.t === 'snake') { bg = '#4d2530'; icon = this.tileSvg('snake'); label = `→ ${s.to}`; }
-    else if (s.t === 'ladder') { bg = '#335932'; icon = this.tileSvg('ladder'); label = `→ ${s.to}`; }
-    const light = ['again', 'end', 'q'].includes(s.t) && !(s.t === 'q' && ['geo', 'sci'].includes(s.cat)) ? 'light' : '';
+    const CAT_GRADS = {
+      geo:   'linear-gradient(155deg,#4db8ff,#1d7de0)',
+      tv:    'linear-gradient(155deg,#ff6fa5,#de3574)',
+      hist:  'linear-gradient(155deg,#ffe266,#f2b01e)',
+      music: 'linear-gradient(155deg,#cf7af2,#933ec7)',
+      sci:   'linear-gradient(155deg,#56cf72,#299e49)',
+      sport: 'linear-gradient(155deg,#ffb43b,#ee740a)',
+    };
+    let bg = 'linear-gradient(155deg,#274060,#192b42)', icon = '', label = '', dest = '';
+    if (s.t === 'q') { const k = this.cat(s.cat); bg = CAT_GRADS[s.cat] || k.color; icon = k.icon; }
+    else if (s.t === 'start') { bg = 'linear-gradient(155deg,#1d6b43,#11472c)'; icon = this.tileSvg('start'); label = 'Start'; }
+    else if (s.t === 'end') { bg = 'linear-gradient(155deg,#fff199,#f5a300)'; icon = this.tileSvg('end'); label = 'Finish'; }
+    else if (s.t === 'again') { bg = 'linear-gradient(155deg,#ffffff,#e2eaf4)'; icon = this.tileSvg('again'); label = 'Again'; }
+    else if (s.t === 'safe') { bg = 'linear-gradient(155deg,#748ea6,#4b647c)'; icon = this.tileSvg('safe'); label = 'Safe'; }
+    else if (s.t === 'snake') { bg = 'linear-gradient(155deg,#6b1d36,#420f20)'; dest = `↓ ${s.to}`; }
+    else if (s.t === 'ladder') { bg = 'linear-gradient(155deg,#7c4d24,#4e2d12)'; dest = `↑ ${s.to}`; }
+    const light = ['again', 'end', 'q'].includes(s.t) && !(s.t === 'q' && ['geo', 'sci', 'music'].includes(s.cat)) ? 'light' : '';
     const alt = (c + row) % 2 === 1 ? 'alt' : '';
     return `<div class="sl-sq ${light} ${alt} t-${s.t}" data-sq="${n}" style="grid-column:${c + 1};grid-row:${row + 1};--sq-bg:${bg}">
-      <span class="n">${n}</span><span class="ic">${icon}</span>${label ? `<span class="lb">${label}</span>` : ''}</div>`;
+      <span class="n">${n}</span>${dest ? `<span class="dest">${dest}</span>` : ''}${icon ? `<span class="ic">${icon}</span>` : ''}${label ? `<span class="lb">${label}</span>` : ''}</div>`;
   }
 
-  /* Geometry for a snake's cubic Bezier curve in board-unit coordinates. */
+  /* Geometry for a snake's cubic Bezier curve in board-unit coordinates (used by piece slide animations). */
   snakeCurve(n, to, k) {
     const at = sq => { const { c, row } = snakesCell(sq); return [(c + 0.5) * k, row + 0.5]; };
     let [x1, y1] = at(n), [x2, y2] = at(to);
@@ -462,92 +469,56 @@ class SnakesGame {
     return { x1, y1, c1x, c1y, c2x, c2y, x2, y2, dx, dy, len, nx, ny };
   }
 
-  /* Snakes and ladders drawn over the board, in units of one square. */
+  /* Illustrated 3D snakes and wooden ladders drawn over the board, in units of one square. */
   overlaySvg() {
     const k = this.cellAspect || 1.6;
     const at = n => { const { c, row } = snakesCell(n); return [(c + 0.5) * k, row + 0.5]; };
-    const palettes = [
-      { id: 'coral', body: ['#ffb347', '#ef476f', '#9c2457'], head: ['#ff9b83', '#d93669'], belly: '#ffd166', stroke: '#70264c', dash: '1 11' },
-      { id: 'emerald', body: ['#a7f3d0', '#10b981', '#065f46'], head: ['#6ee7b7', '#059669'], belly: '#fef08a', stroke: '#064e3b', dash: '4 8' },
-      { id: 'amethyst', body: ['#e9d5ff', '#a855f7', '#581c87'], head: ['#d8b4fe', '#7e22ce'], belly: '#fde68a', stroke: '#3b0764', dash: '2 9' },
-      { id: 'turquoise', body: ['#99f6e4', '#06b6d4', '#164e63'], head: ['#67e8f9', '#0891b2'], belly: '#fef9c3', stroke: '#083344', dash: '5 7' },
-      { id: 'crimson', body: ['#fda4af', '#e11d48', '#881337'], head: ['#fb7185', '#be123c'], belly: '#fde047', stroke: '#4c0519', dash: '1 9' },
-    ];
-    let snakeIdx = 0;
-    let defs = `
-      <linearGradient id="slLadder" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#ffe7ad"/><stop offset=".45" stop-color="#c97d32"/><stop offset="1" stop-color="#703e19"/></linearGradient>
-      <linearGradient id="slRung" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff0c2"/><stop offset=".55" stop-color="#d68b3c"/><stop offset="1" stop-color="#874c1d"/></linearGradient>`;
-    // Light comes from the top left (as on the 3D dice), so everything casts a soft shadow
-    // down and to the right. The shadows are all drawn first, so none falls on a snake or ladder.
-    const SH = 'translate(.05 .09)';
-    let out = '', shadows = '';
+    // Per-snake sprite layout: headY/tailY anchor the head & tail on their squares,
+    // and wScale keeps each snake trim so neighbouring square icons stay clear.
+    const SNAKE_ART = {
+      16: { file: 'snake-coral.webp',   aspect: 184 / 428, flip: false, headY: 0.17, tailY: 0.92, wScale: 0.86, headPull: 0.16, tailPull: 0.20 },
+      26: { file: 'snake-gold.webp',    aspect: 242 / 428, flip: false, headY: 0.17, tailY: 0.92, wScale: 0.82, headPull: 0.18, tailPull: 0.22 },
+      37: { file: 'snake-purple.webp',  aspect: 265 / 428, flip: true,  headY: 0.17, tailY: 0.92, wScale: 0.60, headPull: 0.38, tailPull: 0.40 },
+      39: { file: 'snake-blue.webp',    aspect: 266 / 468, flip: false, headY: 0.14, tailY: 0.92, wScale: 0.56, headPull: 0.32, tailPull: 0.32 },
+      48: { file: 'snake-emerald.webp', aspect: 217 / 428, flip: true,  headY: 0.17, tailY: 0.92, wScale: 0.84, headPull: 0.18, tailPull: 0.22 },
+    };
+    let ladders = '', snakes = '';
     SNAKES_BOARD.forEach((s, n) => {
       if (!s || (s.t !== 'snake' && s.t !== 'ladder')) return;
+      const [x1, y1] = at(n), [x2, y2] = at(s.to);
+      const rawDx = x2 - x1, rawDy = y2 - y1, rawDist = Math.hypot(rawDx, rawDy) || 1;
+      const ux = rawDx / rawDist, uy = rawDy / rawDist;
       if (s.t === 'ladder') {
-        let [x1, y1] = at(n), [x2, y2] = at(s.to);
-        const ux = (x2 - x1) / Math.hypot(x2 - x1, y2 - y1), uy = (y2 - y1) / Math.hypot(x2 - x1, y2 - y1);
-        x1 += ux * 0.28; y1 += uy * 0.28; x2 -= ux * 0.28; y2 -= uy * 0.28;
-        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
-        const w = 0.12;
-        let rungs = '', pegs = '';
-        const count = Math.max(3, Math.round(len / 0.27));
-        for (let j = 1; j < count; j++) {
-          const t = j / count, cx = x1 + dx * t, cy = y1 + dy * t;
-          rungs += `<line class="rung-shadow" x1="${cx + nx * w}" y1="${cy + ny * w}" x2="${cx - nx * w}" y2="${cy - ny * w}"/>
-            <line class="rung" x1="${cx + nx * w}" y1="${cy + ny * w}" x2="${cx - nx * w}" y2="${cy - ny * w}"/>`;
-          pegs += `<circle class="peg" cx="${cx + nx * w}" cy="${cy + ny * w}" r=".022"/><circle class="peg" cx="${cx - nx * w}" cy="${cy - ny * w}" r=".022"/>`;
-        }
-        const rails = [1, -1].map(sg => `M${x1 + sg * nx * w},${y1 + sg * ny * w} L${x2 + sg * nx * w},${y2 + sg * ny * w}`).join(' ');
-        let rungPath = '';
-        for (let j = 1; j < count; j++) {
-          const t = j / count, cx = x1 + dx * t, cy = y1 + dy * t;
-          rungPath += `M${cx + nx * w},${cy + ny * w} L${cx - nx * w},${cy - ny * w} `;
-        }
-        shadows += `<g class="ladder-cast" transform="${SH}"><path class="soft" d="${rails}"/><path class="rails" d="${rails}"/><path class="rungs" d="${rungPath}"/></g>`;
-        out += `<g class="ladder">
-          <line class="rail-shadow" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
-          <line class="rail-shadow" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>
-          ${rungs}
-          <line class="rail" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
-          <line class="rail" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>
-          <line class="rail-hi" x1="${x1 + nx * w}" y1="${y1 + ny * w}" x2="${x2 + nx * w}" y2="${y2 + ny * w}"/>
-          <line class="rail-hi" x1="${x1 - nx * w}" y1="${y1 - ny * w}" x2="${x2 - nx * w}" y2="${y2 - ny * w}"/>
-          ${pegs}</g>`;
+        // Nudge up-left ladders slightly right so they never clip square numbers 4 and 7.
+        const sideNudge = rawDx < 0 ? 0.05 : 0;
+        const sx = x1 + ux * 0.16 + sideNudge, sy = y1 + uy * 0.16;
+        const ex = x2 - ux * 0.18 + sideNudge, ey = y2 - uy * 0.18;
+        const dx = ex - sx, dy = ey - sy, dist = Math.hypot(dx, dy);
+        const mx = (sx + ex) / 2, my = (sy + ey) / 2;
+        const deg = Math.atan2(dx, -dy) * 180 / Math.PI;
+        const tall = dist > 1.75;
+        const href = `icons/snakes/${tall ? 'ladder-tall.webp' : 'ladder-short.webp'}`;
+        const h = dist * 1.02;
+        const w = tall ? Math.min(0.42, h * (134 / 528)) : Math.min(0.38, h * (179 / 428));
+        ladders += `<g class="sl-art-ladder" transform="translate(${mx.toFixed(3)} ${my.toFixed(3)}) rotate(${deg.toFixed(2)})">
+          <image href="${href}" x="${(-w / 2).toFixed(3)}" y="${(-h / 2).toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" preserveAspectRatio="none"/>
+        </g>`;
       } else {
-        const pal = palettes[snakeIdx++ % palettes.length];
-        const gId = `slS_${n}`, hId = `slH_${n}`;
-        defs += `<linearGradient id="${gId}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${pal.body[0]}"/><stop offset=".5" stop-color="${pal.body[1]}"/><stop offset="1" stop-color="${pal.body[2]}"/></linearGradient>
-          <linearGradient id="${hId}" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="${pal.head[0]}"/><stop offset="1" stop-color="${pal.head[1]}"/></linearGradient>`;
-        const g = this.snakeCurve(n, s.to, k);
-        const d = `M${g.x1},${g.y1} C${g.c1x},${g.c1y} ${g.c2x},${g.c2y} ${g.x2},${g.y2}`;
-        const headAngle = Math.atan2(g.c1y - g.y1, g.c1x - g.x1) * 180 / Math.PI;
-        const tailAngle = Math.atan2(g.y2 - g.c2y, g.x2 - g.c2x) * 180 / Math.PI;
-        shadows += `<g class="snake-cast" transform="${SH}"><path class="soft" d="${d}"/><path class="core" d="${d}"/>
-          <ellipse cx="${g.x1}" cy="${g.y1}" rx=".15" ry=".13"/><ellipse class="soft" cx="${g.x1}" cy="${g.y1}" rx=".19" ry=".17"/></g>`;
-        // A round body: a dark outline, the colours, darker underneath, then highlights on top.
-        out += `<g class="snake">
-          <path class="shadow" d="${d}"/>
-          <path class="outline" d="${d}" style="stroke:${pal.stroke}"/>
-          <path class="body" d="${d}" style="stroke:url(#${gId})"/>
-          <path class="under" d="${d}" transform="translate(.012 .022)"/>
-          <path class="belly" d="${d}" style="stroke:${pal.belly};stroke-dasharray:${pal.dash}"/>
-          <path class="hi" d="${d}" transform="translate(-.01 -.022)"/>
-          <path class="gloss" d="${d}" transform="translate(-.016 -.034)"/>
-          <g class="snake-tail" transform="translate(${g.x2} ${g.y2}) rotate(${tailAngle}) scale(.22)">
-            <path d="M-.12 -.26 L.48 0 L-.12 .26 Z" fill="${pal.body[2]}" stroke="${pal.stroke}" stroke-width=".07" stroke-linejoin="round"/>
-          </g>
-          <g class="snake-head" transform="translate(${g.x1} ${g.y1}) rotate(${headAngle}) scale(.36)">
-            <path class="face" style="fill:url(#${hId});stroke:${pal.stroke}" d="M-.32 0 C-.32-.16-.22-.24-.1-.23 C-.01-.33.14-.31.2-.22 C.26-.18.29-.11.31-.08 C.41-.045.41.045.31.08 C.29.11.26.18.2.22 C.14.31-.01.33-.1.23 C-.22.24-.32.16-.32 0Z"/>
-            <path class="brow" style="stroke:${pal.stroke}" d="M-.08-.16 Q.01-.23.1-.16 M-.08.16 Q.01.23.1.16"/>
-            <circle class="eye-white" style="stroke:${pal.stroke}" cx=".035" cy="-.105" r=".08"/><circle class="eye-white" style="stroke:${pal.stroke}" cx=".035" cy=".105" r=".08"/>
-            <circle class="pupil" cx=".065" cy="-.105" r=".04"/><circle class="pupil" cx=".065" cy=".105" r=".04"/>
-            <circle class="eye-glint" cx=".078" cy="-.12" r=".014"/><circle class="eye-glint" cx=".078" cy=".09" r=".014"/>
-            <circle class="nostril" style="fill:${pal.stroke}" cx=".255" cy="-.035" r=".018"/><circle class="nostril" style="fill:${pal.stroke}" cx=".255" cy=".035" r=".018"/>
-            <path class="tongue" d="M.38 0 L.53 0 M.53 0 L.62-.068 M.53 0 L.62.068"/>
-          </g></g>`;
+        const spec = SNAKE_ART[n] || SNAKE_ART[16];
+        const sx = x1 + ux * spec.headPull, sy = y1 + uy * spec.headPull;
+        const ex = x2 - ux * spec.tailPull, ey = y2 - uy * spec.tailPull;
+        const dx = ex - sx, dy = ey - sy, dist = Math.hypot(dx, dy);
+        const deg = Math.atan2(-dx, dy) * 180 / Math.PI;
+        const span = spec.tailY - spec.headY;
+        const h = dist / span;
+        const w = h * spec.aspect * spec.wScale;
+        const flip = spec.flip ? ' scale(-1 1)' : '';
+        snakes += `<g class="sl-art-snake" transform="translate(${sx.toFixed(3)} ${sy.toFixed(3)}) rotate(${deg.toFixed(2)})${flip}">
+          <image href="icons/snakes/${spec.file}" x="${(-w / 2).toFixed(3)}" y="${(-spec.headY * h).toFixed(3)}" width="${w.toFixed(3)}" height="${h.toFixed(3)}" preserveAspectRatio="none"/>
+        </g>`;
       }
     });
-    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs><g class="cast">${shadows}</g>${out}</svg>`;
+    return `<svg class="sl-over" viewBox="0 0 ${SNAKES_COLS * k} ${SNAKES_ROWS}" preserveAspectRatio="none" aria-hidden="true">${ladders}${snakes}</svg>`;
   }
 
   /* The pieces on the board, and markers where the dice would take them. */
