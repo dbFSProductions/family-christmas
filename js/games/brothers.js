@@ -40,7 +40,7 @@ class BrothersGame extends MusicQuizGame {
     const label = { yes: W, no: `Not ${word}`, some: 'Some of them' };
     return {
       band, word, fact, artist: extra.artist || band,
-      q: `${band}: ${W}... or not ${word}?`,
+      q: `${band}: ${W}… or not ${word}?`,
       opts: kinds.map(k => label[k]),
       correct: kinds.indexOf(answer),
       some: answer === 'some',
