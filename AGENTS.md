@@ -15,6 +15,9 @@ When you're asked to make a change:
 - **One focused change per pull request.** If a request covers several
   unrelated things, say so and suggest splitting it.
 - **Never merge,** and don't enable auto-merge. Finbar always merges.
+- **Clashes with `main` are settled automatically** after each merge (the
+  "Update pull requests" workflow, `.github/workflows/update-prs.yml`), which
+  then comments on your pull request. Check what it pushed before you carry on.
 - **Changing the game itself** (anything in `js/`, `css/`, `data/` or
   `index.html`): raise the number in `APP_VERSION` (`js/common.js`) and every
   `?v=` in `index.html` and `3d-test.html` to match. `tests/versions.js` checks

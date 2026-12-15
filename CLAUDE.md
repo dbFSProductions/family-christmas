@@ -44,6 +44,7 @@ python3 -m http.server 8080 &          # serve this folder; stop it afterwards
 export FONTCONFIG_FILE=$PWD/tests/fonts.conf   # same font as on GitHub
 node tests/worker.mjs
 node tests/versions.js                 # ?v= numbers in index.html match APP_VERSION
+node tests/merge-main.js               # bringing main into a PR settles version clashes
 for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
   node tests/$t.js || echo "FAILED: $t"
 done
@@ -68,6 +69,15 @@ Here or on GitHub:
 5. Tell Finbar in plain language what the advisor said, including anything it
    disagreed with.
 6. Never skip, remove or weaken a test to get a green tick.
+
+### Clashes with `main` (the "Update pull requests" workflow)
+After every merge to `main`, `.github/workflows/update-prs.yml` brings `main`
+into each open `claude/`, `gemini/` and `codex/` PR that now clashes with it. A
+script settles version-number clashes; Claude settles real ones (at most twice
+per PR); clashes in `.github/` or the instruction files are left for Finbar. It
+comments on the PR either way. When Finbar says "update PR N from main", do it
+by hand: merge `main` in (no rebase, no force-push), keep both sides' changes,
+run the tests, push, and ask Gemini (`/agy`) to check the merge.
 
 ### "Check the reviews" (or "check the Codex review")
 When Finbar says this:
