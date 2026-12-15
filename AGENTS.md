@@ -15,6 +15,9 @@ When you're asked to make a change:
 - **One focused change per pull request.** If a request covers several
   unrelated things, say so and suggest splitting it.
 - **Never merge,** and don't enable auto-merge. Finbar always merges.
+- **Clashes with `main` are settled automatically** after each merge (the
+  "Update pull requests" workflow, `.github/workflows/update-prs.yml`), which
+  then comments on your pull request. Check what it pushed before you carry on.
 - **Don't touch the version number.** `APP_VERSION` (`js/common.js`) stays
   `'dev'` and every `?v=` in `index.html` and `3d-test.html` stays `?v=dev`.
   GitHub puts the next number in by itself when a change is merged
