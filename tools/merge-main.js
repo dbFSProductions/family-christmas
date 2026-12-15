@@ -36,18 +36,30 @@ const withoutVersions = s => s
   .replace(/\?v=[^"'&\s)]+/g, '?v=X');
 
 /* Settle the clashes in one file's text where both sides differ only in version
-   numbers, taking main's side ("theirs"). Returns { text, left } where left is how
-   many clashes are still there. Expects git's default conflict style (no |||||||). */
+   numbers, taking main's side ("theirs"). Returns { text, settled, left }: how many
+   clashes it settled and how many are still there. Expects git's default conflict
+   style (no |||||||). */
 function settleVersions(text) {
   const re = /^<<<<<<< [^\n]*\n([\s\S]*?)^=======\n([\s\S]*?)^>>>>>>> [^\n]*\n/gm;
-  let left = 0;
+  let left = 0, settled = 0;
   const out = text.replace(re, (whole, ours, theirs) => {
     if (/^\|\|\|\|\|\|\| /m.test(ours)) { left++; return whole; }
-    if (withoutVersions(ours) === withoutVersions(theirs)) return theirs;
+    if (withoutVersions(ours) === withoutVersions(theirs)) { settled++; return theirs; }
     left++;
     return whole;
   });
-  return { text: out, left };
+  return { text: out, settled, left };
+}
+
+/* Each clashing file and how: "UU" both changed it, "UD"/"DU" one side deleted it,
+   "AA" both added it, and so on (git status's two letters). */
+function clashKinds() {
+  const kinds = {};
+  for (const line of git('status', '--porcelain', '--untracked-files=no').split('\n')) {
+    const xy = line.slice(0, 2);
+    if (/^(DD|AU|UD|UA|DU|AA|UU)$/.test(xy)) kinds[line.slice(3)] = xy;
+  }
+  return kinds;
 }
 
 /* Does main have the automatic versions (APP_VERSION = 'dev')? */
@@ -69,11 +81,16 @@ function mergeMain(main = 'origin/main') {
     return { status: 'old-versions', files };
   }
   const still = [];
+  const kinds = clashKinds();
   for (const f of files) {
+    // Only a file both sides changed can be a version clash. One deleted on one side,
+    // or added on both, is left for the agent (or a person), never settled here.
+    if (kinds[f] !== 'UU') { still.push(f); continue; }
     let text;
-    try { text = fs.readFileSync(f, 'utf8'); } catch { still.push(f); continue; } // deleted on one side
-    const { text: out, left } = settleVersions(text);
-    if (left) { still.push(f); continue; }
+    try { text = fs.readFileSync(f, 'utf8'); } catch { still.push(f); continue; }
+    const { text: out, settled, left } = settleVersions(text);
+    // No clash markers at all (a picture, say): git couldn't show the clash, so it isn't ours to settle.
+    if (left || !settled) { still.push(f); continue; }
     fs.writeFileSync(f, out);
     git('add', '--', f);
   }

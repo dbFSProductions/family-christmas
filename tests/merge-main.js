@@ -32,6 +32,10 @@ try {
   write('index.html', html('79'));
   write('js/host.js', host('Hello'));
   write('AGENTS.md', '# Rules\n- one\n');
+  write('GEMINI.md', '# Gemini\n- one\n');
+  write('js/old.js', 'const OLD = 1;\n');
+  fs.mkdirSync(path.join(dir, 'icons'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'icons/icon.png'), Buffer.from([137, 80, 78, 71, 0, 0, 0]));
   commit('start');
 
   // A pull request that only adds a file: already has main, then main moves on.
@@ -78,6 +82,18 @@ try {
   commit('greet says Hi there, v80');
   git('checkout', '-q', 'main');
 
+  git('checkout', '-q', '-b', 'pr-edits-deleted');    // edits files that main then deletes
+  write('js/old.js', 'const OLD = 2;\n');
+  write('GEMINI.md', '# Gemini\n- changed\n');
+  write('js/common.js', common('v80 · 15 Dec 2026'));
+  commit('edit old.js and GEMINI.md, v80');
+  git('checkout', '-q', 'main');
+
+  git('checkout', '-q', '-b', 'pr-picture');          // changes a picture that main changes too
+  fs.writeFileSync(path.join(dir, 'icons/icon.png'), Buffer.from([137, 80, 78, 71, 1, 2, 3]));
+  commit('new icon');
+  git('checkout', '-q', 'main');
+
   git('checkout', '-q', '-b', 'pr-rules');            // changes the same rule as main
   write('AGENTS.md', '# Rules\n- one, but differently\n');
   commit('reword the rule');
@@ -88,6 +104,9 @@ try {
   write('index.html', html('dev'));
   write('js/host.js', host('Hello everyone'));
   write('AGENTS.md', '# Rules\n- one, from main\n');
+  fs.rmSync(path.join(dir, 'js/old.js'));
+  fs.rmSync(path.join(dir, 'GEMINI.md'));
+  fs.writeFileSync(path.join(dir, 'icons/icon.png'), Buffer.from([137, 80, 78, 71, 9, 9, 9]));
   commit('main moves on');
 
   git('checkout', '-q', 'pr-clean');
@@ -109,6 +128,22 @@ try {
   check(r.status === 'conflict' && r.files.length === 1 && r.files[0] === 'js/host.js', `a real clash is left for the agent, only that file listed (got ${JSON.stringify(r)})`);
   check(read('js/common.js') === common('dev'), '... while the version clash beside it is already settled');
   check(/<<<<<<<[\s\S]*Hi there[\s\S]*=======[\s\S]*Hello everyone[\s\S]*>>>>>>>/.test(read('js/host.js')), '... with both sides shown in the clash markers');
+  git('merge', '--abort');
+
+  // main deleted files the branch edited: git shows no clash markers, but they're still clashes.
+  git('checkout', '-q', 'pr-edits-deleted');
+  r = run();
+  check(r.status === 'protected' && r.files.includes('GEMINI.md'), `an instruction file deleted on main but edited here is "protected", not settled as a version clash (got ${JSON.stringify(r)})`);
+  check(!fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD')), '... and the merge is undone');
+  git('rm', '-q', 'GEMINI.md'); commit('drop the GEMINI.md change');   // now only the game file is left
+  r = run();
+  check(r.status === 'conflict' && r.files.length === 1 && r.files[0] === 'js/old.js', `a game file deleted on main but edited here goes to the agent ("conflict"), not settled (got ${JSON.stringify(r)})`);
+  git('merge', '--abort');
+
+  git('checkout', '-q', 'pr-picture');
+  r = run();
+  check(r.status === 'conflict' && r.files.includes('icons/icon.png'), `a picture changed on both sides isn't treated as a version clash (got ${JSON.stringify(r)})`);
+  check(fs.readFileSync(path.join(dir, 'icons/icon.png'))[4] === 1, '... and the picture is not rewritten');
   git('merge', '--abort');
 
   git('checkout', '-q', 'pr-rules');
