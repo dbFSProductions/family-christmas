@@ -10,7 +10,11 @@
 //   up-to-date   the branch already has everything in main: nothing to do
 //   clean        main merged in with no clashes (left staged, not committed)
 //   versions     the only clashes were version numbers: settled by taking main's
-//                ("dev" since the automatic versions), and left staged
+//                ("dev"), and left staged
+//   old-versions there are clashes, but main still has a hand-typed version number
+//                (from before the automatic versions): taking main's number would
+//                publish the change under an old number, so a person decides. The
+//                merge is undone (git merge --abort)
 //   conflict     real clashes, in `files`, left in the working tree with the usual
 //                <<<<<<< markers for someone (the agent) to settle
 //   protected    real clashes in the workflows or the instruction files: a person
@@ -46,6 +50,11 @@ function settleVersions(text) {
   return { text: out, left };
 }
 
+/* Does main have the automatic versions (APP_VERSION = 'dev')? */
+function mainSaysDev(main) {
+  try { return /const APP_VERSION = 'dev';/.test(git('show', `${main}:js/common.js`)); } catch { return false; }
+}
+
 function mergeMain(main = 'origin/main') {
   if (gitOk('merge-base', '--is-ancestor', main, 'HEAD')) return { status: 'up-to-date', files: [] };
   const merged = gitOk('-c', 'merge.conflictStyle=merge', 'merge', '--no-commit', '--no-ff', main);
@@ -54,6 +63,10 @@ function mergeMain(main = 'origin/main') {
   if (!files.length) {   // the merge failed for another reason (say, local changes)
     gitOk('merge', '--abort');
     throw new Error('git merge failed without any clashing files.');
+  }
+  if (!mainSaysDev(main)) {
+    git('merge', '--abort');
+    return { status: 'old-versions', files };
   }
   const still = [];
   for (const f of files) {

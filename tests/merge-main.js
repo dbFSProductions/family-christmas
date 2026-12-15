@@ -41,6 +41,24 @@ try {
   check(run().status === 'up-to-date', 'a branch that already has all of main: "up-to-date", nothing to do');
   git('checkout', '-q', 'main');
 
+  // A branch that bumped the version by hand, while main still has hand-typed numbers.
+  git('checkout', '-q', '-b', 'pr-old');
+  write('js/common.js', common('v80 · 15 Dec 2026'));
+  write('index.html', html('80'));
+  commit('bump to v80');
+  git('checkout', '-q', 'main');
+  git('checkout', '-q', '-b', 'main-old');
+  write('js/common.js', common('v80 · 15 Dec 2026'));
+  write('index.html', html('80').replace('Hello', 'Hello again'));
+  write('js/common.js', common('v81 · 15 Dec 2026'));
+  write('index.html', html('81'));
+  commit('another PR merged as v81');
+  git('checkout', '-q', 'pr-old');
+  let old = JSON.parse(execFileSync('node', [tool, 'main-old'], { cwd: dir, encoding: 'utf8' }));
+  check(old.status === 'old-versions', `while main still has typed version numbers, a version clash is left for a person ("old-versions"; got ${old.status})`);
+  check(!fs.existsSync(path.join(dir, '.git', 'MERGE_HEAD')) && read('js/common.js') === common('v80 · 15 Dec 2026'), "... the merge is undone, so the change isn't published under main's old number");
+  git('checkout', '-q', 'main');
+
   // Pull requests made before main moved on.
   git('checkout', '-q', '-b', 'pr-clean');
   write('data/other.js', 'const OTHER = 1;\n');

@@ -12,8 +12,12 @@
 # Needs the CLAUDE_CODE_OAUTH_TOKEN secret (as the Claude workflow does).
 name: Update pull requests
 
+# It starts when "Tests" finishes on main after a merge (not the nightly run), not
+# on the merge itself: the Claude step can't run on a plain push event.
 on:
-  push:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -41,6 +45,7 @@ env:
 jobs:
   find:
     name: Find clashing pull requests
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -53,6 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
@@ -109,6 +115,8 @@ jobs:
                 else
                   told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA), only in the version number, but I couldn't push the fix (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude to \"update PR $num from main\"."
                 fi ;;
+              old-versions)
+                told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA) in $files, and \`main\` still has a version number typed by hand. Keeping \`main\`'s number would publish this change under an old number, so I've left it. Finbar: ask Claude to \"update PR $num from main\"." ;;
               protected)
                 told "$num" || comment "$num" "This pull request now clashes with \`main\` (main $MAIN_SHA) in $files. Those are the workflows or the agents' instructions, so a person decides. Finbar: ask Claude to \"update PR $num from main\" and say which version to keep." ;;
               conflict)
@@ -146,6 +154,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
 
       - uses: actions/setup-node@v4
@@ -169,6 +178,7 @@ jobs:
           echo "files=$(echo "$result" | jq -r '.files | join(" ")')" >> "$GITHUB_OUTPUT"
 
       - name: Run Claude
+        id: claude
         if: steps.start.outputs.status == 'conflict'
         uses: anthropics/claude-code-action@v1
         with:
@@ -192,10 +202,10 @@ jobs:
                exactly RESOLVED or NEEDS_FINBAR. Then, in plain language for Finbar (no
                coding background), a few short lines: what clashed, and what you kept or
                why he needs to choose.
-            Don't commit, push, comment or run anything but the read-only git commands
-            and `node tests/versions.js`: the workflow does the rest.
+            Don't commit, push, comment or run anything but the read-only git commands:
+            the workflow checks your work and does the rest.
           claude_args: |
-            --allowedTools "Read,Edit,Write,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git status),Bash(node tests/versions.js)"
+            --allowedTools "Read,Edit,Write,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git status)"
 
       - name: Check Claude's work, then push it
         if: always() && steps.start.outputs.status == 'conflict'
@@ -205,8 +215,18 @@ jobs:
           REF: ${{ matrix.ref }}
           FILES: ${{ steps.start.outputs.files }}
           MAIN_SHA: ${{ steps.start.outputs.main }}
+          CLAUDE_RAN: ${{ steps.claude.outcome }}
         run: |
           set -uo pipefail
+          # Claude didn't run at all (say, the secret is missing): say so, and don't
+          # count it as one of the two tries.
+          if [ "$CLAUDE_RAN" != "success" ]; then
+            git merge --abort 2>/dev/null || true
+            printf '%s\n\nThis pull request clashes with `main` (main %s) in `%s`, but the automatic fix didn'"'"'t start (Claude'"'"'s step: %s). Nothing was pushed. Finbar: ask Claude to "update PR %s from main".\n\n---\n%s\n' \
+              "$MARK" "$MAIN_SHA" "$FILES" "$CLAUDE_RAN" "$PR" "$FOOTER" > "$RUNNER_TEMP/body.md"
+            gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true
+            exit 0
+          fi
           report="$RUNNER_TEMP/clash-report.md"
           if [ -f .clash-report.md ]; then mv .clash-report.md "$report"; else printf 'NEEDS_FINBAR\nClaude didn'"'"'t write a report.\n' > "$report"; fi
           verdict=$(head -n1 "$report" | tr -d '[:space:]')
@@ -228,7 +248,11 @@ jobs:
           done
           if [ -z "$problem" ]; then
             git add -- $FILES
-            node tests/versions.js > "$RUNNER_TEMP/versions.log" 2>&1 || problem="The version check failed after settling: $(grep FAIL "$RUNNER_TEMP/versions.log" | head -3)"
+            # The version must still say "dev". (Checked with grep, not by running the
+            # branch's own code, as this step can push.)
+            if ! grep -q "const APP_VERSION = 'dev';" js/common.js || grep -qE '\?v=[0-9]' index.html 3d-test.html; then
+              problem="After settling, the version no longer says \"dev\" everywhere."
+            fi
           fi
           body() { printf '%s\n\n%s\n\n%s\n\n---\n%s\n' "$MARK" "$1" "$details" "$FOOTER" > "$RUNNER_TEMP/body.md"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true; }
           if [ -n "$problem" ]; then
