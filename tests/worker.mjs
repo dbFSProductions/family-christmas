@@ -248,6 +248,18 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
     globalThis.fetch = realFetch;
     check(r.status === 200 && s.name === 'Owner' && JSON.stringify(s.account) === '{}' && Date.now() - t0 < 4500, `if ElevenLabs doesn't answer, /status still answers within about 3 seconds, without the account numbers (${Date.now() - t0} ms)`);
   }
+  // ... nor does ElevenLabs answering at once but then stalling partway through its reply.
+  {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => (String(url).endsWith('/v1/user/subscription')
+      ? Promise.resolve(new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"character_count": 5')); } }), { headers: { 'Content-Type': 'application/json' } }))
+      : realFetch(url, init));
+    const t0 = Date.now();
+    const r = await call('/status', { pass: 'owner-pass-1' });
+    const s = await r.json();
+    globalThis.fetch = realFetch;
+    check(r.status === 200 && JSON.stringify(s.account) === '{}' && Date.now() - t0 < 4500, `if ElevenLabs's reply stalls halfway, /status still answers within about 3 seconds (${Date.now() - t0} ms)`);
+  }
 
   // Each voice keeps its own period: a new Azure day leaves ElevenLabs' month alone.
   {

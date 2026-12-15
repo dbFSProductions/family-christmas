@@ -159,18 +159,20 @@ async function passOn(r, service, extra = {}) {
    way to ask how much of its free allowance is left with a Speech key. */
 async function elevenAccount(env) {
   if (!env.ELEVEN_KEY) return {};
-  try {
-    // Not more than 3 seconds: the TV waits only 10 for /status as a whole.
-    const r = await Promise.race([
-      fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': env.ELEVEN_KEY } }),
-      new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000)),
-    ]);
+  const lookup = async () => {
+    const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': env.ELEVEN_KEY } });
     if (!r.ok) return {};
     const j = await r.json();
     const n = v => (Number.isFinite(+v) ? +v : 0);
     const resets = j.next_character_count_reset_unix ? new Date(j.next_character_count_reset_unix * 1000).toISOString().slice(0, 10) : '';
     return { eleven: { used: n(j.character_count), limit: n(j.character_limit), resets } };
-  } catch { return {}; }
+  };
+  // Not more than 3 seconds in all, reading the answer included: the TV waits only 10
+  // for /status as a whole.
+  let timer;
+  try {
+    return await Promise.race([lookup(), new Promise(ok => { timer = setTimeout(() => ok({}), 3000); })]);
+  } catch { return {}; } finally { clearTimeout(timer); }
 }
 
 async function speak(env, fam, service, chars, send) {
