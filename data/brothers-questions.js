@@ -1,5 +1,5 @@
 /*
- * Brothers Not Brothers: is the band really related?
+ * Brothers… or not Brothers?: is the band really related?
  * Each line: [band, word, answer, fact, options]
  *   word    what the name suggests: 'brothers', 'sisters', 'family', 'twins', 'married',
  *           'brother and sister', 'mothers'. The buttons are "Brothers" / "Not brothers" / "Some of them".
