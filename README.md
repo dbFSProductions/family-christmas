@@ -85,6 +85,16 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
    - `eleven` is how many ElevenLabs **characters a month** they can use, and `azure` how many Azure **characters a day**; `0` means none. As a rough guide, a quick game of Triv Purs Questions Only reads out about 2,000–2,700 characters and a full one about 4,000–6,000. Leave out `eleven` and `azure` to get 2,000 a month and 100,000 a day.
    - Your ElevenLabs allowance is shared: the most the families can use between them is the number of families × their `eleven`. Your own TV isn't held to a family's limit while it uses your own key, **but if a pass is signed in on it, the pass's limit applies** (the pass takes over from your key). So if you add an entry for yourself to try passes out, give it a bigger `eleven`, or sign out of the pass afterwards.
    - Set the day your ElevenLabs plan renews (your ElevenLabs account page shows it) as `ELEVEN_RESET_DAY` in `worker/wrangler.toml` (it's 26 there). The families' months then start again on the same day as yours.
+   - For **yourself**, add `"owner": true` to your entry. ⚙️ Settings can then also show how much of your whole ElevenLabs plan is used (ElevenLabs tells the Worker; Azure has no way to say how much of its free allowance is left).
+3b. Add the **voice vouchers**, also as a secret: `npx wrangler secret put VOUCHERS` and paste a list like this:
+   ```json
+   [{ "code": "holly4827", "eleven": 1500, "azure": 50000 },
+    { "code": "test0001",  "eleven": 20,   "azure": 200 }]
+   ```
+   - A voucher is a **one-off amount** that never refills: someone types the `code` on their TV to try your voices, and gets their own keys if they want more. Capitals and spaces in the code don't matter.
+   - `eleven` and `azure` are its total characters. Leave one out (or `0`) and it gives none of that voice.
+   - **To top a voucher up**, raise its numbers and paste the list again: what it has used so far is kept. **To stop a voucher**, take it out of the list.
+   - A tiny one (like `test0001` above) is handy for checking what happens when a voucher runs out.
 4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
 5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and update the version (see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
 
