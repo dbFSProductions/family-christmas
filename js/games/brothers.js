@@ -1,5 +1,5 @@
 /*
- * Brothers Not Brothers: a quick music round. Each question names a band
+ * Brothers… or not Brothers?: a quick music round. Each question names a band
  * ("The Righteous Brothers") and asks: are they really brothers?
  * Everyone answers on their phone: Brothers / Not brothers / Some of them (pairs get
  * just the first two). +1 for each right answer. After the answer the TV gives the
@@ -9,13 +9,13 @@
 class BrothersGame extends MusicQuizGame {
   constructor(host, length) {
     super(host, length);
-    this.title = 'Brothers Not Brothers';
+    this.title = 'Brothers… or not Brothers?';
     this.emoji = '👬';
   }
 
   introLines() {
-    return [`Brothers, not brothers! ${this.length} bands.`,
-      'Are they really related? Brothers, not brothers, or only some of them?'];
+    return [`Brothers... or not brothers? ${this.length} bands.`,
+      'Are they really related? Brothers... or not brothers... or only some of them?'];
   }
 
   /* "brothers" -> "Brothers"; "brother and sister" -> "Brother and sister". */
@@ -40,19 +40,20 @@ class BrothersGame extends MusicQuizGame {
     const label = { yes: W, no: `Not ${word}`, some: 'Some of them' };
     return {
       band, word, fact, artist: extra.artist || band,
-      q: `${band}: ${word}, not ${word}?`,
+      q: `${band}: ${W}… or not ${word}?`,
       opts: kinds.map(k => label[k]),
       correct: kinds.indexOf(answer),
       some: answer === 'some',
     };
   }
 
-  winName() { return this.title; }
+  // Said out loud ("Gran wins Brothers or not Brothers!"): no "…?" in the middle of a sentence.
+  winName() { return 'Brothers or not Brothers'; }
   answersClass() { return this.q.opts.length === 3 ? 'bnb-three' : ''; }
 
   read(force = false) {
     const w = this.q.word;
-    Speech.question(`Number ${this.round + 1}. ${this.q.band}. ${BrothersGame.cap(w)}? ... Not ${w}?`, null, null, force);
+    Speech.question(`Number ${this.round + 1}. ${this.q.band}. ${BrothersGame.cap(w)}... or not ${w}?`, null, null, force);
   }
 
   answerSpeech() {
@@ -75,18 +76,18 @@ class BrothersGame extends MusicQuizGame {
 
   introHtml() {
     return `<div class="confetti" style="margin-top:2em">👬👭👨‍👩‍👧‍👦</div>
-      <div class="winner">Brothers Not Brothers</div>
+      <div class="winner">Brothers… or not Brothers?</div>
       <div class="stage-sub">${this.length} bands. Are they really related? Answer on your device: right is +1.</div>
       <div class="stage-sub muted">${this.songsReady
         ? `🎵 After each answer, one of the band's hits plays if it's in your music folder (${this.songCount} of the ${BROTHERS_QUIZ.length} bands have one there).`
         : "🎵 To hear the bands' hits after the answers, choose your music folder in Name That Tune first."}</div>`;
   }
 
-  bannerHtml() { return `<span class="cat-banner" style="background:#8d6e63">👬 Brothers Not Brothers</span>`; }
+  bannerHtml() { return `<span class="cat-banner" style="background:#8d6e63">👬 Brothers… or not Brothers?</span>`; }
   questionHtml() {
     const w = this.q.word;
     return `<div class="question-text"><div class="bnb-band">${esc(this.q.band)}</div>
-      <div class="bnb-ask">${esc(BrothersGame.cap(w))}… not ${esc(w)}?</div></div>`;
+      <div class="bnb-ask">${esc(BrothersGame.cap(w))}… or not ${esc(w)}?</div></div>`;
   }
   factHtml() { return `<div class="stage-sub bnb-fact">${esc(this.q.fact)}</div>`; }
   phoneTitle() { return `👬 ${this.round + 1} of ${this.length}`; }

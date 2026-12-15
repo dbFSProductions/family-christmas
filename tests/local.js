@@ -161,7 +161,7 @@ const speechStub = () => {
     ['Triv Purs Questions Only', 'button:has-text("Buzz in")', 'trivia-hard'],
     ['Bluff', 'button:has-text("5 words")', 'bluff-5'], ['Bluff', 'button:has-text("8 words")', 'bluff-8'],
     ['Snakes & Questions', 'button:has-text("Quick")', 'snakes-quick'], ['Snakes & Questions', 'button:has-text("Full")', 'snakes'],
-    ['Brothers Not Brothers', '.t', 'brothers'], ['Name That Tune', '.game-art', 'music'],
+    ['Brothers… or not Brothers?', '.t', 'brothers'], ['Name That Tune', '.game-art', 'music'],
   ]) {
     await tile(card).locator(sel).click();
     const got = await tv.evaluate(() => Host.game?.listId);
