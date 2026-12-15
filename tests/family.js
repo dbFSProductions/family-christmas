@@ -103,6 +103,7 @@ function wav() {
   check(await tv.evaluate(() => Speech.engine === 'azure'), 'the TV uses Azure first');
   check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the Azure voice');
   check(said(mark, 'azure').some(c => c.body.includes('en-GB-Sonia:DragonHDLatestNeural')) && await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), '... with Sonia\'s HD voice');
+  check(await tv.evaluate(() => AzureVoice.voices.length === 1 && AzureVoice.voices.every(v => AzureVoice.isHD(v.name))), 'on a family pass, Azure lists only the HD voices');
   check(!calls.some(c => c.path === '/eleven/speak/' || c.path === '/eleven/speak'), 'the welcome waits for the voice list (no request without a voice)');
   check(await tv.evaluate(() => !document.getElementById('notice')?.classList.contains('show')), 'signing in shows no "stopped working" message');
   check(await tv.evaluate(() => Host.joinUrl().includes('fam=Smith')), 'the QR code tells phones whose games these are');

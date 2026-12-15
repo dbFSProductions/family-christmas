@@ -173,6 +173,7 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
   ensure() { if (!this.settings) this.settings = { voice: '', style: '' }; return this.settings; },
   /* The voice to start with: Sonia's HD (Dragon HD Latest) voice if Azure has it, else Sonia,
      else the first British voice. */
+  isHD(name) { return /DragonHD/i.test(name); },
   preferred() {
     return this.voices.find(v => /^en-GB-Sonia\b.*DragonHDLatest/i.test(v.name))
       || this.voices.find(v => v.name === 'en-GB-SoniaNeural')
@@ -242,6 +243,11 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
         .filter(v => /^en-/.test(v.Locale) && /neural/i.test(v.ShortName))
         .map(v => ({ name: v.ShortName, locale: v.Locale, styles: v.StyleList || [], label: `${v.LocalName || v.DisplayName} (${v.Locale}, ${v.Gender === 'Female' ? 'F' : v.Gender === 'Male' ? 'M' : '–'})` }))
         .sort((a, b) => (b.locale === 'en-GB') - (a.locale === 'en-GB') || a.locale.localeCompare(b.locale) || a.label.localeCompare(b.label));
+      // On someone else's voices (a family pass), only the HD voices: the best-sounding ones,
+      // and a shorter list to choose from. Your own key still lists them all. (All of them
+      // if Azure has no HD voices in that region.)
+      const hd = this.voices.filter(v => AzureVoice.isHD(v.name));
+      if (fam && hd.length) this.voices = hd;
       if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = this.preferred()?.name;
       this.ok = true;
       this.failedAt = 0;
