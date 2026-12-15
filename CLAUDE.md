@@ -34,6 +34,10 @@ Claude fixes → Finbar merges once the tests pass and the review is clean.
 - One focused change per pull request. If a request covers several unrelated
   things, say so and suggest splitting it.
 - **Never merge.** Finbar always merges. Don't enable auto-merge either.
+- **Other agents work here too.** Follow "Working alongside other agents" in
+  `AGENTS.md`: your area is settings, voices, vouchers and the voice Worker;
+  check the open pull requests before you start; when Finbar says "update PR N
+  from main", merge `main` in and move the version up.
 
 ### Tests before opening a PR
 Run the tests and report what passed and what failed (with the failing lines).

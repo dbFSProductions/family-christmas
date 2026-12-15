@@ -146,7 +146,7 @@ function wav() {
   const back = new Date(period('eleven', env).resets + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   check(await tv.evaluate(b => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices') && document.body.innerText.includes(`It starts again on ${b}.`), back),
     `settings say this month's ElevenLabs limit has been reached, and that it starts again on ${back}`);
-  check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters used today/.test(document.body.innerText)), '... while Azure is still counted by the day');
+  check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters\./.test(document.body.innerText)), '... while Azure still shows its count');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
   check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
   check(await tv.evaluate(() => {
@@ -207,9 +207,9 @@ function wav() {
   check(await tv.evaluate(date => {
     const lines = document.querySelectorAll('.voice-panel .fam-line');
     return lines.length === 2 &&
-      lines[0].innerText.includes(`of 2,000 characters used this month (it starts again on ${date})`) &&
-      lines[1].innerText.includes('of 100,000 characters used today');
-  }, back), 'TV voice shows the default monthly ElevenLabs and daily Azure allowances');
+      lines[0].innerText.includes('of 2,000 characters.') && !/used|starts again/.test(lines[0].innerText) &&
+      lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
+  }, back), 'TV voice shows the default ElevenLabs and Azure allowances as plain numbers (no "used this month" or "today")');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-allowances.png` });
   for (const [service, title] of [['eleven', 'ElevenLabs'], ['azure', 'Azure']]) {
     if (service === 'azure') await tv.click('[data-act=engine][data-val=azure]');
