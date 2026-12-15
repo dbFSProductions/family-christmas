@@ -238,6 +238,16 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
     const up = upstream.filter(u => u.url.endsWith('/v1/user/subscription'));
     check(up.length === 1 && up[0].init.headers['xi-api-key'] === 'EL-SECRET', '... asked of ElevenLabs once, with your key (which never reaches the TV)');
   }
+  // ElevenLabs answering slowly doesn't hold up the owner's sign-in.
+  {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => (String(url).endsWith('/v1/user/subscription') ? new Promise(() => {}) : realFetch(url, init));
+    const t0 = Date.now();
+    const r = await call('/status', { pass: 'owner-pass-1' });
+    const s = await r.json();
+    globalThis.fetch = realFetch;
+    check(r.status === 200 && s.name === 'Owner' && JSON.stringify(s.account) === '{}' && Date.now() - t0 < 4500, `if ElevenLabs doesn't answer, /status still answers within about 3 seconds, without the account numbers (${Date.now() - t0} ms)`);
+  }
 
   // Each voice keeps its own period: a new Azure day leaves ElevenLabs' month alone.
   {

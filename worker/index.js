@@ -106,7 +106,7 @@ export function findFamily(env, pass) {
     return {
       kind: 'family',
       name: String(f.name).slice(0, 30),
-      counterName: String(f.name),
+      counterName: String(f.name).slice(0, 30),   // as before vouchers, so existing counts carry on
       owner: f.owner === true,
       limits: { eleven: env.ELEVEN_KEY ? limit('eleven') : 0, azure: env.AZURE_KEY ? limit('azure') : 0 },
     };
@@ -160,7 +160,11 @@ async function passOn(r, service, extra = {}) {
 async function elevenAccount(env) {
   if (!env.ELEVEN_KEY) return {};
   try {
-    const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': env.ELEVEN_KEY } });
+    // Not more than 3 seconds: the TV waits only 10 for /status as a whole.
+    const r = await Promise.race([
+      fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': env.ELEVEN_KEY } }),
+      new Promise((_, no) => setTimeout(() => no(new Error('slow')), 3000)),
+    ]);
     if (!r.ok) return {};
     const j = await r.json();
     const n = v => (Number.isFinite(+v) ? +v : 0);
