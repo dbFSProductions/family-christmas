@@ -12,9 +12,16 @@
  *   FAMILIES     the families, as JSON, e.g.
  *     [{ "name": "Barnes", "pass": "jingle-otter-velvet", "eleven": 20000, "azure": 200000 },
  *      { "name": "Smith",  "pass": "plum-lantern-crisp",  "eleven": 5000,  "azure": 100000 }]
- *     "eleven" and "azure" are how many characters a day that family can use of each
- *     (0 = none). When "eleven" runs out the TV switches to Azure; when "azure" runs
- *     out it uses the laptop's own voice. The counts start again at midnight UTC.
+ *     "eleven" is how many characters a month that family can use (from the reset
+ *     day), "azure" how many a day (0 = none). When "eleven" runs out the TV switches
+ *     to Azure; when "azure" runs out it uses the laptop's own voice.
+ *     Add "owner": true to your own pass, and /status also says how much of your
+ *     whole ElevenLabs plan is used (ElevenLabs tells us; Azure doesn't).
+ *   VOUCHERS     voice vouchers: a one-off number of characters that never refills, e.g.
+ *     [{ "code": "holly4827", "eleven": 1500, "azure": 50000 },
+ *      { "code": "test0001",  "eleven": 20,   "azure": 200 }]
+ *     The code is typed on the TV (capitals and spaces don't matter). To top a
+ *     voucher up, raise its numbers here: what it has used so far is kept.
  * Variables (in wrangler.toml): AZURE_REGION, e.g. uksouth; ELEVEN_RESET_DAY, e.g. 26.
  *
  * Only these requests are let through, so a pass can't be used for anything else:
@@ -28,6 +35,7 @@
 const ELEVEN_MODEL = 'eleven_v4_turbo'; // the same model the game uses with your own key (Eleven v4 Turbo)
 const MAX_CHARS = 2500;      // the longest single line the TV may ask for
 const DEFAULT_LIMITS = { eleven: 2000, azure: 100000 };   // eleven a month, azure a day
+const VOUCHER_PERIOD = 'voucher';   // a voucher's count is never started again (see Usage.current)
 const SERVICES = ['eleven', 'azure'];
 
 const CORS = {
@@ -70,6 +78,16 @@ function same(a, b) {
   return diff === 0;
 }
 
+/* A voucher code as typed: "Holly 4827" → "holly4827". */
+export const voucherCode = c => String(c || '').toLowerCase().replace(/[\s-]+/g, '');
+
+function vouchers(env) {
+  try {
+    const list = JSON.parse(env.VOUCHERS || '[]');
+    return Array.isArray(list) ? list.filter(v => v && voucherCode(v.code).length >= 4) : [];
+  } catch { return []; }
+}
+
 function families(env) {
   try {
     const list = JSON.parse(env.FAMILIES || '[]');
@@ -77,16 +95,37 @@ function families(env) {
   } catch { return []; }
 }
 
+/* Who a pass or voucher code belongs to: a family (allowances that refill) or a
+   voucher (a one-off amount). counterName keeps each one's count apart. */
 export function findFamily(env, pass) {
   if (!pass) return null;
+  const has = (o, k) => Number.isFinite(+o[k]) && o[k] !== '' && o[k] != null;
   const f = families(env).find(x => same(x.pass, pass));
-  if (!f) return null;
-  const limit = k => (Number.isFinite(+f[k]) && f[k] !== '' && f[k] != null ? Math.max(0, +f[k]) : DEFAULT_LIMITS[k]);
+  if (f) {
+    const limit = k => (has(f, k) ? Math.max(0, +f[k]) : DEFAULT_LIMITS[k]);
+    return {
+      kind: 'family',
+      name: String(f.name).slice(0, 30),
+      counterName: String(f.name).slice(0, 30),   // as before vouchers, so existing counts carry on
+      owner: f.owner === true,
+      limits: { eleven: env.ELEVEN_KEY ? limit('eleven') : 0, azure: env.AZURE_KEY ? limit('azure') : 0 },
+    };
+  }
+  const code = voucherCode(pass);
+  const v = code.length >= 4 && vouchers(env).find(x => same(voucherCode(x.code), code));
+  if (!v) return null;
+  const limit = k => (has(v, k) ? Math.max(0, +v[k]) : 0);   // a voucher gives only what it says
   return {
-    name: String(f.name).slice(0, 30),
+    kind: 'voucher',
+    name: '',
+    counterName: `voucher:${code}`,
+    owner: false,
     limits: { eleven: env.ELEVEN_KEY ? limit('eleven') : 0, azure: env.AZURE_KEY ? limit('azure') : 0 },
   };
 }
+
+/* Which count a line goes on for this pass: a voucher's never starts again. */
+const periodFor = (fam, service, env) => (fam.kind === 'voucher' ? { id: VOUCHER_PERIOD, resets: '' } : period(service, env));
 
 /* The family's counter (a Durable Object, one per family). */
 function counter(env, name) {
@@ -115,15 +154,39 @@ async function passOn(r, service, extra = {}) {
   return json(502, { error: 'upstream_refused', service, status: r.status, detail });
 }
 
+/* Your whole ElevenLabs plan, as ElevenLabs counts it (for the owner's pass only):
+   { eleven: { used, limit, resets } }, or {} if ElevenLabs doesn't say. Azure has no
+   way to ask how much of its free allowance is left with a Speech key. */
+async function elevenAccount(env) {
+  if (!env.ELEVEN_KEY) return {};
+  const lookup = async () => {
+    const r = await fetch('https://api.elevenlabs.io/v1/user/subscription', { headers: { 'xi-api-key': env.ELEVEN_KEY } });
+    if (!r.ok) return {};
+    const j = await r.json();
+    const n = v => (Number.isFinite(+v) ? +v : 0);
+    const resets = j.next_character_count_reset_unix ? new Date(j.next_character_count_reset_unix * 1000).toISOString().slice(0, 10) : '';
+    return { eleven: { used: n(j.character_count), limit: n(j.character_limit), resets } };
+  };
+  // Not more than 3 seconds in all, reading the answer included: the TV waits only 10
+  // for /status as a whole.
+  let timer;
+  try {
+    return await Promise.race([lookup(), new Promise(ok => { timer = setTimeout(() => ok({}), 3000); })]);
+  } catch { return {}; } finally { clearTimeout(timer); }
+}
+
 async function speak(env, fam, service, chars, send) {
   const limit = fam.limits[service];
   if (!limit) return json(403, { error: 'not_allowed', service });
   if (!chars) return json(400, { error: 'no_text' });
   if (chars > MAX_CHARS) return json(413, { error: 'too_long' });
-  const p = period(service, env);
-  const c = counter(env, fam.name);
+  const p = periodFor(fam, service, env);
+  const c = counter(env, fam.counterName);
   const t = await c.take(p.id, service, chars, limit);
-  if (!t.ok) return json(429, { error: service === 'eleven' ? 'monthly_limit' : 'daily_limit', service, used: t.used, limit, resets: p.resets });
+  if (!t.ok) {
+    const error = fam.kind === 'voucher' ? 'voucher_used_up' : service === 'eleven' ? 'monthly_limit' : 'daily_limit';
+    return json(429, { error, service, used: t.used, limit, resets: p.resets });
+  }
   let r;
   try { r = await send(); } catch (e) { r = null; }
   if (!r || !r.ok) {
@@ -143,11 +206,15 @@ async function handle(req, env) {
   const azure = `https://${encodeURIComponent(env.AZURE_REGION || 'uksouth')}.tts.speech.microsoft.com/cognitiveservices`;
 
   if (req.method === 'GET' && path === '/status') {
-    const ps = { eleven: period('eleven', env), azure: period('azure', env) };
-    const used = await counter(env, fam.name).get({ eleven: ps.eleven.id, azure: ps.azure.id });
-    // per: what the limit is for ('month' or 'day'); resets: the date (UTC) it starts again.
-    const part = k => ({ used: used[k] || 0, limit: fam.limits[k], per: k === 'eleven' ? 'month' : 'day', resets: ps[k].resets });
-    return json(200, { name: fam.name, day: today(), eleven: part('eleven'), azure: part('azure') });
+    const ps = { eleven: periodFor(fam, 'eleven', env), azure: periodFor(fam, 'azure', env) };
+    const used = await counter(env, fam.counterName).get({ eleven: ps.eleven.id, azure: ps.azure.id });
+    // per: what the limit is for ('month', 'day', or 'total' for a voucher, which never
+    // refills); resets: the date (UTC) it starts again ('' for a voucher).
+    const per = k => (fam.kind === 'voucher' ? 'total' : k === 'eleven' ? 'month' : 'day');
+    const part = k => ({ used: used[k] || 0, limit: fam.limits[k], per: per(k), resets: ps[k].resets });
+    const out = { kind: fam.kind, name: fam.name, day: today(), eleven: part('eleven'), azure: part('azure') };
+    if (fam.owner) out.account = await elevenAccount(env);
+    return json(200, out);
   }
 
   if (req.method === 'GET' && path === '/azure/voices') {

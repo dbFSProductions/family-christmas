@@ -1,6 +1,6 @@
 // Checks the voice Worker (worker/index.js) in Node, with pretend Azure and ElevenLabs.
 // Run: node tests/worker.mjs
-import worker, { Usage, ssmlChars, today, period } from '../worker/index.js';
+import worker, { Usage, ssmlChars, today, period, voucherCode } from '../worker/index.js';
 
 let failures = 0;
 const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!ok) failures++; };
@@ -28,6 +28,13 @@ const env = {
     { name: 'Barnes', pass: 'barnes-pass-1', eleven: 100, azure: 1000 },
     { name: 'Smith', pass: 'smith-pass-1', eleven: 0, azure: 50 },
     { name: 'Short', pass: 'abc' }, // too short a pass: ignored
+    { name: 'Owner', pass: 'owner-pass-1', eleven: 5000, azure: 5000, owner: true },
+  ]),
+  VOUCHERS: JSON.stringify([
+    { code: 'holly4827', eleven: 30, azure: 40 },
+    { code: 'Ivy 0042', eleven: 30, azure: 40 },
+    { code: 'tiny0001', eleven: 5 },          // no "azure": a voucher gives only what it says
+    { code: 'ab1' },                          // too short a code: ignored
   ]),
 };
 
@@ -38,6 +45,7 @@ globalThis.fetch = async (url, init = {}) => {
   upstream.push({ url: String(url), init });
   if (String(url).includes('tts.speech.microsoft.com') && String(url).endsWith('/v1') && azureFails) return new Response('busy', { status: 429 });
   if (String(url).includes('/text-to-speech/') && elevenQuota) return new Response(JSON.stringify({ detail: { status: 'quota_exceeded' } }), { status: 401 });
+  if (String(url).endsWith('/v1/user/subscription')) return Response.json({ character_count: 5118, character_limit: 30000, next_character_count_reset_unix: Date.parse('2026-12-26T10:00:00Z') / 1000 });
   if (String(url).endsWith('/voices/list') || String(url).endsWith('/v1/voices')) return new Response('[]', { headers: { 'Content-Type': 'application/json' } });
   return new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'audio/mpeg' } });
 };
@@ -176,6 +184,83 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
     g = await op({ op: 'get', periods: { azure: '2026-12-26', eleven: '2026-12-26' } });
     check(g.azure === 0 && g.eleven === 0, 'and the next day still starts again from nothing');
   }
+
+  // Voice vouchers: a one-off amount that never refills.
+  {
+    check(voucherCode(' Holly 4827 ') === 'holly4827' && voucherCode('HOLLY-4827') === 'holly4827', 'a voucher code ignores capitals, spaces and dashes');
+    let r = await call('/status', { pass: 'HOLLY 4827' });
+    let s = await r.json();
+    check(r.status === 200 && s.kind === 'voucher' && s.name === '' && s.eleven.limit === 30 && s.azure.limit === 40 && s.eleven.per === 'total' && s.eleven.resets === '',
+      'a voucher is accepted however it is typed, with its own totals that never reset');
+    check((await call('/status', { pass: 'ab1' })).status === 401 && (await call('/status', { pass: 'holly4828' })).status === 401, 'a wrong or too-short voucher code is refused');
+    check((await call('/status', { pass: 'tiny0001' }).then(x => x.json())).azure.limit === 0, 'a voucher with no Azure number gets no Azure (not the families\' default)');
+
+    r = await say('a'.repeat(25), 'holly4827');
+    check(r.status === 200 && r.headers.get('X-Used') === '25' && r.headers.get('X-Limit') === '30', 'a voucher line is counted');
+    r = await say('a'.repeat(10), 'holly4827');
+    let j = await r.json();
+    check(r.status === 429 && j.error === 'voucher_used_up' && j.service === 'eleven' && j.resets === '', 'going over is refused with "voucher_used_up" (no date: it never refills)');
+    s = await (await call('/status', { pass: 'ivy0042' })).json();
+    check(s.eleven.used === 0, 'two vouchers keep separate counts');
+
+    // A failed line is given back.
+    elevenQuota = true;
+    r = await say('abc', 'ivy0042');
+    elevenQuota = false;
+    s = await (await call('/status', { pass: 'ivy0042' })).json();
+    check(r.status === 502 && s.eleven.used === 0, 'a line ElevenLabs refused is not counted against the voucher');
+
+    // Never refills: not the next day, not on the ElevenLabs reset day.
+    const realNow2 = Date.now;
+    Date.now = () => realNow2() + 40 * 86400000;
+    s = await (await call('/status', { pass: 'holly4827' })).json();
+    r = await say('a'.repeat(10), 'holly4827');
+    Date.now = realNow2;
+    check(s.eleven.used === 25 && r.status === 429, '40 days later (past a new day and a reset day) the voucher is still used up');
+
+    // Topping up: a bigger number in VOUCHERS gives more, keeping what was used.
+    const before = env.VOUCHERS;
+    env.VOUCHERS = before.replace('"code":"holly4827","eleven":30', '"code":"holly4827","eleven":60');
+    r = await say('a'.repeat(10), 'holly4827');
+    check(r.status === 200 && r.headers.get('X-Used') === '35' && r.headers.get('X-Limit') === '60', 'topped up (30 → 60): the voucher carries on from 25 used');
+    env.VOUCHERS = before;
+
+    // A family pass named like a voucher's count doesn't share it.
+    s = await (await call('/status')).json();
+    check(s.kind === 'family' && s.name === 'Barnes' && !('account' in s), 'a family pass still works, with no account numbers unless it is the owner\'s');
+  }
+
+  // The owner's pass also shows the whole ElevenLabs plan, as ElevenLabs counts it.
+  {
+    const s = await (await call('/status', { pass: 'owner-pass-1' })).json();
+    check(s.account?.eleven?.used === 5118 && s.account.eleven.limit === 30000 && s.account.eleven.resets === '2026-12-26',
+      'the owner\'s pass: ElevenLabs plan used 5,118 of 30,000, starting again on 26 December');
+    const up = upstream.filter(u => u.url.endsWith('/v1/user/subscription'));
+    check(up.length === 1 && up[0].init.headers['xi-api-key'] === 'EL-SECRET', '... asked of ElevenLabs once, with your key (which never reaches the TV)');
+  }
+  // ElevenLabs answering slowly doesn't hold up the owner's sign-in.
+  {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => (String(url).endsWith('/v1/user/subscription') ? new Promise(() => {}) : realFetch(url, init));
+    const t0 = Date.now();
+    const r = await call('/status', { pass: 'owner-pass-1' });
+    const s = await r.json();
+    globalThis.fetch = realFetch;
+    check(r.status === 200 && s.name === 'Owner' && JSON.stringify(s.account) === '{}' && Date.now() - t0 < 4500, `if ElevenLabs doesn't answer, /status still answers within about 3 seconds, without the account numbers (${Date.now() - t0} ms)`);
+  }
+  // ... nor does ElevenLabs answering at once but then stalling partway through its reply.
+  {
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (url, init) => (String(url).endsWith('/v1/user/subscription')
+      ? Promise.resolve(new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode('{"character_count": 5')); } }), { headers: { 'Content-Type': 'application/json' } }))
+      : realFetch(url, init));
+    const t0 = Date.now();
+    const r = await call('/status', { pass: 'owner-pass-1' });
+    const s = await r.json();
+    globalThis.fetch = realFetch;
+    check(r.status === 200 && JSON.stringify(s.account) === '{}' && Date.now() - t0 < 4500, `if ElevenLabs's reply stalls halfway, /status still answers within about 3 seconds (${Date.now() - t0} ms)`);
+  }
+
   // Each voice keeps its own period: a new Azure day leaves ElevenLabs' month alone.
   {
     const m = new Map();
