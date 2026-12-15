@@ -23,11 +23,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION_BASE: 81 # the last number typed by hand was v81, so the first published here is v82
+  VERSION_BASE: 99 # the first number published here is v100: well clear of the hand-typed ones (up to the low 80s)
 
 jobs:
   publish:
     name: Publish the game
+    if: github.ref == 'refs/heads/main' # the "Run workflow" button can't publish another branch
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
