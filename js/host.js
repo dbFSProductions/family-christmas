@@ -790,7 +790,7 @@ const Host = {
       if (!u.limit) return '';
       const again = F.monthly(k) ? F.backWhen(k) : 'after midnight (GMT)';
       if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached ${F.periodWord(k)} limit of ${title} voices, so ${instead} is reading instead. It starts again ${again}.</div>`;
-      return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters used ${F.monthly(k) ? `this month (it starts again ${again})` : 'today'}.</div>`;
+      return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters.</div>`;
     };
     return line('eleven', '🎙️', 'ElevenLabs', AzureVoice.usable() ? 'the Azure voice' : 'the laptop’s voice') +
       line('azure', '☁️', 'Azure', 'the laptop’s voice');
