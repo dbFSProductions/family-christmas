@@ -1,0 +1,269 @@
+# After every merge to main, brings main into each open pull request from Claude,
+# Gemini or Codex (claude/, gemini/, codex/ branches) that now clashes with it:
+#   - clashes that are only version numbers: settled by a script (tools/merge-main.js);
+#   - real clashes in the game or the tests: Claude settles them, or explains why it
+#     can't, at most twice per pull request;
+#   - clashes in the workflows or the instruction files (CLAUDE.md, AGENTS.md,
+#     GEMINI.md): left for Finbar, with a comment saying so.
+# Pull requests that merge cleanly are left alone. It never merges a pull request,
+# never force-pushes, and never pushes to main. After pushing, it starts the "Run
+# tests" check on the pull request (a push by this workflow doesn't start it by itself).
+#
+# Needs the CLAUDE_CODE_OAUTH_TOKEN secret (as the Claude workflow does).
+name: Update pull requests
+
+# It starts when "Tests" finishes on main after a merge (not the nightly run), not
+# on the merge itself: the Claude step can't run on a plain push event.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Only this pull request (its number). Empty: every open one."
+        required: false
+        default: ""
+      dry_run:
+        description: "Only report what it would do: change nothing, comment nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run at a time; a newer merge waits for this one to finish.
+concurrency:
+  group: update-prs
+  cancel-in-progress: false
+
+env:
+  MARK: "<!-- update-prs -->"
+  FOOTER: "_Posted automatically by the **Update pull requests** workflow after a merge to `main`._"
+
+jobs:
+  find:
+    name: Find clashing pull requests
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write      # push the merge to the pull request's branch
+      pull-requests: write
+      issues: write        # comment on the pull request
+      actions: write       # start "Run tests" on the new commit
+    outputs:
+      clashes: ${{ steps.find.outputs.clashes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Look at each open pull request
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ONLY_PR: ${{ inputs.pr }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # main's copy of the script, whichever branch is checked out below.
+          cp tools/merge-main.js "$RUNNER_TEMP/merge-main.js"
+          MAIN_SHA=$(git rev-parse --short origin/main)
+          clashes='[]'
+
+          comment() { # pr body
+            if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would comment on #$1: $2"; return; fi
+            printf '%s\n\n%s\n\n---\n%s\n' "$MARK" "$2" "$FOOTER" > "$RUNNER_TEMP/body.md"
+            gh pr comment "$1" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true
+          }
+          # Has this workflow already said something about this pull request since this merge?
+          told() { gh api "repos/$GITHUB_REPOSITORY/issues/$1/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$MARK\") and contains(\"main $MAIN_SHA\"))] | length" 2>/dev/null | grep -qv '^0$'; }
+          # How many times Claude has been asked to settle this pull request's clashes.
+          tries() { gh api "repos/$GITHUB_REPOSITORY/issues/$1/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$MARK\") and (contains(\"Claude settled\") or contains(\"Claude couldn't settle\")))] | length" 2>/dev/null || echo 0; }
+
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.head.repo.full_name == "'"$GITHUB_REPOSITORY"'") | select(.head.ref | test("^(claude|gemini|codex)/")) | "\(.number) \(.head.ref)"' \
+            > "$RUNNER_TEMP/prs.txt"
+
+          while read -r num ref; do
+            [ -z "$num" ] && continue
+            if [ -n "$ONLY_PR" ] && [ "$ONLY_PR" != "$num" ]; then continue; fi
+            echo "::group::#$num ($ref)"
+            git checkout -q -B work "origin/$ref"
+            result=$(node "$RUNNER_TEMP/merge-main.js" origin/main) || { echo "The script failed on #$num"; git merge --abort 2>/dev/null || true; echo "::endgroup::"; continue; }
+            status=$(echo "$result" | jq -r .status)
+            files=$(echo "$result" | jq -r '.files | map("`" + . + "`") | join(", ")')
+            echo "#$num: $status $files"
+            case "$status" in
+              up-to-date|clean)
+                git merge --abort 2>/dev/null || true ;;
+              versions)
+                if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would settle the version clash on #$num"; git merge --abort; echo "::endgroup::"; continue; fi
+                git commit -q -m "Bring in main ($MAIN_SHA): only the version numbers clashed, main's kept [update-prs]"
+                if git push -q origin "HEAD:refs/heads/$ref"; then
+                  gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$ref" || true
+                  comment "$num" "Brought in the latest \`main\` (main $MAIN_SHA). The only clash was the version number ($files): I kept \`main\`'s, as the version is now added automatically when a change is merged. **Run tests** has been started on the new commit."
+                else
+                  told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA), only in the version number, but I couldn't push the fix (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude to \"update PR $num from main\"."
+                fi ;;
+              old-versions)
+                told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA) in $files, and \`main\` still has a version number typed by hand. Keeping \`main\`'s number would publish this change under an old number, so I've left it. Finbar: ask Claude to \"update PR $num from main\"." ;;
+              protected)
+                told "$num" || comment "$num" "This pull request now clashes with \`main\` (main $MAIN_SHA) in $files. Those are the workflows or the agents' instructions, so a person decides. Finbar: ask Claude to \"update PR $num from main\" and say which version to keep." ;;
+              conflict)
+                git merge --abort
+                n=$(tries "$num")
+                if [ "${n:-0}" -ge 2 ]; then
+                  told "$num" || comment "$num" "This pull request clashes with \`main\` again (main $MAIN_SHA) in $files. Claude has already settled clashes here twice automatically, which is the limit. Finbar: ask Claude to \"update PR $num from main\"."
+                else
+                  clashes=$(echo "$clashes" | jq -c --arg n "$num" --arg r "$ref" --argjson f "$(echo "$result" | jq -c .files)" '. + [{pr: $n, ref: $r, files: $f}]')
+                fi ;;
+            esac
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/prs.txt"
+
+          if [ "$DRY_RUN" = "true" ]; then echo "(dry run) real clashes for Claude: $clashes"; clashes='[]'; fi
+          echo "clashes=$clashes" >> "$GITHUB_OUTPUT"
+
+  settle:
+    name: "Claude settles the clash in #${{ matrix.pr }}"
+    needs: find
+    if: needs.find.outputs.clashes != '[]' && needs.find.outputs.clashes != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.find.outputs.clashes) }}
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Start bringing in main
+        id: start
+        env:
+          REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp tools/merge-main.js "$RUNNER_TEMP/merge-main.js"
+          echo "main=$(git rev-parse --short origin/main)" >> "$GITHUB_OUTPUT"
+          git checkout -q -B work "origin/$REF"
+          result=$(node "$RUNNER_TEMP/merge-main.js" origin/main)
+          echo "$result"
+          echo "status=$(echo "$result" | jq -r .status)" >> "$GITHUB_OUTPUT"
+          echo "files=$(echo "$result" | jq -r '.files | join(" ")')" >> "$GITHUB_OUTPUT"
+
+      - name: Run Claude
+        id: claude
+        if: steps.start.outputs.status == 'conflict'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            You are settling a merge clash, not reviewing or changing anything else.
+            The latest main is being merged into the branch of pull request
+            #${{ matrix.pr }}. These files have clash markers (<<<<<<< ======= >>>>>>>):
+            ${{ steps.start.outputs.files }}
+
+            1. Read CLAUDE.md and AGENTS.md (they are main's rules), then each file above.
+               To see what each side meant, you may look at `git log` and `git diff`
+               (for example `git diff work...origin/main -- <file>` for main's side).
+            2. Edit ONLY the files above. Remove every clash marker and keep what both
+               sides were trying to do. The version stays 'dev' (APP_VERSION and every
+               ?v=dev), as main has it.
+            3. If keeping both isn't possible without a choice Finbar should make (two
+               different looks, rules or wordings for the same thing), don't guess: leave
+               the files as they are.
+            4. Finally write `.clash-report.md` in the repository folder. Its first line is
+               exactly RESOLVED or NEEDS_FINBAR. Then, in plain language for Finbar (no
+               coding background), a few short lines: what clashed, and what you kept or
+               why he needs to choose.
+            Don't commit, push, comment or run anything but the read-only git commands:
+            the workflow checks your work and does the rest.
+          claude_args: |
+            --allowedTools "Read,Edit,Write,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git status)"
+
+      - name: Check Claude's work, then push it
+        if: always() && steps.start.outputs.status == 'conflict'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ matrix.pr }}
+          REF: ${{ matrix.ref }}
+          FILES: ${{ steps.start.outputs.files }}
+          MAIN_SHA: ${{ steps.start.outputs.main }}
+          CLAUDE_RAN: ${{ steps.claude.outcome }}
+        run: |
+          set -uo pipefail
+          # Claude didn't run at all (say, the secret is missing): say so, and don't
+          # count it as one of the two tries.
+          if [ "$CLAUDE_RAN" != "success" ]; then
+            git merge --abort 2>/dev/null || true
+            printf '%s\n\nThis pull request clashes with `main` (main %s) in `%s`, but the automatic fix didn'"'"'t start (Claude'"'"'s step: %s). Nothing was pushed. Finbar: ask Claude to "update PR %s from main".\n\n---\n%s\n' \
+              "$MARK" "$MAIN_SHA" "$FILES" "$CLAUDE_RAN" "$PR" "$FOOTER" > "$RUNNER_TEMP/body.md"
+            gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true
+            exit 0
+          fi
+          report="$RUNNER_TEMP/clash-report.md"
+          if [ -f .clash-report.md ]; then mv .clash-report.md "$report"; else printf 'NEEDS_FINBAR\nClaude didn'"'"'t write a report.\n' > "$report"; fi
+          verdict=$(head -n1 "$report" | tr -d '[:space:]')
+          details=$(tail -n +2 "$report")
+          problem=""
+          [ "$verdict" = "RESOLVED" ] || problem="Claude says this needs your decision."
+          # Only the clashing files may have changed, and no markers may be left.
+          # (Files staged by the merge itself show as "M " or "A "; Claude's edits as " M"
+          # or "UU"; a new file of its own as "??".)
+          while IFS= read -r line; do
+            f="${line:3}"
+            case "${line:0:2}" in
+              "M "|"A "|"D "|"R ") ;;   # brought in from main by the merge
+              *) case " $FILES " in *" $f "*) ;; *) problem="Claude changed a file that wasn't clashing ($f)." ;; esac ;;
+            esac
+          done < <(git status --porcelain --untracked-files=all)
+          for f in $FILES; do
+            if [ -f "$f" ] && grep -nE '^(<<<<<<<|>>>>>>>)( |$)|^=======$' "$f" > /dev/null; then problem="Clash markers were left in $f."; fi
+          done
+          if [ -z "$problem" ]; then
+            git add -- $FILES
+            # The version must still say "dev". (Checked with grep, not by running the
+            # branch's own code, as this step can push.)
+            if ! grep -q "const APP_VERSION = 'dev';" js/common.js || grep -qE '\?v=[0-9]' index.html 3d-test.html; then
+              problem="After settling, the version no longer says \"dev\" everywhere."
+            fi
+          fi
+          body() { printf '%s\n\n%s\n\n%s\n\n---\n%s\n' "$MARK" "$1" "$details" "$FOOTER" > "$RUNNER_TEMP/body.md"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true; }
+          if [ -n "$problem" ]; then
+            git merge --abort 2>/dev/null || true
+            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`. $problem Nothing was pushed. Finbar: ask Claude to \"update PR $PR from main\"."
+            exit 0
+          fi
+          git commit -q -m "Bring in main ($MAIN_SHA): clash in $FILES settled by Claude [update-prs]"
+          if git push -q origin "HEAD:refs/heads/$REF"; then
+            gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$REF" || true
+            body "**Claude settled** a clash with \`main\` (main $MAIN_SHA) in \`$FILES\` and pushed the merge. **Run tests** has been started on it. Nobody else has reviewed this fix: Finbar, comment \`/agy\` if you'd like Gemini to check it."
+          else
+            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`: it was settled but couldn't be pushed (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude to \"update PR $PR from main\"."
+          fi

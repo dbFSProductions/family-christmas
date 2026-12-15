@@ -1,0 +1,64 @@
+# Publishes the game to GitHub Pages after every merge to main, with the next
+# version number put in (tools/stamp-version.js). The code itself always says
+# "dev", so pull requests never change the version lines and never clash over them.
+#
+# Needs: Settings ▸ Pages ▸ Build and deployment ▸ Source: "GitHub Actions".
+# The number is this workflow's run number plus VERSION_BASE, so it only ever goes
+# up. Re-running a run publishes the same number again.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # a "Run workflow" button on the Actions tab, to publish again
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One publish at a time, in order; a newer one waits rather than cancelling.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  VERSION_BASE: 99 # the first number published here is v100: well clear of the hand-typed ones (up to the low 80s)
+
+jobs:
+  publish:
+    name: Publish the game
+    if: github.ref == 'refs/heads/main' # the "Run workflow" button can't publish another branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check the code still says "dev"
+        run: node tests/versions.js
+
+      - name: Put the version number in
+        run: |
+          n=$(( ${{ github.run_number }} + VERSION_BASE ))
+          node tools/stamp-version.js "$n"
+          # Nothing may still say "dev", or phones would keep old copies of the files.
+          if grep -q "APP_VERSION = 'dev'" js/common.js || grep -q '?v=dev"' index.html 3d-test.html; then
+            echo "A version placeholder was left in. Not publishing."; exit 1
+          fi
+          grep -o "APP_VERSION = '[^']*'" js/common.js
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: . # the whole site, as before (the .git folder is left out by the action)
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

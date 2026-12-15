@@ -62,6 +62,9 @@ jobs:
           echo "::group::versions"
           node tests/versions.js || failed="$failed versions"
           echo "::endgroup::"
+          echo "::group::merge-main"
+          node tests/merge-main.js || failed="$failed merge-main"
+          echo "::endgroup::"
           for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
             echo "::group::$t"
             node tests/$t.js || failed="$failed $t"

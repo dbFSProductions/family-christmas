@@ -70,8 +70,8 @@ jobs:
             each with what the player does and what goes wrong; changes that break
             existing behaviour; a test that would catch each bug; no style or
             preference) and the rules in CLAUDE.md. Also check the pull request
-            follows AGENTS.md's coding guidelines, for example the APP_VERSION and
-            ?v= numbers when the game changes. Run the tests that cover what changed
+            follows AGENTS.md's coding guidelines, for example that the version
+            stays 'dev' (APP_VERSION and every ?v=dev): GitHub numbers it on merge. Run the tests that cover what changed
             (node tests/<name>.js, as listed in CLAUDE.md) and report what passed and
             failed, with the failing lines.
             Each test file can take several minutes on GitHub's computers: give each

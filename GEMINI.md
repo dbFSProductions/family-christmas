@@ -11,11 +11,14 @@ one difference: **name your branch `gemini/<something>`** (not `codex/`). In sho
 - Work on your own branch and open a pull request. Never commit or push to
   `main`, never merge, and don't enable auto-merge: Finbar always merges.
 - One focused change per pull request.
-- Changing the game (`js/`, `css/`, `data/`, `index.html`): raise `APP_VERSION`
-  in `js/common.js` and every `?v=` in `index.html` and `3d-test.html` to match.
+- Don't touch the version number: `APP_VERSION` in `js/common.js` stays `'dev'`
+  and every `?v=` stays `?v=dev`. GitHub puts the number in when a change is merged.
 - Run the tests listed in `CLAUDE.md` ("Tests before opening a PR") and say in
   the pull request, in plain language, what changed and which tests passed,
   failed or weren't run. Never skip, remove or weaken a test.
+- Follow "Working alongside other agents" in `AGENTS.md`: your area is how the
+  games look; check the open pull requests before you start; when asked to
+  update a pull request from `main`, merge it in (the version stays `dev`).
 
 Claude reviews every `gemini/` pull request automatically when it's opened, and
 posts a comment starting "Claude's review". Check each finding against the code,
@@ -35,9 +38,10 @@ Review the way Codex and Claude do, by the "Review guidelines" in `AGENTS.md`:
   on its own.
 - For each bug, suggest a test that would catch it (the tests live in `tests/`).
 - Ignore style, formatting, naming and personal preference.
-- Also check the coding guidelines in `AGENTS.md`, for example: a change to the
-  game (`js/`, `css/`, `data/`, `index.html`) raises `APP_VERSION` in
-  `js/common.js` and every `?v=` in `index.html` and `3d-test.html`.
+- Also check the coding guidelines in `AGENTS.md`, for example: the version
+  stays `'dev'` (`APP_VERSION` in `js/common.js`) and `?v=dev` in `index.html`
+  and `3d-test.html`. A pull request that types a version number is a bug: it
+  will clash with every other open pull request.
 - If you find nothing that matters, say so briefly.
 
 Start your review's summary with **"Gemini review"**, so it's easy to tell
