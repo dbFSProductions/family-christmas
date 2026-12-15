@@ -192,7 +192,7 @@ jobs:
           - Read \`.pr-context/trigger-comment.txt\` carefully for the requested fix, plus \`.pr-context/pr.json\`, \`.pr-context/review-comments.json\` and \`.pr-context/diff.patch\` for full context.
           - Make ONLY the focused fix requested. Do not touch \`.github/workflows/\`.
           - Never skip, remove or weaken a test just to get a green tick.
-          - If game files (\`js/\`, \`css/\`, \`data/\`, \`index.html\`) are changed, confirm \`APP_VERSION\` in \`js/common.js\` and every \`?v=\` in \`index.html\` and \`3d-test.html\` still match (only raise the number if this PR hasn't already bumped it ahead of \`main\`).
+          - Never type a version number: \`APP_VERSION\` in \`js/common.js\` stays \`'dev'\` and every \`?v=\` in \`index.html\` and \`3d-test.html\` stays \`?v=dev\` (GitHub numbers each version when it's merged).
           - The game is already served on http://localhost:8080 and Playwright is installed. Run each test as its own command (for example \`node tests/versions.js\` and \`node tests/family.js\`, without \`&&\` chaining) to confirm your fix passes.
           - You can't use git (\`.pr-context/diff.patch\` shows the pull request's changes). This workflow will commit, push your changes to \`${HEAD_REF}\`, and trigger GitHub's full "Run tests" check automatically.
           - Don't change \`.github/\`, \`CLAUDE.md\`, \`GEMINI.md\` or \`AGENTS.md\`: changes there are undone before pushing.

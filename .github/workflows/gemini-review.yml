@@ -111,7 +111,7 @@ jobs:
           PROMPT=$(cat <<EOF
           Review pull request #${PR_NUMBER} in ${GITHUB_REPOSITORY}.
 
-          Follow all review rules in GEMINI.md and AGENTS.md at the workspace root (real bugs only, concrete failure scenario and suggested test for each bug, check APP_VERSION and ?v= when game files change, ignore style/formatting, write in plain language for Finbar, never approve or merge).
+          Follow all review rules in GEMINI.md and AGENTS.md at the workspace root (real bugs only, concrete failure scenario and suggested test for each bug, the version must stay 'dev' (APP_VERSION and every ?v=dev): a PR that types a version number is a bug, ignore style/formatting, write in plain language for Finbar, never approve or merge).
 
           Everything you need is already saved locally in this workspace:
           - \`.pr-context/pr.json\`: pull request title, description, changed file list, and existing reviews/comments

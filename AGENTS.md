@@ -15,10 +15,11 @@ When you're asked to make a change:
 - **One focused change per pull request.** If a request covers several
   unrelated things, say so and suggest splitting it.
 - **Never merge,** and don't enable auto-merge. Finbar always merges.
-- **Changing the game itself** (anything in `js/`, `css/`, `data/` or
-  `index.html`): raise the number in `APP_VERSION` (`js/common.js`) and every
-  `?v=` in `index.html` and `3d-test.html` to match. `tests/versions.js` checks
-  this.
+- **Don't touch the version number.** `APP_VERSION` (`js/common.js`) stays
+  `'dev'` and every `?v=` in `index.html` and `3d-test.html` stays `?v=dev`.
+  GitHub puts the next number in by itself when a change is merged
+  (`.github/workflows/publish.yml`), so pull requests never clash over it.
+  `tests/versions.js` checks this.
 - **Run the tests before opening the pull request,** as listed in `CLAUDE.md`
   under "Tests before opening a PR". If your environment can't run them (they
   need Node, Playwright and Chromium), say so in the pull request and rely on
@@ -50,15 +51,10 @@ has to be updated before Finbar can merge it. To keep that rare and quick:
   files in the other area, say so in the pull request.
 - **Check the open pull requests before you start.** List them
   (`gh api repos/{owner}/{repo}/pulls?state=open`). If one already changes the
-  files you need, or uses the version number you were about to take, tell Finbar
-  and take the next number up.
-- **The version number clashes most.** Every game change raises `APP_VERSION`,
-  so two open pull requests always conflict there. That's expected, not an error.
-  When Finbar merges one, the other is updated afterwards.
+  files you need, tell Finbar.
 - **"Update PR N from main"** (or GitHub saying "This branch has conflicts"):
   merge the latest `main` into your branch (no rebase, no force-push). Keep both
-  sides' changes. Set the version to one above `main`'s, in `APP_VERSION` and
-  every `?v=`. Run the tests again, push, and tell Finbar in plain language what
+  sides' changes. The version stays `dev`. Run the tests again, push, and tell Finbar in plain language what
   clashed and how you settled it. If both sides changed the same thing in
   different ways (not just the version), ask Finbar which to keep.
 - **Keep pull requests small and short-lived,** so there's less to clash with.
