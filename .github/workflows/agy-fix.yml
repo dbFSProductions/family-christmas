@@ -1,6 +1,8 @@
 # Lets Finbar (or Claude after reviewing a gemini/ PR) ask Gemini to fix an
 # issue directly on a pull request: comment "/agy fix ..." on the PR.
-# Runs on GitHub's computers using Antigravity CLI (agy) with Gemini 4 Hydrogen,
+# Runs on GitHub's computers using Antigravity CLI (agy) with a Gemini Flash
+# model (not Hydrogen: it spends the prepaid credit the family language apps
+# share — see gemini-review.yml), and
 # edits files, runs the relevant tests, pushes a commit to the PR branch, and
 # starts GitHub's "Run tests" check on the new commit.
 #
@@ -172,14 +174,27 @@ jobs:
           gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > .pr-context/diff.patch
           printf '%s\n' "$TRIGGER_COMMENT" > .pr-context/trigger-comment.txt
 
-      - name: Run Gemini 4 Hydrogen fix
+      # The same choice as gemini-review.yml: the newest plain Flash model agy
+      # lists, else gemini-3.8-flash. Never an expensive model.
+      - name: Choose a Flash model
+        if: steps.check.outputs.proceed == 'true'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FALLBACK_MODEL: gemini-3.8-flash
+        run: |
+          LIST=$(agy models 2>&1 || true)
+          printf '%s\n' "$LIST"
+          PICK=$(printf '%s\n' "$LIST" | grep -oiE 'gemini-[0-9]+(\.[0-9]+)?-flash(-[a-z]+)?' | grep -viE 'lite|image|live|tts' | sort -uV | tail -1 || true)
+          echo "MODEL=${PICK:-$FALLBACK_MODEL}" >> "$GITHUB_ENV"
+          echo "Fixing with ${PICK:-$FALLBACK_MODEL}"
+
+      - name: Run Gemini Flash fix
         id: agy
         if: steps.check.outputs.proceed == 'true'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PR_NUMBER: ${{ github.event.issue.number }}
           HEAD_REF: ${{ steps.check.outputs.head_ref }}
-          MODEL: gemini-4-hydrogen-high
         run: |
           set -euo pipefail
           OUT_DIR="${RUNNER_TEMP}/gemini-fix-artifacts"
