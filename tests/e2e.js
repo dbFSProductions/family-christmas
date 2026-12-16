@@ -128,6 +128,18 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   for (let i = 0; i < 16; i++) { statuses.push(await tv2.evaluate(() => Host.netStatus)); await sleep(500); }
   check(statuses.every(s => s === 'ready'), 'and stays online (old code does not come back): ' + [...new Set(statuses)].join(','));
 
+  /* 6. A phone whose link to the PeerJS server hangs (opens, then never answers, as after
+     a locked screen or a Wi-Fi change) still gets in once the network is fine again. */
+  const tv2code = await tv2.evaluate(() => Host.code);
+  const hung = await newPage(browser);
+  let hangSockets = true;
+  await hung.routeWebSocket(/:9000\//, ws => { if (!hangSockets) ws.connectToServer(); });
+  await joinAs(hung, 'Hal', tv2code);
+  await sleep(12000);
+  hangSockets = false; // later links work; the one that hung stays hung
+  const halIn = () => tv2.evaluate(() => Host.players.some(p => p.name === 'Hal' && p.connected));
+  check(await waitFor(halIn, 30000), 'phone gets in after its link to the server hung');
+
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
   process.exit(failures ? 1 : 0);

@@ -104,6 +104,7 @@ const Net = (() => {
     let attempt = null;   // a connection still being set up (its own 9-second timeout ends it)
     let retryTimer = null;
     let stopped = false;
+    let peerStarted = 0;  // when the current peer started opening (or reopening)
 
     function scheduleRetry(ms = 2500) {
       clearTimeout(retryTimer);
@@ -114,12 +115,23 @@ const Net = (() => {
       if (peer && !peer.destroyed && peer.open) return cb();
       if (peer && !peer.destroyed && peer.disconnected) {
         peer.reconnect();
+        peerStarted = Date.now();
         return scheduleRetry(2000);
       }
-      if (peer && !peer.destroyed && !peer.open) return; // still opening; 'open' will call back
+      if (peer && !peer.destroyed && !peer.open) {
+        // Still opening: 'open' will call back. But on a phone the link to the PeerJS server
+        // can hang without ever failing (screen locked, Wi-Fi changed), and then nothing
+        // would ever try again. Keep checking, and after 10 seconds start a new one.
+        if (Date.now() - peerStarted < 10000) return scheduleRetry(2000);
+        const old = peer;
+        peer = null;
+        try { old.destroy(); } catch { /* ignore */ }
+      }
       // Each handler checks this is still the current peer: a late event from one that
       // has been replaced mustn't disturb its replacement.
       const p = peer = new Peer(PEER_OPTS);
+      peerStarted = Date.now();
+      scheduleRetry(2000); // come back to check it opened (see above)
       const mine = () => peer === p && !stopped;
       p.on('open', () => { if (mine()) cb(); });
       p.on('disconnected', () => { if (mine()) scheduleRetry(2000); });
