@@ -22,6 +22,10 @@
  *      { "code": "test0001",  "eleven": 20,   "azure": 200 }]
  *     The code is typed on the TV (capitals and spaces don't matter). To top a
  *     voucher up, raise its numbers here: what it has used so far is kept.
+ *     Your own code: { "code": "<at least 16 random letters and numbers>", "owner": true }.
+ *     It has no allowance of its own (only your real plans limit it), and /status
+ *     also says how much of your whole ElevenLabs plan is used. A shorter owner code
+ *     is ignored, as it would be too easy to guess.
  * Variables (in wrangler.toml): AZURE_REGION, e.g. uksouth; ELEVEN_RESET_DAY, e.g. 26.
  *
  * Only these requests are let through, so a pass can't be used for anything else:
@@ -35,7 +39,9 @@
 const ELEVEN_MODEL = 'eleven_v4_turbo'; // the same model the game uses with your own key (Eleven v4 Turbo)
 const MAX_CHARS = 2500;      // the longest single line the TV may ask for
 const DEFAULT_LIMITS = { eleven: 2000, azure: 100000 };   // eleven a month, azure a day
-const VOUCHER_PERIOD = 'voucher';   // a voucher's count is never started again (see Usage.current)
+const VOUCHER_PERIOD = 'voucher';
+const OWNER_CODE_MIN = 16;          // an owner code has no allowance, so it must be hard to guess
+const NO_LIMIT = Number.MAX_SAFE_INTEGER;   // an owner code's "allowance" (still a plain number in JSON)   // a voucher's count is never started again (see Usage.current)
 const SERVICES = ['eleven', 'azure'];
 
 const CORS = {
@@ -84,7 +90,7 @@ export const voucherCode = c => String(c || '').toLowerCase().replace(/[\s-]+/g,
 function vouchers(env) {
   try {
     const list = JSON.parse(env.VOUCHERS || '[]');
-    return Array.isArray(list) ? list.filter(v => v && voucherCode(v.code).length >= 4) : [];
+    return Array.isArray(list) ? list.filter(v => v && voucherCode(v.code).length >= (v.owner === true ? OWNER_CODE_MIN : 4)) : [];
   } catch { return []; }
 }
 
@@ -114,12 +120,14 @@ export function findFamily(env, pass) {
   const code = voucherCode(pass);
   const v = code.length >= 4 && vouchers(env).find(x => same(voucherCode(x.code), code));
   if (!v) return null;
-  const limit = k => (has(v, k) ? Math.max(0, +v[k]) : 0);   // a voucher gives only what it says
+  const owner = v.owner === true;
+  // A voucher gives only what it says; an owner code has no allowance of its own.
+  const limit = k => (owner ? NO_LIMIT : has(v, k) ? Math.max(0, +v[k]) : 0);
   return {
-    kind: 'voucher',
+    kind: owner ? 'owner' : 'voucher',
     name: '',
     counterName: `voucher:${code}`,
-    owner: false,
+    owner,
     limits: { eleven: env.ELEVEN_KEY ? limit('eleven') : 0, azure: env.AZURE_KEY ? limit('azure') : 0 },
   };
 }
@@ -211,7 +219,7 @@ async function handle(req, env) {
     // per: what the limit is for ('month', 'day', or 'total' for a voucher, which never
     // refills); resets: the date (UTC) it starts again ('' for a voucher).
     const per = k => (fam.kind === 'voucher' ? 'total' : k === 'eleven' ? 'month' : 'day');
-    const part = k => ({ used: used[k] || 0, limit: fam.limits[k], per: per(k), resets: ps[k].resets });
+    const part = k => ({ used: used[k] || 0, limit: fam.limits[k], per: per(k), resets: ps[k].resets, ...(fam.kind === 'owner' && fam.limits[k] ? { unlimited: true } : {}) });
     const out = { kind: fam.kind, name: fam.name, day: today(), eleven: part('eleven'), azure: part('azure') };
     if (fam.owner) out.account = await elevenAccount(env);
     return json(200, out);

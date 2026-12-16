@@ -95,6 +95,7 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
    - `eleven` and `azure` are its total characters. Leave one out (or `0`) and it gives none of that voice.
    - **To top a voucher up**, raise its numbers and paste the list again: what it has used so far is kept. **To stop a voucher**, take it out of the list.
    - A tiny one (like `test0001` above) is handy for checking what happens when a voucher runs out.
+   - **Your own code** goes in the same list: `{ "code": "<at least 16 random letters and numbers>", "owner": true }`. It has no allowance of its own (only your real ElevenLabs and Azure plans limit it), and ⚙️ Settings on your TV shows how much of your whole ElevenLabs plan is left. Azure has no way to say how much of its free allowance is left: check the Azure portal for that. Keep this code to yourself.
 4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
 5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and let it be merged (GitHub numbers the new version; see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
 
