@@ -1,6 +1,11 @@
 # A review from Gemini (Google), only when asked: comment "/agy" on a pull
 # request ("@gemini-cli" still works too). Runs on GitHub's computers, not
-# your laptop, using Antigravity CLI (agy) with Gemini 4 Hydrogen.
+# your laptop, using Antigravity CLI (agy) with a Gemini Flash model.
+#
+# Flash, not Gemini 4 Hydrogen: each review reads the whole pull request and
+# its files (200,000+ tokens), and on Hydrogen ~45 reviews in four days used up
+# the prepaid Gemini credit that the family language apps share (Dec 2026).
+# The review is kept short: "No bugs found", or a numbered list of fixes.
 #
 # Needs a repository secret called GEMINI_API_KEY (from Google AI Studio).
 # Only people with write access can start it.
@@ -97,12 +102,25 @@ jobs:
           gh pr diff "$PR_NUMBER" -R "$GITHUB_REPOSITORY" > .pr-context/diff.patch
           printf '%s\n' "$TRIGGER_COMMENT" > .pr-context/trigger-comment.txt
 
-      - name: Run Gemini 4 Hydrogen review
+      # Pick the newest plain Flash model agy offers (not Lite, not Pro or
+      # Hydrogen). If agy names none, fall back to the Flash model the old
+      # Gemini CLI review used. Never falls back to an expensive model.
+      - name: Choose a Flash model
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          FALLBACK_MODEL: gemini-3.8-flash
+        run: |
+          LIST=$(agy models 2>&1 || true)
+          printf '%s\n' "$LIST"
+          PICK=$(printf '%s\n' "$LIST" | grep -oiE 'gemini-[0-9]+(\.[0-9]+)?-flash(-[a-z]+)?' | grep -viE 'lite|image|live|tts' | sort -uV | tail -1 || true)
+          echo "MODEL=${PICK:-$FALLBACK_MODEL}" >> "$GITHUB_ENV"
+          echo "Reviewing with ${PICK:-$FALLBACK_MODEL}"
+
+      - name: Run Gemini Flash review
         id: review
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PR_NUMBER: ${{ github.event.issue.number }}
-          MODEL: gemini-4-hydrogen-high
         run: |
           set -euo pipefail
           OUT_DIR="${RUNNER_TEMP}/gemini-artifacts"
@@ -111,7 +129,21 @@ jobs:
           PROMPT=$(cat <<EOF
           Review pull request #${PR_NUMBER} in ${GITHUB_REPOSITORY}.
 
-          Follow all review rules in GEMINI.md and AGENTS.md at the workspace root (real bugs only, concrete failure scenario and suggested test for each bug, the version must stay 'dev' (APP_VERSION and every ?v=dev): a PR that types a version number is a bug, ignore style/formatting, write in plain language for Finbar, never approve or merge).
+          Follow the review rules in GEMINI.md and AGENTS.md at the workspace root (real bugs only, the version must stay 'dev' (APP_VERSION and every ?v=dev): a PR that types a version number is a bug, ignore style/formatting, plain language for Finbar, never approve or merge).
+
+          Keep it SHORT. No summary of the pull request, no praise, no list of what you checked, no suggestions that aren't bugs. Your whole reply is one of these two shapes:
+
+          ## Gemini review
+          No bugs found.
+
+          or
+
+          ## Gemini review
+          Bugs that need fixing:
+          1. \`path/file.js:LINE\` — what goes wrong, in one sentence. **Fix:** how to fix it, in one sentence.
+          2. ...
+
+          At most two sentences per bug. Only list bugs you are confident are real.
 
           Everything you need is already saved locally in this workspace:
           - \`.pr-context/pr.json\`: pull request title, description, changed file list, and existing reviews/comments
@@ -120,7 +152,7 @@ jobs:
           - \`.pr-context/trigger-comment.txt\`: the comment that requested this review
           - \`pr-head/\`: the full files from the pull request's head branch (use this to check surrounding code and verify claims)
 
-          Return ONLY the finished review in Markdown, starting with \`## Gemini review\`. Cite exact file paths and line numbers for any real bugs you find. If you find nothing that matters, say so briefly.
+          Return ONLY the finished review in one of the two shapes above.
           EOF
           )
 
