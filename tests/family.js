@@ -50,10 +50,10 @@ function wav() {
   const vouchers = eleven => JSON.stringify([{ code: 'fake1234', eleven, azure: 100000 },
     { code: 'fake-owner-code-0001', owner: true, eleven: 1, azure: 1 }]);
   env.VOUCHERS = vouchers(60);
-  let azureDown = false;
+  let azureDown = false, planUsed = 1000;
   const upstreamFetch = async url => {
     url = String(url);
-    if (url.endsWith('/v1/user/subscription')) return Response.json({ character_count: 1000, character_limit: 100000, next_character_count_reset_unix: Date.UTC(2027, 0, 5) / 1000 });
+    if (url.endsWith('/v1/user/subscription')) return Response.json({ character_count: planUsed, character_limit: 100000, next_character_count_reset_unix: Date.UTC(2027, 0, 5) / 1000 });
     if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
     if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-RyanNeural', Locale: 'en-GB', LocalName: 'Ryan', Gender: 'Male', StyleList: [] },
       { ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] },
@@ -94,6 +94,12 @@ function wav() {
   await tv.fill('#famName', '');
   await tv.click('#nameForm [type=submit]');
   check(await waitFor(() => tv.evaluate(() => document.title === 'Christmas Family Games — TV' && !localStorage.getItem('bdg-family-name'))), 'an empty name goes back to the Christmas Family Games');
+  await tv.fill('#famName', 'Brown');
+  await tv.click('.lobby-right [data-act=settings]');
+  check(await waitFor(() => tv.evaluate(() => document.title === 'Brown Family Games — TV')), 'a name typed but not saved is kept when ✓ Done is pressed');
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(() => document.querySelector('#famName').value === 'Brown'), '... and the box shows it on reopening');
+  await tv.evaluate(() => Host.saveName(''));
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a Voice Voucher?" button');
@@ -266,6 +272,11 @@ function wav() {
       lines[1].includes('Azure: no limit on your own code') && lines[1].includes('Azure portal');
   }), 'your own code shows what\'s left on your ElevenLabs plan, and points to the Azure portal');
   check(await tv.evaluate(() => document.querySelector('.familybox').innerText.includes('Your own code is in use.')), '... and the voucher box says it\'s your own code');
+  // Used on another TV meanwhile: reopening Settings shows the new figure.
+  planUsed = 5000;
+  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await waitFor(() => tv.evaluate(() => document.querySelector('.voice-panel .fam-line')?.innerText.includes('95,000 left of 100,000'))), 'reopening Settings brings the plan\'s figure up to date');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-owner.png` });
   await tv.click('[data-act=familyOut]');
   await tv.click('[data-dlg="1"]');
@@ -301,14 +312,17 @@ function wav() {
   await tv.evaluate(() => Family.refresh());
   check(await waitFor(() => tv.evaluate(() => {
     const lines = document.querySelectorAll('.voice-panel .fam-line');
-    return lines.length === 2 && lines[0].innerText.includes('of 2,000 characters.') && lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
+    return lines.length === 2 && lines[0].innerText.includes('of 2,000 characters.') && !/used|starts again/.test(lines[0].innerText) && lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
   })), 'an old pass with no limits of its own shows the Worker\'s default allowances');
   await tv.click('.lobby-right [data-act=settings]');
 
   // Removing the voucher, while the start-up check of it is still waiting for its answer.
   await tv.evaluate(() => {
     const real = Family.check.bind(Family);
-    Family.check = pass => new Promise(res => { window.__answer = () => res(real(pass)); });
+    // (Opening Settings checks again too: hold every answer back.)
+    const held = [];
+    Family.check = pass => new Promise(res => held.push(() => res(real(pass))));
+    window.__answer = () => held.forEach(f => f());
     window.__refreshed = Family.refresh();
   });
   await tv.click('#hostHeader [data-act=settings]');

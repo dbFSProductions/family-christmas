@@ -418,7 +418,12 @@ const Host = {
           if (!(await Dialog.confirm('Forget the Azure key on this laptop?', 'Forget it'))) return;
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
-        case 'settings': this.settingsOpen = !this.settingsOpen; this.update(); return;
+        case 'settings':
+          this.settingsOpen = !this.settingsOpen;
+          if (!this.settingsOpen && this.nameDraft != null) this.saveName(this.nameDraft);  // ✓ Done keeps a typed name
+          // Fresh numbers (e.g. what's left on your ElevenLabs plan, used on other TVs too).
+          if (this.settingsOpen && Family.on()) Family.refresh();
+          this.update(); return;
         // "Got a Voice Voucher?": open ⚙️ Settings with the cursor in the voucher box.
         case 'passSignIn': this.settingsOpen = true; this.update(); queueMicrotask(() => $('#famPass')?.focus()); return;  // after the redraw
         case 'familyOut':
@@ -473,10 +478,7 @@ const Host = {
       if (e.target.id === 'nameForm') {
         e.preventDefault();
         document.activeElement?.blur();
-        this.nameDraft = null;
-        setFamilyName($('#famName').value);
-        document.title = `${familyTitle()} — TV`;
-        this.lastViews.clear();   // the phones get the new name too
+        this.saveName($('#famName').value);
         this.update();
         return;
       }
@@ -532,6 +534,14 @@ const Host = {
     await Promise.all(clouds.filter(c => c.configured()).map(c => c.loadVoices()));
     Speech.say(`Welcome to ${theFamilyTitle()}!`, { force: true });
     this.update();
+  },
+
+  /* The family name typed in ⚙️ Settings: on the TV and (with the next screen) the phones. */
+  saveName(name) {
+    this.nameDraft = null;
+    setFamilyName(name);
+    document.title = `${familyTitle()} — TV`;
+    this.lastViews.clear();
   },
 
   /* Voucher removed (or it stopped working): back to this laptop's own voice. */
