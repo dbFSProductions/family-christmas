@@ -139,7 +139,7 @@ const speechStub = () => {
   await shot(tv, 'tv-settings');
   await tv.selectOption('#voicePick', 'Google UK English Male');
   check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');
-  await tv.click('.lobby-right [data-act=settings]'); // ✓ Done: back to the games
+  await tv.click('#hostHeader [data-act=settings]'); // ✓ Done: back to the games
   await tv.evaluate(() => { Host.trophies = {}; Host.save(); Host.update(); });
 
   // No default mode: clicking outside a grouped card's buttons must leave the lobby open.
@@ -490,7 +490,7 @@ const speechStub = () => {
   // Long speech is split up.
   await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   await tv.click('[data-act=speech][data-val=all]');
-  await tv.click('.lobby-right [data-act=settings]'); // ✓ Done: back to the games
+  await tv.click('#hostHeader [data-act=settings]'); // ✓ Done: back to the games
   await tv.click('[data-act=startGame][data-val=bluff-5]');
   for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), 'bluff moves to voting');
