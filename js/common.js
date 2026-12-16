@@ -360,13 +360,14 @@ document.addEventListener('click', e => { if (e.target.closest('[data-install]')
 /* In-page "Are you sure?" boxes. The browser's own confirm()/alert() boxes knock
    Firefox (and some TVs) out of full screen, and can swallow the click. */
 const Dialog = {
-  open(message, buttons) {
+  // opts.guide: a longer message, with its line breaks kept (e.g. step-by-step help).
+  open(message, buttons, opts = {}) {
     return new Promise(resolve => {
       document.getElementById('dialog')?.remove();
       const el = document.createElement('div');
       el.id = 'dialog';
       el.className = 'dialog-overlay';
-      el.innerHTML = `<div class="dialog-box" role="alertdialog" aria-modal="true">
+      el.innerHTML = `<div class="dialog-box ${opts.guide ? 'dialog-guide' : ''}" role="alertdialog" aria-modal="true">
           <div class="dialog-msg">${esc(message)}</div>
           <div class="dialog-btns">${buttons.map((b, i) => `<button class="btn ${b.style || ''}" data-dlg="${i}">${esc(b.label)}</button>`).join('')}</div>
         </div>`;
@@ -388,7 +389,7 @@ const Dialog = {
   confirm(message, yes = 'Yes', no = 'Cancel') {
     return this.open(message, [{ label: no, value: false, cancel: true }, { label: yes, value: true, style: 'primary', primary: true }]);
   },
-  alert(message) { return this.open(message, [{ label: 'OK', value: true, style: 'primary', primary: true, cancel: true }]); },
+  alert(message, opts) { return this.open(message, [{ label: 'OK', value: true, style: 'primary', primary: true, cancel: true }], opts); },
 };
 
 /* Keep the screen awake (stops phones locking mid-game). */

@@ -38,18 +38,22 @@ function cloudVoice(title, engine, own) {
     // for) the cloud before every line; then give it another go, in case it was a blip.
     active() { return Speech.engine === this.engine && this.usable(); },
     /* Ready to read (whether chosen or as the stand-in for another voice)? Not while
-       the allowance on a family pass has run out (js/family.js). */
+       the allowance on a Voice Voucher has run out (js/family.js). */
     usable() { return this.configured() && !(Date.now() - this.failedAt < 60000) && !this.limitReached(); },
     viaFamily() { return typeof Family !== 'undefined' && Family.allows(this.engine); },
     limitReached() { return this.viaFamily() && Family.limitReached(this.engine); },
-    /* Where requests go, and with what: your own key, or the family pass to the Worker. */
+    /* Where requests go, and with what: your own key, or the Voice Voucher to the Worker. */
     auth(own) { return this.viaFamily() ? Family.headers() : own; },
 
     /* It couldn't read a line. Say so on the TV once (not every line), and say who
        reads instead (next: the next voice's name). */
     failed(e, next) {
       const instead = next ? `the ${next} voice` : 'the laptop’s voice';
-      if (e.limit) {
+      if (e.limit && Family.total(this.engine)) {
+        // A voucher: it doesn't come back by itself.
+        this.status = `This voucher’s ${this.title} characters are used up: using ${instead}.`;
+        if (Family.reach(this.engine)) Host.notice?.(`🎙️ That’s all of this voucher’s ${this.title} characters used, so ${instead} takes over. ⚙️ Settings shows how to get your own keys.`);
+      } else if (e.limit) {
         const per = Family.periodWord(this.engine), back = Family.backWhen(this.engine);
         this.status = `You’ve reached ${per} limit of ${this.title} voices: using ${instead} until ${back.replace(/^on /, '')}.`;
         if (Family.reach(this.engine)) Host.notice?.(`🎙️ That’s ${per} ${this.title} voices used up, so ${instead} takes over until ${back.replace(/^on /, '')}.`);
@@ -169,7 +173,7 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
 
   configured() { return this.viaFamily() || !!(this.settings?.key && this.settings?.region); },
   base() { return `https://${encodeURIComponent(this.settings.region)}.tts.speech.microsoft.com/cognitiveservices`; },
-  /* With a family pass there may be no settings yet: the voice is chosen when the list arrives. */
+  /* With a Voice Voucher there may be no settings yet: the voice is chosen when the list arrives. */
   ensure() { if (!this.settings) this.settings = { voice: '', style: '' }; return this.settings; },
   /* The voice to start with: Sonia's HD (Dragon HD Latest) voice if Azure has it, else Sonia,
      else the first British voice. */
@@ -252,7 +256,7 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
       this.ok = true;
       this.failedAt = 0;
       this.told = false;
-      this.status = fam ? `Connected with your family pass (${this.voices.length} English voices)` : `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
+      this.status = fam ? `Connected with ${Family.isOwner() ? "your own code" : "your Voice Voucher"} (${this.voices.length} English voices)` : `Connected (${this.settings.region}, ${this.voices.length} English voices)`;
     } catch (e) {
       this.ok = false;
       // Use the laptop voice for a while rather than trying (and waiting for) Azure first.

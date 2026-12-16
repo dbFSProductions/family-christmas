@@ -122,7 +122,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
       this.ok = true;
       this.failedAt = 0;
       this.told = false;
-      this.status = fam ? `Connected with your family pass (${this.voices.length} voices)` : `Connected (${this.voices.length} voices)`;
+      this.status = fam ? `Connected with ${Family.isOwner() ? "your own code" : "your Voice Voucher"} (${this.voices.length} voices)` : `Connected (${this.voices.length} voices)`;
     } catch (e) {
       this.ok = false;
       this.failedAt = Date.now();

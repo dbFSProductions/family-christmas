@@ -4,6 +4,22 @@
  */
 const HOST_ACTOR = { pid: '__host', host: true, name: 'TV' };
 
+/* ⚙️ Settings → "How to get your own keys": for families whose voucher has run out. */
+const KEYS_GUIDE = `🔑 Your own voice keys
+Your own keys keep the natural voices going after a voucher. Both have a free plan to start with.
+
+ElevenLabs (characterful voices)
+1. Sign up at elevenlabs.io.
+2. Open Developers → API Keys and create a key.
+3. Copy the key.
+
+Azure (natural voices)
+1. Sign up at portal.azure.com.
+2. Create a Speech service and pick the free (F0) plan.
+3. Under Keys and Endpoint, copy Key 1 and the Location (e.g. uksouth).
+
+Then, in ⚙️ Settings: remove the voucher, pick ElevenLabs or Azure as the TV voice, and paste the key in. It’s kept only in this laptop’s browser.`;
+
 function settingsChoice(selected) {
   return `class="btn${selected ? ' gold' : ''}" aria-pressed="${selected}"`;
 }
@@ -159,7 +175,7 @@ const Host = {
   joinUrl() {
     const base = location.href.split('#')[0].split('?')[0];
     const extra = (LOCAL_MODE ? '&local' : '') + (PARAMS.get('peerserver') ? '&peerserver=' + PARAMS.get('peerserver') : '');
-    const fam = Family.on() ? '&fam=' + encodeURIComponent(familyName()) : '';
+    const fam = familyName() !== DEFAULT_FAMILY ? '&fam=' + encodeURIComponent(familyName()) : '';
     return `${base}?join=${this.code}${extra}${fam}`;
   },
 
@@ -403,11 +419,12 @@ const Host = {
           AzureVoice.forget(); this.azureDraft = {}; this.azureEditing = true; this.update(); return;
         case 'rate': Speech.setRate(+val); Speech.say('This is my new speed.', { force: true }); this.update(); return;
         case 'settings': this.settingsOpen = !this.settingsOpen; this.update(); return;
-        // "Got a family pass?": open ⚙️ Settings with the cursor in the pass box.
+        // "Got a Voice Voucher?": open ⚙️ Settings with the cursor in the voucher box.
         case 'passSignIn': this.settingsOpen = true; this.update(); queueMicrotask(() => $('#famPass')?.focus()); return;  // after the redraw
         case 'familyOut':
-          if (!(await Dialog.confirm(`Sign out of ${theFamilyTitle()} on this laptop? The TV goes back to its own voice.`, 'Sign out'))) return;
+          if (!(await Dialog.confirm('Remove the Voice Voucher from this laptop? The TV goes back to its own voice (your family name stays).', 'Remove'))) return;
           Family.signOut(); this.signedOut(); return;
+        case 'keysHelp': Dialog.alert(KEYS_GUIDE, { guide: true }); return;
         case 'resetTrophies': if (await Dialog.confirm('Reset the trophy count?', 'Reset')) { this.trophies = Object.create(null); this.save(); this.update(); } return;
       }
       this.onAction(HOST_ACTOR, act, val);
@@ -450,8 +467,19 @@ const Host = {
       if (e.target.id === 'azKey') this.azureDraft = { ...this.azureDraft, key: e.target.value };
       if (e.target.id === 'elKey') this.elevenDraft = e.target.value;
       if (e.target.id === 'famPass') this.familyDraft = e.target.value;
+      if (e.target.id === 'famName') this.nameDraft = e.target.value;
     });
     app.addEventListener('submit', async e => {
+      if (e.target.id === 'nameForm') {
+        e.preventDefault();
+        document.activeElement?.blur();
+        this.nameDraft = null;
+        setFamilyName($('#famName').value);
+        document.title = `${familyTitle()} — TV`;
+        this.lastViews.clear();   // the phones get the new name too
+        this.update();
+        return;
+      }
       if (e.target.id === 'familyForm') {
         e.preventDefault();
         document.activeElement?.blur();
@@ -488,8 +516,8 @@ const Host = {
     });
   },
 
-  /* A family pass was accepted: their name on everything, the shared voices on
-     (Azure if their pass has it, otherwise ElevenLabs), and the settings tucked away. */
+  /* A Voice Voucher was accepted: the shared voices on (Azure if it has it, otherwise
+     ElevenLabs), and the settings tucked away. */
   async signedIn() {
     this.familyDraft = '';
     this.settingsOpen = false;
@@ -506,7 +534,7 @@ const Host = {
     this.update();
   },
 
-  /* Signed out (or the pass stopped working): back to this laptop's own voice. */
+  /* Voucher removed (or it stopped working): back to this laptop's own voice. */
   signedOut() {
     Speech.stop();
     for (const c of Speech.clouds()) { c.clearCache(); c.voices = []; c.ok = false; if (c.configured()) c.loadVoices(); }
@@ -606,8 +634,8 @@ const Host = {
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
-        ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the family pass you were given, to use the shared voices">🎟️ Got a family pass? Sign in</button>` : ''}
-        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: the TV's voice${Family.available() ? ' and your family pass' : ''}">${lobbyIcon('gear')} Settings</button>` : ''}
+        ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the Voice Voucher you were given, to use the natural voices">🎙️ Got a Voice Voucher?</button>` : ''}
+        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>` : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
       </div>`;
   },
@@ -750,25 +778,35 @@ const Host = {
       </section>`;
   },
 
-  /* The family pass: a box to type it in, or the family name and sign-out button. */
+  /* Your family name (always), and the Voice Voucher: a box to type it in, or "in use"
+     with a Remove button. */
   familyHtml() {
     const F = Family;
-    if (!F.available()) return '';
-    if (!F.on()) {
-      return `
-        <div class="speechbox familybox">
-          <div class="section-h">🎟️ Family pass</div>
-          <form id="familyForm" class="azure-form" autocomplete="off">
-            <input id="famPass" type="password" placeholder="Your family pass" value="${esc(this.familyDraft ?? '')}" spellcheck="false" ${F.busy ? 'disabled' : ''}>
-            <button class="btn small primary" type="submit" ${F.busy ? 'disabled' : ''}>Sign in</button>
-          </form>
-          <div class="muted voice-tip ${F.status && !F.busy ? 'warn' : ''}">${F.status ? esc(F.status) + ' ' : ''}Been given a pass? It puts your family’s name on the games and gives the TV a natural voice. It’s kept only in this laptop’s browser.</div>
-        </div>`;
-    }
+    const name = familyName() === DEFAULT_FAMILY ? '' : familyName();
+    const nameRow = `
+      <form id="nameForm" class="fam-row" autocomplete="off">
+        <label class="section-h" for="famName">🏠 Family name</label>
+        <input id="famName" type="text" maxlength="30" placeholder="e.g. Smith" value="${esc(this.nameDraft ?? name)}" spellcheck="false">
+        <button class="btn small" type="submit">Save</button>
+      </form>`;
+    if (!F.available()) return `<div class="speechbox familybox">${nameRow}</div>`;
+    const what = F.isOwner() ? 'Your own code is in use.' : F.kind === 'family' ? 'Your family pass is in use.' : 'A voucher is in use.';
+    const voucherRow = !F.on() ? `
+      <form id="familyForm" class="fam-row" autocomplete="off">
+        <label class="section-h" for="famPass">🎙️ Voice Voucher</label>
+        <input id="famPass" type="password" placeholder="e.g. holly4827" value="${esc(this.familyDraft ?? '')}" spellcheck="false" ${F.busy ? 'disabled' : ''}>
+        <button class="btn small primary" type="submit" ${F.busy ? 'disabled' : ''}>Use voucher</button>
+      </form>` : `
+      <div class="fam-row">
+        <span class="section-h">🎙️ Voice Voucher</span>
+        <span class="fam-in-use">${what}</span>
+        <button class="btn small" data-act="familyOut">Remove</button>
+      </div>`;
+    const tip = F.on() ? '' : 'Been given a voucher? It gives the TV natural voices for a while. ';
     return `
       <div class="speechbox familybox">
-        <div class="section-h row" style="justify-content:space-between">🎟️ Signed in as the ${esc(F.name)} family
-          <button class="btn small" data-act="familyOut">Sign out</button></div>
+        ${nameRow}${voucherRow}
+        <div class="muted voice-tip ${F.status && !F.busy && !F.on() ? 'warn' : ''}">${F.status && !F.on() ? esc(F.status) + ' ' : ''}${tip}<button class="linkbtn small" data-act="keysHelp">🔑 How to get your own keys</button></div>
       </div>`;
   },
 
@@ -788,12 +826,30 @@ const Host = {
     const line = (k, icon, title, instead) => {
       const u = F.usage[k];
       if (!u.limit) return '';
+      if (F.unlimited(k)) return this.ownerLine(k, icon, title, n);
+      if (F.total(k)) {
+        if (F.limitReached(k)) return `<div class="fam-line warn">${icon} This voucher’s ${title} characters are used up, so ${instead} is reading instead.</div>`;
+        return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters.</div>`;
+      }
       const again = F.monthly(k) ? F.backWhen(k) : 'after midnight (GMT)';
       if (F.limitReached(k)) return `<div class="fam-line warn">${icon} You’ve reached ${F.periodWord(k)} limit of ${title} voices, so ${instead} is reading instead. It starts again ${again}.</div>`;
       return `<div class="fam-line">${icon} ${title}: ${n(Math.min(u.used, u.limit))} of ${n(u.limit)} characters.</div>`;
     };
     return line('eleven', '🎙️', 'ElevenLabs', AzureVoice.usable() ? 'the Azure voice' : 'the laptop’s voice') +
       line('azure', '☁️', 'Azure', 'the laptop’s voice');
+  },
+
+  /* Your own code: no allowance of its own. ElevenLabs says what's left on your plan;
+     Azure can't, so the Azure portal is where to look. */
+  ownerLine(k, icon, title, n) {
+    const a = Family.account?.[k];
+    if (k === 'eleven' && a && +a.limit) {
+      const left = Math.max(0, a.limit - a.used);
+      const again = a.resets ? ` (starts again on ${new Date(a.resets + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })})` : '';
+      return `<div class="fam-line">${icon} ${title}: ${n(left)} left of ${n(a.limit)} on your plan${again}.</div>`;
+    }
+    if (k === 'eleven') return `<div class="fam-line">${icon} ${title}: no limit on your own code (your plan’s count couldn’t be read just now).</div>`;
+    return `<div class="fam-line">${icon} ${title}: no limit on your own code. The Azure portal shows what’s left.</div>`;
   },
 
   voiceHtml() {
@@ -836,10 +892,10 @@ const Host = {
   /* Where the voices come from: this laptop, Azure (js/azure.js) or ElevenLabs (js/eleven.js). */
   engineHtml() {
     const b = (v, label, title) => `<button ${settingsChoice(Speech.engine === v)} data-act="engine" data-val="${v}" title="${title}">${lobbyIcon(v)} ${label}</button>`;
-    // With a family pass that doesn't include ElevenLabs (and no key of your own), there's no ElevenLabs.
+    // With a voucher that doesn't include ElevenLabs (and no key of your own), there's no ElevenLabs.
     const eleven = !Family.on() || ElevenVoice.configured();
-    return b('browser', 'Laptop', "This laptop's built-in voices") + b('azure', 'Azure', Family.on() ? 'Natural voices, with your family pass' : 'Natural voices from your Azure account') +
-      (eleven ? b('eleven', 'ElevenLabs', Family.on() ? 'Characterful voices, with your family pass' : 'Characterful voices from your ElevenLabs account') : '');
+    return b('browser', 'Laptop', "This laptop's built-in voices") + b('azure', 'Azure', Family.on() ? 'Natural voices, with your Voice Voucher' : 'Natural voices from your Azure account') +
+      (eleven ? b('eleven', 'ElevenLabs', Family.on() ? 'Characterful voices, with your Voice Voucher' : 'Characterful voices from your ElevenLabs account') : '');
   },
 
   cloudStatusHtml(voice) {

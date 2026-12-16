@@ -1,6 +1,7 @@
-// Checks family passes on the TV (js/family.js) against a pretend voice Worker: signing in,
-// the family's name on the TV and phones, the settings behind ⚙️, and ElevenLabs →
-// Azure → laptop when the allowance runs out or a voice stops working.
+// Checks the family name and Voice Vouchers on the TV (js/family.js) against the real voice
+// Worker: the name box, using a voucher, the name on the TV and phones, the settings behind
+// ⚙️, ElevenLabs → Azure → laptop when a voucher runs out or a voice stops working, topping
+// a voucher up, your own (owner) code, and a family pass from before vouchers.
 // Run: python3 -m http.server 8080 (in this folder), then node tests/family.js [screenshot-folder]
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:8080/index.html';
@@ -29,7 +30,8 @@ function wav() {
   });
 
   // The real Worker (worker/index.js), run here in Node, with pretend Azure and ElevenLabs
-  // behind it. Smith's pass: 60 characters of ElevenLabs a month (from the 26th), plenty of Azure a day.
+  // behind it. The voucher "fake1234": 60 characters of ElevenLabs, plenty of Azure, never refilled.
+  // (Made-up codes: real ones are never in the repo.)
   const { default: worker, Usage, period } = await import(require('url').pathToFileURL(require('path').join(__dirname, '../worker/index.js')));
   const objects = new Map();
   const USAGE = {
@@ -44,10 +46,14 @@ function wav() {
     },
   };
   const env = { AZURE_KEY: 'AZ', ELEVEN_KEY: 'EL', AZURE_REGION: 'uksouth', ELEVEN_RESET_DAY: '26', USAGE,
-    FAMILIES: JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 60, azure: 100000 }]) };
+    FAMILIES: JSON.stringify([{ name: 'Jones', pass: 'plum-lantern-crisp', eleven: 60, azure: 100000 }]) };
+  const vouchers = eleven => JSON.stringify([{ code: 'fake1234', eleven, azure: 100000 },
+    { code: 'fake-owner-code-0001', owner: true, eleven: 1, azure: 1 }]);
+  env.VOUCHERS = vouchers(60);
   let azureDown = false;
   const upstreamFetch = async url => {
     url = String(url);
+    if (url.endsWith('/v1/user/subscription')) return Response.json({ character_count: 1000, character_limit: 100000, next_character_count_reset_unix: Date.UTC(2027, 0, 5) / 1000 });
     if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
     if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-RyanNeural', Locale: 'en-GB', LocalName: 'Ryan', Gender: 'Male', StyleList: [] },
       { ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] },
@@ -75,44 +81,72 @@ function wav() {
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=`);
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('#hostHeader [data-act=settings]')), 'the voice settings aren\'t on the games menu: they\'re behind ⚙️ Settings');
   await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('.speechbox')), 'no Worker address: ⚙️ Settings has the voice settings but no family pass box');
+  check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('#nameForm') && !!document.querySelector('.speechbox:not(.familybox)')),
+    'no Worker address: ⚙️ Settings has the family name box and the voice settings, but no voucher box');
+  check(await tv.evaluate(() => document.title === 'Christmas Family Games — TV' && theFamilyTitle() === 'the Christmas Family Games' && !Host.joinUrl().includes('fam=')),
+    'with no name typed it\'s the Christmas Family Games');
+  // Typing the family name: "Smith family" makes the Smith Family Games, no voucher needed.
+  await tv.fill('#famName', '  Smith   family ');
+  await tv.click('#nameForm [type=submit]');
+  check(await waitFor(() => tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games'))),
+    'typing "Smith family" in the name box makes the Smith Family Games');
+  check(await tv.evaluate(() => document.querySelector('#famName').value === 'Smith' && Host.joinUrl().includes('fam=Smith')), '... and the QR code tells phones, without a voucher');
+  await tv.fill('#famName', '');
+  await tv.click('#nameForm [type=submit]');
+  check(await waitFor(() => tv.evaluate(() => document.title === 'Christmas Family Games — TV' && !localStorage.getItem('bdg-family-name'))), 'an empty name goes back to the Christmas Family Games');
   await tv.click('.lobby-right [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
-  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a family pass?" button');
-  check(await tv.evaluate(() => document.title === 'Christmas Family Games — TV' && theFamilyTitle() === 'the Christmas Family Games'), 'with no pass it\'s the Christmas Family Games');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a Voice Voucher?" button');
 
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=${WORKER}`);
-  check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=passSignIn]')?.textContent.includes('Got a family pass?')), 'with a Worker and no pass: the TV asks "Got a family pass? Sign in"');
+  check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=passSignIn]')?.textContent.includes('Got a Voice Voucher?')), 'with a Worker and no voucher: the TV asks "Got a Voice Voucher?"');
   await tv.click('#hostHeader [data-act=passSignIn]');
-  check(await tv.evaluate(() => !!document.querySelector('#familyForm') && !!document.querySelector('.speechbox:not(.familybox)')), 'it opens ⚙️ Settings: the family pass box shows above the voice settings');
-  check(await tv.evaluate(() => document.activeElement?.id === 'famPass'), '... with the cursor in the pass box');
+  check(await tv.evaluate(() => !!document.querySelector('#nameForm') && !!document.querySelector('#familyForm') && !!document.querySelector('.speechbox:not(.familybox)')),
+    'it opens ⚙️ Settings: the family name and voucher boxes show above the voice settings');
+  check(await tv.evaluate(() => document.activeElement?.id === 'famPass'), '... with the cursor in the voucher box');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), '... and the button steps aside while Settings is open');
 
-  await tv.fill('#famPass', 'wrong-pass');
+  await tv.click('[data-act=keysHelp]');
+  check(await tv.evaluate(() => { const m = document.querySelector('#dialog .dialog-guide .dialog-msg')?.innerText || '';
+    return m.includes('elevenlabs.io') && m.includes('portal.azure.com') && m.includes('remove the voucher'); }), '"How to get your own keys" shows the ElevenLabs and Azure steps');
+  await tv.click('#dialog [data-dlg="0"]');
+
+  await tv.fill('#famName', 'Smith');
+  await tv.click('#nameForm [type=submit]');
+  await tv.fill('#famPass', 'wrong-voucher');
   await tv.click('#familyForm [type=submit]');
-  check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('wasn’t accepted'))), 'a wrong pass says so');
-  check(await tv.evaluate(() => !Family.on() && document.title.startsWith('Christmas Family Games')), 'and changes nothing');
+  check(await waitFor(() => tv.evaluate(() => document.body.innerText.includes('wasn’t accepted'))), 'a wrong voucher says so');
+  check(await tv.evaluate(() => !Family.on() && document.title === 'Smith Family Games — TV'), 'and changes nothing');
 
   let mark = calls.length;
-  await tv.fill('#famPass', 'plum-lantern-crisp');
+  await tv.fill('#famPass', 'FAKE 1234');
   await tv.click('#familyForm [type=submit]');
-  check(await waitFor(() => tv.evaluate(() => Family.on())), 'the right pass signs in');
-  check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV becomes the Smith Family Games');
+  check(await waitFor(() => tv.evaluate(() => Family.on() && Family.kind === 'voucher')), 'the right voucher works (capitals and spaces don\'t matter)');
+  check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV is still the Smith Family Games');
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
-  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'signed in: no "Got a family pass?" button');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'with a voucher: no "Got a Voice Voucher?" button');
   check(await tv.evaluate(() => Speech.engine === 'azure'), 'the TV uses Azure first');
   check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the Azure voice');
   check(said(mark, 'azure').some(c => c.body.includes('en-GB-Sonia:DragonHDLatestNeural')) && await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), '... with Sonia\'s HD voice');
-  check(await tv.evaluate(() => AzureVoice.voices.length === 1 && AzureVoice.voices.every(v => AzureVoice.isHD(v.name))), 'on a family pass, Azure lists only the HD voices');
+  check(await tv.evaluate(() => AzureVoice.voices.length === 1 && AzureVoice.voices.every(v => AzureVoice.isHD(v.name))), 'on a voucher, Azure lists only the HD voices');
   check(!calls.some(c => c.path === '/eleven/speak/' || c.path === '/eleven/speak'), 'the welcome waits for the voice list (no request without a voice)');
   check(await tv.evaluate(() => !document.getElementById('notice')?.classList.contains('show')), 'signing in shows no "stopped working" message');
   check(await tv.evaluate(() => Host.joinUrl().includes('fam=Smith')), 'the QR code tells phones whose games these are');
-  check(await tv.evaluate(() => !JSON.stringify(localStorage).includes('xi-api-key')), 'no keys on this laptop, only the pass');
+  check(await tv.evaluate(() => !JSON.stringify(localStorage).includes('xi-api-key')), 'no keys on this laptop, only the voucher');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-lobby.png` });
 
   // A phone that joins by typing the code (no ?fam) still finds out.
   const phone = await ctx.newPage();
   phone.on('pageerror', e => { console.log('PAGE ERROR (phone)', e.message); failures++; });
+  // The test's TV and phones share one browser's storage; a real phone has its own. Give
+  // this phone its own family name, so it can't read the TV's.
+  await phone.addInitScript(() => {
+    const own = k => (k === 'bdg-family-name' ? 'phone:' + k : k);
+    for (const f of ['getItem', 'setItem', 'removeItem']) {
+      const real = Storage.prototype[f];
+      Storage.prototype[f] = function (k, ...rest) { return real.call(this, own(k), ...rest); };
+    }
+  });
   await phone.goto(`${BASE}?join=FAMS&local`);
   await phone.evaluate(() => localStorage.removeItem('bdg-family-name'));
   await phone.goto(`${BASE}?join=FAMS&local`);
@@ -125,7 +159,7 @@ function wav() {
   check(await phone2.evaluate(() => document.querySelector('.entry-head')?.textContent.includes('Smith Family Games')), 'a phone opening the QR link sees the name on the join form');
   await phone2.close();
 
-  // The family switches to ElevenLabs, and its allowance runs out partway through the day.
+  // The family switches to ElevenLabs, and the voucher's ElevenLabs characters run out.
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
   await tv.evaluate(() => { Speech.setEngine('eleven'); ElevenVoice.ensure(); ElevenVoice.setMood('wild'); });
   mark = calls.length;
@@ -134,7 +168,8 @@ function wav() {
   check(said(mark, 'eleven').some(c => c.body.includes('[shouting excitedly] Which famous river')) && !said(mark, 'azure').some(c => c.body.includes('[')),
     '... the ElevenLabs mood tag went only to ElevenLabs, never to Azure');
   check(said(mark, 'eleven').length === 1, '... after one try of ElevenLabs');
-  check((await noticeText()).includes('ElevenLabs voices used up') && (await noticeText()).includes('Azure'), 'the TV shows that Azure has taken over: ' + await noticeText());
+  check((await noticeText()).includes('all of this voucher’s ElevenLabs characters used') && (await noticeText()).includes('Azure') && !(await noticeText()).includes('until'),
+    'the TV shows that Azure has taken over (for good, not "until"): ' + await noticeText());
   await tv.evaluate(() => { window.__notices = 0; const n = Host.notice.bind(Host); Host.notice = t => { window.__notices++; n(t); }; });
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
   mark = calls.length;
@@ -143,18 +178,18 @@ function wav() {
   check(said(mark, 'eleven').length === 0 && await tv.evaluate(() => window.__notices === 0), '... without trying ElevenLabs again or another notice');
 
   await tv.click('#hostHeader [data-act=settings]');
-  const back = new Date(period('eleven', env).resets + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-  check(await tv.evaluate(b => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices') && document.body.innerText.includes(`It starts again on ${b}.`), back),
-    `settings say this month's ElevenLabs limit has been reached, and that it starts again on ${back}`);
+  check(await tv.evaluate(() => document.body.innerText.includes('This voucher’s ElevenLabs characters are used up, so the Azure voice is reading instead.') && !document.body.innerText.includes('starts again')),
+    'settings say the voucher\'s ElevenLabs characters are used up (and not that they start again)');
+  check(await tv.evaluate(() => document.querySelector('.familybox')?.innerText.includes('A voucher is in use.') && !!document.querySelector('.familybox [data-act=familyOut]')),
+    'the voucher box says a voucher is in use, with a Remove button');
   check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters\./.test(document.body.innerText)), '... while Azure still shows its count');
   check(await tv.evaluate(() => document.body.innerText.includes('Azure:') && !!document.querySelector('.speechbox:not(.familybox)')), 'settings show Azure\'s usage and the voice settings');
-  check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a pass (there\'s no key)');
+  check(await tv.evaluate(() => !document.querySelector('[data-act=elevenForget]') && !document.querySelector('[data-act=azureEdit]')), 'no "Change key" with a voucher (there\'s no key)');
   check(await tv.evaluate(() => {
     const panel = document.querySelector('.voice-panel');
     const usage = panel.querySelectorAll('.fam-line');
     return usage.length === 2 && panel.lastElementChild === usage[1] &&
-      usage[0].matches('.fam-line.warn') && panel.innerText.split('limit of ElevenLabs voices').length === 2 &&
-      usage[0].innerText.includes('this month’s limit of ElevenLabs voices') &&
+      usage[0].matches('.fam-line.warn') && panel.innerText.split('ElevenLabs characters are used up').length === 2 &&
       usage[1].innerText.includes('Azure:') && !document.querySelector('.familybox .fam-line');
   }), 'the ElevenLabs warning and Azure usage appear once at the bottom of TV voice');
   check(await tv.evaluate(() => {
@@ -170,7 +205,7 @@ function wav() {
   await waitFor(() => tv.evaluate(() => Family.usage.azure.used > 0));
   check(await tv.evaluate(() => Family.on() && !document.querySelector('.speechbox') && document.title.startsWith('Smith')), 'after a reload: still the Smiths, settings still tucked away');
   await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(() => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices')), 'and settings still say the ElevenLabs limit is reached');
+  check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs characters are used up')), 'and settings still say the voucher\'s ElevenLabs characters are used up');
   await tv.click('.lobby-right [data-act=settings]');
 
   // Azure stops working too: the laptop's voice.
@@ -181,35 +216,27 @@ function wav() {
   check((await noticeText()).includes('Azure stopped working') && (await noticeText()).includes('laptop'), 'and the TV says so: ' + await noticeText());
   azureDown = false;
 
-  // A new month: the allowance is back.
-  objects.clear();
-  await tv.evaluate(() => { Family.reached.eleven = '2000-01-01'; Family.save(); for (const c of Speech.clouds()) c.failedAt = 0; });
-  mark = calls.length;
-  await tv.evaluate(() => Speech.say('Good morning!'));
-  check(await waitFor(async () => said(mark, 'eleven').length === 1), 'once the month starts again, ElevenLabs reads again');
-  // Used up until the 26th, then you raise the family's limit: on the next check the
-  // TV tries ElevenLabs again straight away, rather than waiting for the 26th.
-  await tv.evaluate(async () => { Family.reached.eleven = '2999-01-01'; Family.save(); await Family.refresh(); });
-  check(await tv.evaluate(() => Family.limitReached('eleven')), 'still marked as used up while the limit is the same');
-  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp', eleven: 500, azure: 100000 }]);
+  // A voucher never refills by itself: a month later it's still used up.
+  await tv.evaluate(async () => { for (const c of Speech.clouds()) c.failedAt = 0; await Family.refresh(); });
+  check(await tv.evaluate(() => Family.limitReached('eleven') && Family.reached.eleven === '9999-12-31' && Family.total('eleven')), 'still marked as used up while the voucher is the same');
+  // Topped up (a bigger number in VOUCHERS): on the next check the TV tries ElevenLabs again.
+  env.VOUCHERS = vouchers(500);
   await tv.evaluate(() => Family.refresh());
-  check(await tv.evaluate(() => !Family.limitReached('eleven') && Family.usage.eleven.limit === 500), 'the limit raised to 500: no longer marked as used up');
+  check(await tv.evaluate(() => !Family.limitReached('eleven') && Family.usage.eleven.limit === 500), 'the voucher topped up to 500: no longer marked as used up');
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
   mark = calls.length;
   await tv.evaluate(() => Speech.say('Still here.'));
   check(await waitFor(async () => said(mark, 'eleven').length === 1), '... and ElevenLabs reads again');
 
-  // With no family-specific limits, show the Worker's defaults and the actual renewal date.
+  // The voucher's numbers, plain.
   await waitFor(() => tv.evaluate(() => !Speech.busy()));
-  env.FAMILIES = JSON.stringify([{ name: 'Smith', pass: 'plum-lantern-crisp' }]);
-  await tv.evaluate(() => Family.refresh());
   await tv.click('#hostHeader [data-act=settings]');
-  check(await tv.evaluate(date => {
+  check(await tv.evaluate(() => {
     const lines = document.querySelectorAll('.voice-panel .fam-line');
     return lines.length === 2 &&
-      lines[0].innerText.includes('of 2,000 characters.') && !/used|starts again/.test(lines[0].innerText) &&
+      /ElevenLabs: [\d,]+ of 500 characters\.$/.test(lines[0].innerText.trim()) && !/used|starts again/.test(lines[0].innerText) &&
       lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
-  }, back), 'TV voice shows the default ElevenLabs and Azure allowances as plain numbers (no "used this month" or "today")');
+  }), 'TV voice shows the voucher\'s ElevenLabs and Azure characters as plain numbers');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-allowances.png` });
   for (const [service, title] of [['eleven', 'ElevenLabs'], ['azure', 'Azure']]) {
     if (service === 'azure') await tv.click('[data-act=engine][data-val=azure]');
@@ -224,7 +251,61 @@ function wav() {
   }
   await tv.click('.lobby-right [data-act=settings]');
 
-  // Signing out, while the start-up check of the pass is still waiting for its answer.
+  // Your own code: no allowance of its own; ElevenLabs shows what's left on your plan.
+  await tv.click('#hostHeader [data-act=settings]');
+  await tv.click('[data-act=familyOut]');
+  await tv.click('[data-dlg="1"]');
+  await waitFor(() => tv.evaluate(() => !Family.on() && !!document.querySelector('#familyForm')));
+  await tv.fill('#famPass', 'fake-owner-code-0001');
+  await tv.click('#familyForm [type=submit]');
+  check(await waitFor(() => tv.evaluate(() => Family.on() && Family.isOwner())), 'your own code works');
+  await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(() => {
+    const lines = [...document.querySelectorAll('.voice-panel .fam-line')].map(l => l.innerText.trim());
+    return lines.length === 2 && lines[0] === '🎙️ ElevenLabs: 99,000 left of 100,000 on your plan (starts again on 5 January).' &&
+      lines[1].includes('Azure: no limit on your own code') && lines[1].includes('Azure portal');
+  }), 'your own code shows what\'s left on your ElevenLabs plan, and points to the Azure portal');
+  check(await tv.evaluate(() => document.querySelector('.familybox').innerText.includes('Your own code is in use.')), '... and the voucher box says it\'s your own code');
+  if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-owner.png` });
+  await tv.click('[data-act=familyOut]');
+  await tv.click('[data-dlg="1"]');
+  await waitFor(() => tv.evaluate(() => !Family.on()));
+
+  // A family pass from before vouchers still works, refilling monthly. With no name typed,
+  // its name is used.
+  await tv.evaluate(() => localStorage.removeItem('bdg-family-name'));
+  await tv.fill('#famPass', 'plum-lantern-crisp');
+  await tv.click('#familyForm [type=submit]');
+  check(await waitFor(() => tv.evaluate(() => Family.on() && Family.kind === 'family' && document.title === 'Jones Family Games — TV')), 'an old family pass still works, and fills in its family name');
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  await tv.evaluate(() => { Speech.setEngine('eleven'); ElevenVoice.ensure(); for (const c of Speech.clouds()) c.failedAt = 0; });
+  mark = calls.length;
+  await tv.evaluate(() => Speech.say('Which famous river flows through London and past the Houses of Parliament?'));
+  check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Which famous river'))), 'over the pass\'s monthly ElevenLabs limit: Azure reads instead');
+  check((await noticeText()).includes('ElevenLabs voices used up') && (await noticeText()).includes('until'), '... and the notice says until when: ' + await noticeText());
+  await tv.click('#hostHeader [data-act=settings]');
+  const back = new Date(period('eleven', env).resets + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  check(await tv.evaluate(b => document.body.innerText.includes('You’ve reached this month’s limit of ElevenLabs voices') && document.body.innerText.includes(`It starts again on ${b}.`) &&
+    document.querySelector('.familybox').innerText.includes('Your family pass is in use.'), back),
+    `settings say this month's ElevenLabs limit has been reached, and that it starts again on ${back}`);
+  // A new month: the allowance is back.
+  objects.clear();
+  await tv.evaluate(() => { Family.reached.eleven = '2000-01-01'; Family.save(); for (const c of Speech.clouds()) c.failedAt = 0; });
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  mark = calls.length;
+  await tv.evaluate(() => Speech.say('Good morning!'));
+  check(await waitFor(async () => said(mark, 'eleven').length === 1), 'once the month starts again, ElevenLabs reads again');
+  // With no limits of its own, the Worker's defaults.
+  await waitFor(() => tv.evaluate(() => !Speech.busy()));
+  env.FAMILIES = JSON.stringify([{ name: 'Jones', pass: 'plum-lantern-crisp' }]);
+  await tv.evaluate(() => Family.refresh());
+  check(await waitFor(() => tv.evaluate(() => {
+    const lines = document.querySelectorAll('.voice-panel .fam-line');
+    return lines.length === 2 && lines[0].innerText.includes('of 2,000 characters.') && lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
+  })), 'an old pass with no limits of its own shows the Worker\'s default allowances');
+  await tv.click('.lobby-right [data-act=settings]');
+
+  // Removing the voucher, while the start-up check of it is still waiting for its answer.
   await tv.evaluate(() => {
     const real = Family.check.bind(Family);
     Family.check = pass => new Promise(res => { window.__answer = () => res(real(pass)); });
@@ -233,11 +314,12 @@ function wav() {
   await tv.click('#hostHeader [data-act=settings]');
   await tv.click('[data-act=familyOut]');
   await tv.click('[data-dlg="1"]');
-  check(await waitFor(() => tv.evaluate(() => !Family.on() && document.title === 'Christmas Family Games — TV' && !!document.querySelector('#familyForm'))), 'signing out goes back to Christmas Family Games');
-  check(await tv.evaluate(() => Speech.engine === 'browser' && !localStorage.getItem('bdg-family')), '... with the laptop\'s voice, and the pass forgotten');
+  check(await waitFor(() => tv.evaluate(() => !Family.on() && !!document.querySelector('#familyForm'))), 'Remove takes the voucher off');
+  check(await tv.evaluate(() => Speech.engine === 'browser' && !localStorage.getItem('bdg-family') && document.title === 'Jones Family Games — TV'),
+    '... with the laptop\'s voice, the voucher forgotten, and the family name kept');
   await tv.evaluate(async () => { window.__answer(); await window.__refreshed; await new Promise(r => setTimeout(r, 100)); });
-  check(await tv.evaluate(() => !Family.name && !localStorage.getItem('bdg-family-name') && document.title === 'Christmas Family Games — TV'),
-    'the old pass\'s answer, arriving after signing out, doesn\'t bring the Smiths\' name back');
+  check(await tv.evaluate(() => !Family.on() && !Family.name && !localStorage.getItem('bdg-family')),
+    'the old answer, arriving after removing it, doesn\'t bring the voucher back');
 
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');

@@ -1,13 +1,15 @@
 /*
- * Family passes: sharing the games (and your voices) with other families.
+ * The family's name, and Voice Vouchers: sharing your voices with other families.
  *
- * Each family gets a pass (a password) from you. Typed into their TV once, it:
- *   - puts their name on the games ("The Smith Family Games"), on the TV and the phones;
- *   - lets the TV use your Azure and ElevenLabs voices through your voice Worker
- *     (worker/index.js), which holds the keys. The keys never reach anyone's laptop.
- * Each family gets a monthly ElevenLabs allowance and a daily Azure allowance. When the ElevenLabs
- * allowance runs out, the Azure voice takes over; when Azure's does, the laptop's own.
- * The pass is kept only in that laptop's browser.
+ * Anyone can type their family name in ⚙️ Settings ("Smith" makes "the Smith Family
+ * Games", on the TV and the phones). Separately, a Voice Voucher (a code you give them,
+ * like "holly4827") lets the TV use your Azure and ElevenLabs voices through your voice
+ * Worker (worker/index.js), which holds the keys: they never reach anyone's laptop.
+ * A voucher is a one-off number of characters that never refills; when its ElevenLabs
+ * characters run out the Azure voice takes over, and when Azure's do, the laptop's own.
+ * Your own code ("owner") has no allowance of its own and shows your ElevenLabs plan.
+ * (A family pass from before vouchers still works the same way, refilling monthly/daily.)
+ * The code is kept only in that laptop's browser. Inside, it's still called the "pass".
  */
 
 // Your voice Worker's address, once it's deployed (see the README), e.g.
@@ -15,12 +17,20 @@
 // doesn't offer family passes at all.
 const VOICE_WORKER = 'https://family-games-voice.dbfsproductions.workers.dev';
 
-/* The family the games are named after: the TV's family pass, or (on a phone) the TV
-   it last joined. Without either: Christmas ("Christmas Family Games"), until a family types their pass. */
+/* The family the games are named after: the name typed in ⚙️ Settings on the TV, or (on a
+   phone) the TV it last joined. Without either: Christmas ("Christmas Family Games"). */
 const DEFAULT_FAMILY = 'Christmas';
+const NEVER = '9999-12-31';   // "starts again" for a used-up voucher: only a top-up brings it back
 function familyName() {
-  if (Family.on() && Family.name) return Family.name;
   return String(store.get('bdg-family-name', '') || DEFAULT_FAMILY).slice(0, 30);
+}
+/* The TV's family name, as typed ('' or "Christmas": back to the Christmas Family Games). */
+function setFamilyName(name) {
+  name = String(name || '').replace(/\s+/g, ' ').trim().replace(/\s+family$/i, '').slice(0, 30);
+  if (!name || name.toLowerCase() === DEFAULT_FAMILY.toLowerCase()) {
+    try { localStorage.removeItem('bdg-family-name'); } catch { /* ignore */ }
+  } else store.set('bdg-family-name', name);
+  return familyName();
 }
 function familyTitle() { return `${familyName()} Family Games`; }
 /* For sentences: "the Smith Family Games" or "the Christmas Family Games", but "Fin’s Family Games" (no "the"). */
@@ -29,8 +39,12 @@ function theFamilyTitle() { return /[’']s$/i.test(familyName()) ? familyTitle(
 const Family = {
   pass: '',
   name: '',
-  // per: what the limit is for ('month' for ElevenLabs, 'day' for Azure); resets: when it starts again
+  kind: '',      // 'voucher', 'owner' (your own code), 'family' (an old family pass), '' (an older Worker)
+  // per: what the limit is for ('total' for a voucher, which never refills; 'month' or
+  // 'day' for an old family pass); resets: when it starts again ('' for a voucher);
+  // unlimited: your own code, with no allowance of its own
   usage: { eleven: { used: 0, limit: 0 }, azure: { used: 0, limit: 0 } },
+  account: {},   // your own code: { eleven: { used, limit, resets } }, your whole ElevenLabs plan
   reached: {},   // service → the date (UTC) its used-up allowance starts again
   status: '',    // shown in settings
   busy: false,   // signing in
@@ -48,6 +62,10 @@ const Family = {
   today() { return new Date().toISOString().slice(0, 10); },
   tomorrow() { const d = new Date(); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); },
   monthly(service) { return this.usage[service]?.per === 'month'; },
+  /* A voucher's allowance: a one-off amount that never refills. */
+  total(service) { return this.usage[service]?.per === 'total'; },
+  unlimited(service) { return !!this.usage[service]?.unlimited; },
+  isOwner() { return this.kind === 'owner'; },
   /* For the TV's messages: "today’s" or "this month’s" … */
   periodWord(service) { return this.monthly(service) ? 'this month’s' : 'today’s'; },
   /* … and when it comes back: "tomorrow" or "on 26 December". */
@@ -60,20 +78,22 @@ const Family = {
   init() {
     const s = store.get('bdg-family', null);
     if (!s?.pass) return;
-    Object.assign(this, { pass: s.pass, name: s.name || '', usage: s.usage || this.usage, reached: s.reached || {} });
-    if (this.on()) store.set('bdg-family-name', this.name);
+    Object.assign(this, { pass: s.pass, name: s.name || '', kind: s.kind || '', usage: s.usage || this.usage, account: s.account || {}, reached: s.reached || {} });
+    // A TV signed in with an old family pass, before the name had its own box: keep its name.
+    if (this.name && !store.get('bdg-family-name', '')) store.set('bdg-family-name', this.name);
   },
   save() {
-    store.set('bdg-family', { pass: this.pass, name: this.name, usage: this.usage, reached: this.reached });
+    store.set('bdg-family', { pass: this.pass, name: this.name, kind: this.kind, usage: this.usage, account: this.account, reached: this.reached });
   },
 
   /* Has this voice's allowance (today's, or this month's for ElevenLabs) run out?
      reached holds the date it starts again. */
   limitReached(service) { const r = this.reached[service]; return this.on() && !!r && this.today() < r; },
-  /* The Worker said it's run out. True the first time (to tell the family once). */
+  /* The Worker said it's run out. True the first time (to tell the family once).
+     A voucher's never comes back by itself (only if you top it up: see apply). */
   reach(service) {
     if (this.limitReached(service)) return false;
-    this.reached[service] = this.usage[service]?.resets || this.tomorrow();
+    this.reached[service] = this.usage[service]?.resets || (this.total(service) ? NEVER : this.tomorrow());
     this.save();
     return true;
   },
@@ -93,31 +113,40 @@ const Family = {
   },
 
   apply(s) {
+    // The name an old family pass came with (a voucher has none). The name on the games
+    // is the one typed in Settings: this only fills it in if none was ever typed.
     this.name = String(s.name || '').slice(0, 30);
+    if (this.name && !store.get('bdg-family-name', '')) store.set('bdg-family-name', this.name);
+    this.kind = ['voucher', 'owner', 'family'].includes(s.kind) ? s.kind : '';
+    this.account = s.account && typeof s.account === 'object' ? s.account : {};
     for (const k of ['eleven', 'azure']) {
       const u = s[k] || {};
       const was = this.usage[k] || {};
-      this.usage[k] = { used: +u.used || 0, limit: +u.limit || 0, per: u.per === 'month' ? 'month' : 'day', resets: String(u.resets || '') };
+      const per = ['month', 'total'].includes(u.per) ? u.per : 'day';
+      this.usage[k] = { used: +u.used || 0, limit: +u.limit || 0, per, resets: String(u.resets || ''), ...(u.unlimited ? { unlimited: true } : {}) };
       // Past the date it starts again, or more allowed since it ran out (its limit
-      // raised, or the counts started again): try that voice again rather than wait.
+      // raised, e.g. a voucher topped up, or the counts started again): try that voice
+      // again rather than wait.
       const more = this.usage[k].limit > (+was.limit || 0) || this.usage[k].used < (+was.used || 0);
       if (this.reached[k] && (!this.limitReached(k) || more)) delete this.reached[k];
-      if (this.usage[k].limit && this.usage[k].used >= this.usage[k].limit && u.resets) this.reached[k] = this.usage[k].resets;
+      if (this.usage[k].limit && !u.unlimited && this.usage[k].used >= this.usage[k].limit) {
+        if (u.resets) this.reached[k] = this.usage[k].resets;
+        else if (per === 'total') this.reached[k] = NEVER;
+      }
     }
-    store.set('bdg-family-name', this.name);
     this.save();
   },
 
   async signIn(pass) {
     pass = String(pass || '').trim();
-    if (!pass) { this.status = 'Enter the pass.'; return false; }
+    if (!pass) { this.status = 'Type the voucher code.'; return false; }
     this.busy = true;
-    this.status = 'Checking the pass…';
+    this.status = 'Checking the voucher…';
     Host.update?.();
     const res = await this.check(pass);
     this.busy = false;
     if (!res.ok) {
-      this.status = res.refused ? 'That pass wasn’t accepted. Check it with whoever gave it to you.' : res.error;
+      this.status = res.refused ? 'That voucher code wasn’t accepted. Check it with whoever gave it to you.' : res.error;
       Host.update?.();
       return false;
     }
@@ -137,18 +166,21 @@ const Family = {
     if (this.pass !== pass) return;
     if (res.refused) {
       this.signOut();
-      this.status = 'Your family pass has stopped working. Ask for a new one.';
+      this.status = 'Your Voice Voucher has stopped working. Ask for a new one, or use your own keys (see below).';
       Host.signedOut?.();
     } else if (res.ok) this.apply(res.ok);
     Host.update?.();
   },
 
+  /* Take the voucher off this laptop (the family name stays). */
   signOut() {
     this.pass = '';
     this.name = '';
+    this.kind = '';
+    this.account = {};
     this.reached = {};
     this.status = '';
-    try { localStorage.removeItem('bdg-family'); localStorage.removeItem('bdg-family-name'); } catch { /* ignore */ }
+    try { localStorage.removeItem('bdg-family'); } catch { /* ignore */ }
   },
 
   /* Every line the Worker reads says how much of the allowance is used. */
@@ -165,13 +197,18 @@ const Family = {
      has run out), or null if this answer isn't one. */
   async problem(r) {
     if (!this.on() || !String(r.url || '').startsWith(this.url() + '/')) return null; // your own key's answer
-    if (r.status === 401) return new Error('The family pass was refused.');
+    if (r.status === 401) return new Error('The Voice Voucher was refused.');
     let j = null;
     try { j = await r.clone().json(); } catch { /* not JSON */ }
     if (r.status === 429 && (j?.error === 'daily_limit' || j?.error === 'monthly_limit')) {
       const u = this.usage[j.service];
       if (u) Object.assign(u, { per: j.error === 'monthly_limit' ? 'month' : 'day', resets: String(j.resets || u.resets || '') });
       return Object.assign(new Error(j.error === 'monthly_limit' ? 'This month’s allowance has run out.' : 'Today’s allowance has run out.'), { limit: true });
+    }
+    if (r.status === 429 && j?.error === 'voucher_used_up') {
+      const u = this.usage[j.service];
+      if (u) Object.assign(u, { per: 'total', resets: '', used: +j.used || u.used, limit: +j.limit || u.limit });
+      return Object.assign(new Error('This voucher’s characters are used up.'), { limit: true });
     }
     if (j?.error === 'upstream_refused') {
       const name = j.service === 'eleven' ? 'ElevenLabs' : 'Azure';
