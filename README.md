@@ -63,19 +63,22 @@ MP3, M4A (iTunes) and FLAC files work best. It needs a desktop browser on the TV
 The hit list is in `data/hits-1.js` to `data/hits-5.js` (`hits-5.js` is 2000 onwards, with full years such as `2003 Title`). Add a line there if a family favourite is missing. For some artists **every song** you have counts, not just their hits: the Beatles and the main Motown and Stax artists (labels aren't stored in music files, so they're listed by artist). That list is `data/hit-artists.js`; add or remove artists freely. Live recordings, takes, demos, the Anthology and BBC sessions are left out, each artist's other songs are thinned to about 20 at a time so they don't take over a game, and they never get the "Which decade?" question, as many files carry a remaster year.
 
 ## Sharing the games with other families
-Anyone can play: send them the games link, and their TV laptop and phones work just as yours do. To also share **your Azure and ElevenLabs voices** without handing out your keys, give each family a **family pass**:
+Anyone can play: send them the games link, and their TV laptop and phones work just as yours do. Any family can type their name in **⚙️ Settings** ▸ **🏠 Family name**: "Smith" makes **the Smith Family Games**, on the TV, on the phones (the QR code carries the name) and in the welcome the TV reads out.
 
-- They type the pass on their TV once (**⚙️ Settings** ▸ **🎟️ Family pass**). The games become **the Smith Family Games**: on the TV, on the phones (the QR code carries the name) and in the welcome the TV reads out.
-- The TV then reads with **Azure** (Sonia's HD voice to start with); the family can switch to ElevenLabs in ⚙️ Settings. Each family has a **monthly ElevenLabs allowance** and a **daily Azure allowance**, both of which you choose. When the ElevenLabs allowance is used up, the **Azure** voice takes over; if Azure's runs out too (or Azure stops working), the **laptop's own voice** does. A message across the top of the TV says when this happens, and **⚙️ Settings** shows how much is left, or that they've reached this month's ElevenLabs limit and the date it starts again. The ElevenLabs allowance starts again on the day your ElevenLabs plan renews (`ELEVEN_RESET_DAY`, below); Azure's at midnight (GMT).
-- **⚙️ Settings** also has **Sign out**.
-- The keys stay in your **voice Worker**, a small program on Cloudflare (free plan) that reads the lines out for them. The pass is kept only in that family's TV laptop browser. Their questions go to your Worker, then to Azure or ElevenLabs.
+To also let them try **your Azure and ElevenLabs voices** without handing out your keys, give them a **Voice Voucher** (see `VOUCHERS` below):
+
+- They type the code on their TV once (**⚙️ Settings** ▸ **🎙️ Voice Voucher**). The TV then reads with **Azure** (Sonia's HD voice to start with); they can switch to ElevenLabs in ⚙️ Settings.
+- A voucher is a fixed number of characters that never refills. When its ElevenLabs characters are used up, the **Azure** voice takes over; when Azure's are too (or Azure stops working), the **laptop's own voice** does. A message across the top of the TV says when this happens, and **⚙️ Settings** shows the numbers, and **🔑 How to get your own keys** (brief steps for both).
+- **⚙️ Settings** also has **Remove** (the family name stays).
+- The keys stay in your **voice Worker**, a small program on Cloudflare (free plan) that reads the lines out for them. The voucher is kept only in that family's TV laptop browser. Their questions go to your Worker, then to Azure or ElevenLabs.
+- The older **family passes** (`FAMILIES` below, refilling monthly and daily) still work the same way, typed in the same box.
 
 ### Setting up the voice Worker (once)
 The Worker is in the `worker/` folder. You need a free Cloudflare account and Node.js.
 
 1. In a terminal, in the `worker` folder: `npx wrangler login`. Check `AZURE_REGION` in `worker/wrangler.toml` is your Speech resource's region.
 2. Add your keys as **secrets** (never put them in a file): run `npx wrangler secret put AZURE_KEY` and paste the key; then the same for `ELEVEN_KEY`.
-3. Add the families, also as a secret: `npx wrangler secret put FAMILIES` and paste a list like this (all on one line is fine):
+3. (Optional: the older family passes. Vouchers, step 3b, are the usual way now.) Add the families, also as a secret: `npx wrangler secret put FAMILIES` and paste a list like this (all on one line is fine):
    ```json
    [{ "name": "Jones", "pass": "jingle-otter-velvet-42", "eleven": 2000, "azure": 200000 },
     { "name": "Smith", "pass": "plum-lantern-crisp-17",  "azure": 100000 }]
@@ -98,13 +101,13 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
    - **Your own code** goes in the same list: `{ "code": "<at least 16 random letters and numbers>", "owner": true }`. It has no allowance of its own (only your real ElevenLabs and Azure plans limit it), and ⚙️ Settings on your TV shows how much of your whole ElevenLabs plan is left. Azure has no way to say how much of its free allowance is left: check the Azure portal for that. Keep this code to yourself.
 4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
    - **After that, GitHub keeps it up to date:** whenever a change in `worker/` is merged, the **Deploy voice Worker** workflow (on the Actions tab) checks it with `tests/worker.mjs` and updates it on Cloudflare. It needs two repository secrets (**Settings ▸ Secrets and variables ▸ Actions**): `CLOUDFLARE_API_TOKEN`, a Cloudflare API token made from the **Edit Cloudflare Workers** template, and `CLOUDFLARE_ACCOUNT_ID`, from the Workers & Pages overview page. It never sees or changes the Worker's secrets (keys, passes, vouchers): those stay as you set them on Cloudflare.
-5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and let it be merged (GitHub numbers the new version; see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
+5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and let it be merged (GitHub numbers the new version; see *Checking the site has updated*). Until it's set, the TV doesn't offer Voice Vouchers, so nothing changes.
 
 **To add or change a family**, or **to stop a pass working**, run `npx wrangler secret put FAMILIES` again with the new list. Nothing else changes. To see how much a family has used, look at ⚙️ Settings on their TV.
 
 **Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is only a few games, so set the monthly `eleven` numbers with your plan in mind. ElevenLabs may also refuse **free** accounts' requests that come from a cloud service such as Cloudflare ("unusual activity"), so sharing ElevenLabs probably needs a paid plan. Try your own pass first: if ElevenLabs refuses, the TV says so and Azure reads instead. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
 
-The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a pass, the games are called **Christmas Family Games**. A phone's Home Screen icon stays *Christmas Games*, as that name is fixed in `manifest.webmanifest`.
+The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a name typed, the games are called **Christmas Family Games**. A phone's Home Screen icon stays *Christmas Games*, as that name is fixed in `manifest.webmanifest`.
 
 ## What it needs
 - **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.

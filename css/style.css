@@ -381,12 +381,17 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .familybox ~ .speechbox .voice-row :is(.btn, select) { min-height: 2.45em; padding-block: .35em; }
 .familybox ~ .speechbox .voice-tip { padding-top: .45em; margin-top: .6em; }
 .familybox .section-h { margin: 0; }
-@media (min-width: 641px) {
-  .familybox:has(form) { display: grid; grid-template-columns: auto 1fr; column-gap: 1em; align-items: center; }
-  .familybox #familyForm { margin: 0; }
-  .familybox .voice-tip { grid-column: 1 / -1; }
-}
+/* The family name and the Voice Voucher: one row each, labels lined up. */
+.familybox .fam-row { display: grid; grid-template-columns: 11em minmax(0, 1fr) auto; column-gap: .8em; align-items: center; margin: 0; }
+.familybox .fam-row .section-h { white-space: nowrap; letter-spacing: .05em; }
+.familybox .fam-row + .fam-row { margin-top: .35em; }
+.familybox .fam-row input { min-width: 0; }
+.familybox .fam-in-use { color: var(--muted); }
 .familybox .voice-tip { margin-top: .35em; }
+@media (max-width: 640px) {
+  .familybox .fam-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: .3em; }
+  .familybox .fam-row .section-h { grid-column: 1 / -1; }
+}
 @media (max-width: 640px) {
   .settings-open .lobby-right { min-width: 0; }
   .speech-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -431,7 +436,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 
 /* ---------- Azure voices (TV lobby) ---------- */
 .azure-form { display: flex; gap: .5em; flex-wrap: wrap; margin-top: .5em; }
-.azure-form input {
+.azure-form input, .familybox .fam-row input {
   font: inherit; font-size: .9em; padding: .3em .6em; border-radius: 10px; flex: 1 1 9em; min-width: 0;
   background: #0b1624; color: var(--text); border: 2px solid #48688c;
 }
@@ -461,6 +466,9 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
 .dialog-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 30; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .dialog-box { background: var(--bg2); border: 2px solid rgba(255,255,255,.2); border-radius: 20px; padding: 1.4em 1.6em; max-width: 30em; font-size: clamp(16px, 1.6vw, 30px); }
 .dialog-msg { font-size: 1.2em; font-weight: 700; margin-bottom: 1em; }
+.dialog-guide { max-width: 36em; }
+.dialog-guide .dialog-msg { font-size: .85em; font-weight: 400; line-height: 1.45; white-space: pre-line; }
+.dialog-guide .dialog-msg::first-line { font-size: 1.3em; font-weight: 700; }
 .dialog-btns { display: flex; gap: .8em; justify-content: flex-end; }
 /* Make the version easy to spot */
 .ver-inline { font-size: .75em; font-weight: 800; color: var(--gold); border: 2px solid var(--gold); border-radius: 999px; padding: .05em .6em; margin-left: .6em; vertical-align: middle; }
