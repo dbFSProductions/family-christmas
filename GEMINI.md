@@ -32,11 +32,11 @@ request branch automatically.
 You're also asked to review others' pull requests, as a stand-in for Codex.
 Review the way Codex and Claude do, by the "Review guidelines" in `AGENTS.md`:
 
-- Flag real bugs only, each with a concrete failure scenario: what the player
-  does or what input arrives, and what goes wrong.
+- Flag real bugs only, and keep it short: for each, one sentence on what goes
+  wrong (what the player does or what input arrives) and one on how to fix it.
+  If there are none, just say "No bugs found."
 - Flag changes that break existing behaviour, even if the new code looks right
   on its own.
-- For each bug, suggest a test that would catch it (the tests live in `tests/`).
 - Ignore style, formatting, naming and personal preference.
 - Also check the coding guidelines in `AGENTS.md`, for example: the version
   stays `'dev'` (`APP_VERSION` in `js/common.js`) and `?v=dev` in `index.html`

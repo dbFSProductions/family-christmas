@@ -10,8 +10,11 @@ review it → Finbar says "check the reviews" (or "check the Codex review") →
 Claude fixes → Finbar merges once the tests pass and the review is clean.
 
 ### Who reviews (Claude asks; nothing reviews Claude's PRs by itself)
-- **Gemini, every time.** It's free. Right after opening a PR, comment
-  `/agy` on it. After pushing fixes, ask again the same way.
+- **Gemini, sparingly.** It isn't free: it spends the prepaid Gemini credit
+  the family language apps also run on. Comment `/agy` once on a PR when the
+  change is worth a second look, or when Finbar asks; not for small or
+  text-only changes, and not again after every push. The review is short:
+  "No bugs found" or a numbered list of fixes.
 - **Fixing Gemini's PRs on GitHub:** When reviewing a `gemini/` PR, if there's
   a clear bug or failing test to fix, comment `/agy fix ...` with the exact
   instruction and Gemini will edit the branch, run tests, and push the fix
@@ -110,8 +113,8 @@ When Finbar says this:
    conversations to be resolved before merging.
 
 ### Follow-up reviews
-- Nothing re-reviews after new pushes by itself: after pushing fixes, ask Gemini
-  again (`/agy`). Ask Codex again only on Finbar's say-so.
+- Nothing re-reviews after new pushes by itself. Ask Gemini again (`/agy`)
+  only if the fixes were substantial; ask Codex again only on Finbar's say-so.
 - If Codex is asked, comment `@codex review` only if it hasn't already reviewed
   the latest commit. Get the head commit with
   `gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`, then look for it in
