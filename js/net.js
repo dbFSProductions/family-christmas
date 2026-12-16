@@ -123,9 +123,7 @@ const Net = (() => {
         // can hang without ever failing (screen locked, Wi-Fi changed), and then nothing
         // would ever try again. Keep checking, and after 10 seconds start a new one.
         if (Date.now() - peerStarted < 10000) return scheduleRetry(2000);
-        const old = peer;
-        peer = null;
-        try { old.destroy(); } catch { /* ignore */ }
+        dropPeer();
       }
       // Each handler checks this is still the current peer: a late event from one that
       // has been replaced mustn't disturb its replacement.
@@ -151,6 +149,13 @@ const Net = (() => {
       });
     }
 
+    /* Throw away the link to the PeerJS server, so the next try starts a new one. */
+    function dropPeer() {
+      const old = peer;
+      peer = null;
+      if (old) { try { old.destroy(); } catch { /* ignore */ } }
+    }
+
     /* Drop the current connection without it counting as a new disconnection. */
     function drop() {
       const old = conn;
@@ -174,7 +179,10 @@ const Net = (() => {
         // that opens, closes or times out late must not disturb a newer one.
         const current = () => conn === c && !stopped;
         const settle = () => { clearTimeout(openTimer); if (attempt === c) attempt = null; };
-        const openTimer = setTimeout(() => { if (current() && !c.open) { drop(); scheduleRetry(500); } }, 9000);
+        // No answer at all in 9 seconds (not even "no such game"): the link to the PeerJS
+        // server may look open but have gone silent (a phone's locked screen, a Wi-Fi
+        // change), so start a new one as well.
+        const openTimer = setTimeout(() => { if (current() && !c.open) { drop(); dropPeer(); scheduleRetry(500); } }, 9000);
         c.on('open', () => { settle(); if (!current()) return; onStatus('open'); onOpen(); });
         c.on('data', msg => { if (current()) onMessage(msg); });
         c.on('close', () => { settle(); if (current()) { conn = null; onClose(); scheduleRetry(1500); } });
