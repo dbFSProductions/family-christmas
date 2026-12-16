@@ -96,6 +96,7 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
    - **To top a voucher up**, raise its numbers and paste the list again: what it has used so far is kept. **To stop a voucher**, take it out of the list.
    - A tiny one (like `test0001` above) is handy for checking what happens when a voucher runs out.
 4. `npx wrangler deploy`. It prints the Worker's address, like `https://family-games-voice.your-name.workers.dev`.
+   - **After that, GitHub keeps it up to date:** whenever a change in `worker/` is merged, the **Deploy voice Worker** workflow (on the Actions tab) checks it with `tests/worker.mjs` and updates it on Cloudflare. It needs two repository secrets (**Settings ▸ Secrets and variables ▸ Actions**): `CLOUDFLARE_API_TOKEN`, a Cloudflare API token made from the **Edit Cloudflare Workers** template, and `CLOUDFLARE_ACCOUNT_ID`, from the Workers & Pages overview page. It never sees or changes the Worker's secrets (keys, passes, vouchers): those stay as you set them on Cloudflare.
 5. Put that address in `VOICE_WORKER` at the top of `js/family.js`, and let it be merged (GitHub numbers the new version; see *Checking the site has updated*). Until it's set, the TV doesn't offer family passes, so nothing changes.
 
 **To add or change a family**, or **to stop a pass working**, run `npx wrangler secret put FAMILIES` again with the new list. Nothing else changes. To see how much a family has used, look at ⚙️ Settings on their TV.
