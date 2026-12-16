@@ -35,6 +35,8 @@ const env = {
     { code: 'Ivy 0042', eleven: 30, azure: 40 },
     { code: 'tiny0001', eleven: 5 },          // no "azure": a voucher gives only what it says
     { code: 'ab1' },                          // too short a code: ignored
+    { code: 'owner-test-code-0123456789', owner: true },   // your own: no allowance of its own
+    { code: 'shortowner1', owner: true },                  // an owner code under 16 letters: ignored
   ]),
 };
 
@@ -230,13 +232,29 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
     check(s.kind === 'family' && s.name === 'Barnes' && !('account' in s), 'a family pass still works, with no account numbers unless it is the owner\'s');
   }
 
+  // Your own voucher code ("owner": true): no allowance of its own, and the plan numbers.
+  {
+    let r = await call('/status', { pass: 'OWNER test code 0123456789' });
+    let s = await r.json();
+    check(r.status === 200 && s.kind === 'owner' && s.eleven.unlimited === true && s.azure.unlimited === true && s.eleven.limit === Number.MAX_SAFE_INTEGER,
+      'an owner voucher is accepted, marked as having no allowance of its own (a plain number in JSON, not null)');
+    check(s.account?.eleven?.used === 5118 && s.account.eleven.limit === 30000, '... and shows your whole ElevenLabs plan');
+    r = await say('a'.repeat(2000), 'owner-test-code-0123456789');
+    const r2 = await say('a'.repeat(2000), 'owner-test-code-0123456789');
+    check(r.status === 200 && r2.status === 200 && r2.headers.get('X-Used') === '4000', '... reads line after line without hitting a limit, still counting them');
+    check((await call('/status', { pass: 'shortowner1' })).status === 401, 'an owner code shorter than 16 letters is refused (too easy to guess)');
+    s = await (await call('/status', { pass: 'holly4827' })).json();
+    check(s.kind === 'voucher' && !s.eleven.unlimited && !('account' in s), 'an ordinary voucher stays limited, with no plan numbers');
+  }
+
   // The owner's pass also shows the whole ElevenLabs plan, as ElevenLabs counts it.
   {
     const s = await (await call('/status', { pass: 'owner-pass-1' })).json();
     check(s.account?.eleven?.used === 5118 && s.account.eleven.limit === 30000 && s.account.eleven.resets === '2026-12-26',
       'the owner\'s pass: ElevenLabs plan used 5,118 of 30,000, starting again on 26 December');
     const up = upstream.filter(u => u.url.endsWith('/v1/user/subscription'));
-    check(up.length === 1 && up[0].init.headers['xi-api-key'] === 'EL-SECRET', '... asked of ElevenLabs once, with your key (which never reaches the TV)');
+    // Once for this pass, and once for the owner voucher's /status above.
+    check(up.length === 2 && up.every(u => u.init.headers['xi-api-key'] === 'EL-SECRET'), '... asked of ElevenLabs once per /status, with your key (which never reaches the TV)');
   }
   // ElevenLabs answering slowly doesn't hold up the owner's sign-in.
   {
