@@ -81,6 +81,8 @@ function wav() {
   await tv.goto(`${BASE}?host&local&code=FAMS&worker=`);
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('#hostHeader [data-act=settings]')), 'the voice settings aren\'t on the games menu: they\'re behind ⚙️ Settings');
   await tv.click('#hostHeader [data-act=settings]');
+  check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=settings]')?.textContent.includes('Done') &&
+    document.querySelectorAll('[data-act=settings]').length === 1), 'with Settings open, the header\'s Settings button becomes ✓ Done (and Settings has no second one)');
   check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('#nameForm') && !!document.querySelector('.speechbox:not(.familybox)')),
     'no Worker address: ⚙️ Settings has the family name box and the voice settings, but no voucher box');
   check(await tv.evaluate(() => document.title === 'Christmas Family Games — TV' && theFamilyTitle() === 'the Christmas Family Games' && !Host.joinUrl().includes('fam=')),
@@ -95,12 +97,12 @@ function wav() {
   await tv.click('#nameForm [type=submit]');
   check(await waitFor(() => tv.evaluate(() => document.title === 'Christmas Family Games — TV' && !localStorage.getItem('bdg-family-name'))), 'an empty name goes back to the Christmas Family Games');
   await tv.fill('#famName', 'Brown');
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => document.title === 'Brown Family Games — TV')), 'a name typed but not saved is kept when ✓ Done is pressed');
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.querySelector('#famName').value === 'Brown'), '... and the box shows it on reopening');
   await tv.evaluate(() => Host.saveName(''));
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done closes them');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'no Worker: no "Got a Voice Voucher?" button');
 
@@ -203,7 +205,7 @@ function wav() {
     return panel.scrollHeight <= panel.clientHeight + 1 && panel.scrollWidth <= panel.clientWidth + 1;
   }), 'the usage warning, mood and voice controls fit together without scrolling');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-settings.png` });
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => !document.querySelector('.speechbox')), '✓ Done tucks them away again');
 
   // A reload remembers it all.
@@ -212,7 +214,7 @@ function wav() {
   check(await tv.evaluate(() => Family.on() && !document.querySelector('.speechbox') && document.title.startsWith('Smith')), 'after a reload: still the Smiths, settings still tucked away');
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs characters are used up')), 'and settings still say the voucher\'s ElevenLabs characters are used up');
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
 
   // Azure stops working too: the laptop's voice.
   azureDown = true;
@@ -255,7 +257,7 @@ function wav() {
       return used > before && lines.length === 2 && [...lines].some(line => line.innerText.includes(count));
     }, { service, title, before })), `Test voice updates the ${title} count without reopening Settings`);
   }
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
 
   // Your own code: no allowance of its own; ElevenLabs shows what's left on your plan.
   await tv.click('#hostHeader [data-act=settings]');
@@ -274,7 +276,7 @@ function wav() {
   check(await tv.evaluate(() => document.querySelector('.familybox').innerText.includes('Your own code is in use.')), '... and the voucher box says it\'s your own code');
   // Used on another TV meanwhile: reopening Settings shows the new figure.
   planUsed = 5000;
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
   await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => document.querySelector('.voice-panel .fam-line')?.innerText.includes('95,000 left of 100,000'))), 'reopening Settings brings the plan\'s figure up to date');
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/family-owner.png` });
@@ -314,7 +316,7 @@ function wav() {
     const lines = document.querySelectorAll('.voice-panel .fam-line');
     return lines.length === 2 && lines[0].innerText.includes('of 2,000 characters.') && !/used|starts again/.test(lines[0].innerText) && lines[1].innerText.includes('of 100,000 characters.') && !/used|today/.test(lines[1].innerText);
   })), 'an old pass with no limits of its own shows the Worker\'s default allowances');
-  await tv.click('.lobby-right [data-act=settings]');
+  await tv.click('#hostHeader [data-act=settings]');
 
   // Removing the voucher, while the start-up check of it is still waiting for its answer.
   await tv.evaluate(() => {

@@ -645,7 +645,10 @@ const Host = {
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
         ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the Voice Voucher you were given, to use the natural voices">🎙️ Got a Voice Voucher?</button>` : ''}
-        ${!this.game ? `<button class="btn small ${this.settingsOpen ? 'gold' : ''}" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>` : ''}
+        ${!this.game ? (this.settingsOpen
+          // While Settings is open, the same button closes it: "✓ Done".
+          ? `<button class="btn small gold" data-act="settings" title="Close Settings: back to the games">✓ Done</button>`
+          : `<button class="btn small" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>`) : ''}
         <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
       </div>`;
   },
@@ -765,7 +768,6 @@ const Host = {
       <div class="settings-title">
         <h2>${lobbyIcon('sliders')} Settings</h2>
         ${this.regionHtml()}
-        <button class="btn gold" data-act="settings">✓ Done</button>
       </div>
       ${this.familyHtml()}
       <section class="speechbox">
