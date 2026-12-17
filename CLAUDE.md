@@ -79,12 +79,17 @@ Here or on GitHub:
    disagreed with.
 6. Never skip, remove or weaken a test to get a green tick.
 
-### Clashes with `main` (the "Update pull requests" workflow)
+### Keeping PRs up to date with `main` (the "Update pull requests" workflow)
+Before opening a PR, fetch `main`; if it has moved on since you branched, merge
+it in, then run the tests (on the merged code) and open the PR. Reviews happen
+after that, so they see the code as it will be merged.
+
 After every merge to `main`, `.github/workflows/update-prs.yml` brings `main`
-into each open `claude/`, `gemini/` and `codex/` PR that now clashes with it. A
-script settles version-number clashes; Claude settles real ones (at most twice
-per PR); clashes in `.github/` or the instruction files are left for Finbar. It
-comments on the PR either way. When Finbar says "update PR N from main", do it
+into each open `claude/`, `gemini/` and `codex/` PR that is now behind it. With
+no clashes it merges and pushes quietly (like GitHub's "Update branch" button)
+and starts "Run tests". A script settles version-number clashes; Claude settles
+real ones (at most twice per PR); clashes in `.github/` or the instruction files
+are left for Finbar. It comments on the PR whenever there was a clash. When Finbar says "update PR N from main", do it
 by hand: merge `main` in (no rebase, no force-push), keep both sides' changes,
 run the tests, push, and ask Gemini (`/agy`) to check the merge.
 
