@@ -51,6 +51,10 @@ const speechStub = () => {
     document.querySelector('.ver').getBoundingClientRect().bottom <= window.innerHeight + 1
   ), 'landing screen shows TV and player choices and fits a phone screen');
   await shot(landing, 'phone-landing');
+  // The Home Screen app opens as a player: its join form leads back to the start screen.
+  await landing.goto(`${BASE}?join&local`);
+  check(await landing.click('#toStart', { timeout: 5000 }).then(() => landing.waitForSelector('#goHost', { timeout: 5000 })).then(() => true, () => false),
+    'the phone join form\'s "← Start screen" goes back to the start screen');
   await landing.close();
 
   const tv = await page();

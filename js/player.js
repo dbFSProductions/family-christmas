@@ -52,10 +52,14 @@ const Player = {
             ${error ? `<div class="entry-error">${esc(error)}</div>` : ''}
             <button class="pbig" type="submit">Join the game ▶</button>
           </form>
+          <button type="button" class="linkbtn" id="toStart">← Start screen</button>
           ${InstallHelp.buttonHtml()}
           ${versionHtml()}
         </div>
       </div>`;
+    // The Home Screen app always opens as a player and has no address bar: this is the way
+    // back to the start screen (e.g. to use this device as the TV instead).
+    $('#toStart').onclick = () => { this.leave(); location.search = LOCAL_MODE ? '?local' : ''; };
     const nameIn = $('#nameIn');
     if (!this.name) nameIn.focus();
     $('#joinForm').addEventListener('submit', e => {
