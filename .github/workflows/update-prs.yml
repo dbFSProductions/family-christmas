@@ -112,7 +112,7 @@ jobs:
               clean)
                 # Behind main but no clashes: bring main in, as GitHub's "Update branch" does.
                 if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would bring main into #$num (no clashes)"; git merge --abort; echo "::endgroup::"; continue; fi
-                git commit -q -m "Bring in main ($MAIN_SHA): no clashes [update-prs]"
+                git commit -q -m "Bring in main ($MAIN_SHA): no clashes [update-prs]" || { echo "Couldn't commit the merge for #$num"; git merge --abort 2>/dev/null || true; echo "::endgroup::"; continue; }
                 if git push -q origin "HEAD:refs/heads/$ref"; then
                   gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$ref" || true
                 else
