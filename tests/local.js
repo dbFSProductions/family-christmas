@@ -591,6 +591,39 @@ const speechStub = () => {
     const n = Host.uniqueName('abcdefghijklmnop', 'l2'); ps.pop(); return n === 'abcdefghijklmn 2';
   })()), 'a 16-letter name is shortened to make room for the 2');
 
+  /* ---------- A player comes back on a restarted browser (a new player id) ---------- */
+  // Beta test: Safari was restarted and everyone came back as "Katie 2", "Johnny 2"…
+  check(await ben.evaluate(() => !!document.querySelector('.bar [data-reload]')), "each phone has a ↻ button to reload itself if it's stuck");
+  check(await tv.evaluate(() => !!document.querySelector('[data-act="restart"]')), 'the TV has a ↻ Restart button');
+  const benPid = await ben.evaluate(() => Player.pid);
+  await ben.close();
+  check(await waitFor(() => tv.evaluate(pid => Host.player(pid) && !Host.player(pid).connected, benPid)), "Ben's phone goes quiet");
+  const benAgain = await page({ width: 375, height: 700 });
+  await benAgain.goto(`${BASE}?join=TEST&local`);
+  await benAgain.fill('#nameIn', 'ben');
+  await benAgain.click('.pbig[type=submit]');
+  check(await waitFor(() => benAgain.evaluate(() => /Are you Ben\?/.test(document.body.innerText))), 'a new phone called "ben" is asked "Are you Ben?"');
+  check(await tv.evaluate(() => !Host.players.some(p => /^ben \d/i.test(p.name))), '… and no "ben 2" is made while it decides');
+  await benAgain.click('text=Yes, I\'m Ben');
+  check(await waitFor(() => tv.evaluate(pid => Host.player(pid)?.connected, benPid)), '"Yes": it carries on as Ben (same player, same points)');
+  check(await benAgain.evaluate(pid => Player.pid === pid && JSON.parse(sessionStorage.getItem('bdg-pid')) === pid, benPid), '… and the phone keeps Ben\'s player id from now on');
+  check(await tv.evaluate(() => Host.players.filter(p => /^ben( \d+)?$/i.test(p.name)).length === 1), '… still just one Ben');
+
+  // Lily's phone left earlier: her seat is still on the TV, not connected.
+  const lilyPid = await tv.evaluate(() => Host.players.find(p => p.name === 'Lily' && !p.connected)?.pid);
+  check(!!lilyPid, "Lily's seat is still on the TV, her phone gone");
+  const otherLily = await page({ width: 375, height: 700 });
+  await otherLily.goto(`${BASE}?join=TEST&local`);
+  await otherLily.fill('#nameIn', 'Lily');
+  await otherLily.click('.pbig[type=submit]');
+  await waitFor(() => otherLily.evaluate(() => /Are you Lily\?/.test(document.body.innerText)));
+  await otherLily.click('text=No, I\'m someone new');
+  check(await waitFor(() => tv.evaluate(() => Host.players.some(p => p.name === 'Lily 2'))), '"No, I\'m someone new": they join as "Lily 2"');
+  await tv.evaluate(pid => Host.removePlayer(pid), lilyPid);
+  check(await waitFor(() => tv.evaluate(() => Host.players.some(p => p.name === 'Lily') && !Host.players.some(p => p.name === 'Lily 2'))),
+    'once the first Lily is removed, "Lily 2" goes back to being "Lily"');
+  check(await waitFor(() => otherLily.evaluate(() => Player.name === 'Lily')), '… and their phone shows "Lily" too');
+
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
   process.exit(failures ? 1 : 0);
