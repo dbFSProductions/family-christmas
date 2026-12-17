@@ -128,6 +128,40 @@ const hostPlayers = host => host.evaluate(() => Host.players.map(p => `${p.name}
   for (let i = 0; i < 16; i++) { statuses.push(await tv2.evaluate(() => Host.netStatus)); await sleep(500); }
   check(statuses.every(s => s === 'ready'), 'and stays online (old code does not come back): ' + [...new Set(statuses)].join(','));
 
+  /* 6. A phone whose link to the PeerJS server hangs (opens, then never answers, as after
+     a locked screen or a Wi-Fi change) still gets in once the network is fine again. */
+  const tv2code = await tv2.evaluate(() => Host.code);
+  const hung = await newPage(browser);
+  let hangSockets = true;
+  await hung.routeWebSocket(/:9000\//, ws => { if (!hangSockets) ws.connectToServer(); });
+  await joinAs(hung, 'Hal', tv2code);
+  await sleep(12000);
+  hangSockets = false; // later links work; the one that hung stays hung
+  const halIn = () => tv2.evaluate(() => Host.players.some(p => p.name === 'Hal' && p.connected));
+  check(await waitFor(halIn, 30000), 'phone gets in after its link to the server hung');
+
+  /* 7. A phone waiting on "Can't find that game" whose link to the server goes silent
+     (it looks open but nothing gets through) still gets in when the TV turns up. */
+  const quiet = await newPage(browser);
+  const links = [];
+  await quiet.routeWebSocket(/:9000\//, ws => {
+    const link = { silent: false };
+    links.push(link);
+    const srv = ws.connectToServer();
+    ws.onMessage(m => { if (!link.silent) srv.send(m); });
+    srv.onMessage(m => { if (!link.silent) ws.send(m); });
+  });
+  const lateCode = 'QZ' + String.fromCharCode(65 + Math.floor(Math.random() * 26), 65 + Math.floor(Math.random() * 26));
+  await joinAs(quiet, 'Quin', lateCode);
+  check(await waitFor(() => quiet.evaluate(() => document.body.innerText.includes("Can't find that game"))), 'phone with a code no TV has yet shows "Can\'t find that game"');
+  links.forEach(l => { l.silent = true; }); // this link goes silent; new ones work
+  await sleep(3000);
+  const tv3 = await newPage(browser);
+  await tv3.goto(`${BASE}?host&code=${lateCode}${PS}`);
+  check(await waitFor(() => tv3.evaluate(() => Host.netStatus === 'ready')), 'the late TV goes online');
+  const quinIn = () => tv3.evaluate(() => Host.players.some(p => p.name === 'Quin' && p.connected));
+  check(await waitFor(quinIn, 40000), 'phone gets in after its link to the server went silent');
+
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
   process.exit(failures ? 1 : 0);
