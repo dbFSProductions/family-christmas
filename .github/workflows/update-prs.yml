@@ -1,11 +1,14 @@
 # After every merge to main, brings main into each open pull request from Claude,
-# Gemini or Codex (claude/, gemini/, codex/ branches) that now clashes with it:
+# Gemini or Codex (claude/, gemini/, codex/ branches) that is now behind it, so
+# GitHub never blocks a merge with "This branch is out-of-date":
+#   - no clashes: merged and pushed straight away, quietly (like GitHub's "Update
+#     branch" button), and "Run tests" is started on it;
 #   - clashes that are only version numbers: settled by a script (tools/merge-main.js);
 #   - real clashes in the game or the tests: Claude settles them, or explains why it
 #     can't, at most twice per pull request;
 #   - clashes in the workflows or the instruction files (CLAUDE.md, AGENTS.md,
 #     GEMINI.md): left for Finbar, with a comment saying so.
-# Pull requests that merge cleanly are left alone. It never merges a pull request,
+# Pull requests already up to date are left alone. It never merges a pull request,
 # never force-pushes, and never pushes to main. After pushing, it starts the "Run
 # tests" check on the pull request (a push by this workflow doesn't start it by itself).
 #
@@ -44,7 +47,7 @@ env:
 
 jobs:
   find:
-    name: Find clashing pull requests
+    name: Update pull requests that are behind main
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -104,8 +107,17 @@ jobs:
             files=$(echo "$result" | jq -r '.files | map("`" + . + "`") | join(", ")')
             echo "#$num: $status $files"
             case "$status" in
-              up-to-date|clean)
+              up-to-date)
                 git merge --abort 2>/dev/null || true ;;
+              clean)
+                # Behind main but no clashes: bring main in, as GitHub's "Update branch" does.
+                if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would bring main into #$num (no clashes)"; git merge --abort; echo "::endgroup::"; continue; fi
+                git commit -q -m "Bring in main ($MAIN_SHA): no clashes [update-prs]" || { echo "Couldn't commit the merge for #$num"; git merge --abort 2>/dev/null || true; echo "::endgroup::"; continue; }
+                if git push -q origin "HEAD:refs/heads/$ref"; then
+                  gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$ref" || true
+                else
+                  told "$num" || comment "$num" "This pull request is behind \`main\` (main $MAIN_SHA). It doesn't clash, but I couldn't push the update (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: press **Update branch** on this pull request, or ask Claude to \"update PR $num from main\"."
+                fi ;;
               versions)
                 if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would settle the version clash on #$num"; git merge --abort; echo "::endgroup::"; continue; fi
                 git commit -q -m "Bring in main ($MAIN_SHA): only the version numbers clashed, main's kept [update-prs]"
