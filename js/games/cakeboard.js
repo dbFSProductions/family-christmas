@@ -377,10 +377,13 @@ class CakeGame {
 
   /* What the board should show: the pieces, the squares the roll can reach, and where the camera looks. */
   boardState() {
-    const pieces = this.h.players.map(p => ({
-      pid: p.pid, node: this.at(p.pid), won: this.W(p.pid).slice(), turn: p.pid === this.turnPid && this.phase !== 'over',
-      color: TOKENS[p.token % TOKENS.length].color, emoji: TOKENS[p.token % TOKENS.length].emoji, off: !p.connected,
-    }));
+    const pieces = this.h.players.map(p => {
+      const token = ((p.token || 0) % TOKENS.length + TOKENS.length) % TOKENS.length;
+      return {
+        pid: p.pid, node: this.at(p.pid), won: this.W(p.pid).slice(), turn: p.pid === this.turnPid && this.phase !== 'over',
+        token, color: TOKENS[token].color, emoji: TOKENS[token].emoji, off: !p.connected,
+      };
+    });
     const turnColor = pieces.find(p => p.turn)?.color || '#ffd166';
     const markers = this.phase === 'choose' ? this.opts.map(o => ({ node: o.node, letter: o.letter, path: o.path })) : [];
     let focus = { kind: 'overview' };
