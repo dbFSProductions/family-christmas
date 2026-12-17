@@ -89,6 +89,13 @@ const Player = {
     this.leave();
     this.removed = false;
     this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}` }, true);
+    // Still nothing after 12 seconds: offer a reload (a phone can get stuck here).
+    clearTimeout(this.stuckTimer);
+    this.stuckTimer = setTimeout(() => {
+      if (this.view || this.claim || this.removed || !this.net || this.status === 'nohost') return;
+      this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}. Taking a while? Try reloading.`,
+        buttons: [{ label: '↻ Reload', action: '__reload' }, { label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
+    }, 12000);
     this.net = Net.join(this.code, {
       onOpen: () => { this.connected = true; this.lastPong = Date.now(); if (!this.removed) this.hello(); this.renderBanner(); },
       onClose: () => { this.connected = false; this.renderBanner(); },
@@ -96,7 +103,7 @@ const Player = {
       onStatus: s => {
         this.status = s;
         if (s === 'nohost' && !this.view) {
-          this.renderMessage({ emoji: '🔎', head: "Can't find that game", text: `Is the TV showing code ${this.code}? Still trying…`, buttons: [{ label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
+          this.renderMessage({ emoji: '🔎', head: "Can't find that game", text: `Is the TV showing code ${this.code}? Still trying…`, buttons: [{ label: 'Change name or code', action: '__rejoin', style: 'blue' }, { label: '↻ Reload', action: '__reload' }] }, true);
         }
         this.renderBanner();
       },
@@ -138,7 +145,15 @@ const Player = {
       this.render();
     }
     else if (m.type === 'who') this.hello();
+    else if (m.type === 'replaced') {
+      // Another phone has carried on as this player ("Are you Katie?" → Yes). Stop here,
+      // rather than the two phones taking the player back from each other for ever.
+      this.leave();
+      this.renderMessage({ emoji: '📱', head: 'Playing on another phone', text: `${this.name} is now playing on another phone.`,
+        buttons: [{ label: 'Play on this phone instead', action: '__takeBack', style: 'gold' }] }, true);
+    }
     else if (m.type === 'claim' && m.pid && !this.view) {
+      if (this.claim?.pid === m.pid) return;  // already asking (each ping asks again)
       // The TV has a player with our name whose phone isn't connected: probably us, on a
       // restarted browser. If so, carry on as them (same piece, same points).
       this.claim = m;
@@ -471,10 +486,15 @@ const Player = {
         const b = this.currentButtons[+btn.dataset.btn];
         if (!b) return;
         if (b.action === '__rejoin') { this.leave(); this.renderJoin(); return; }
+        if (b.action === '__reload') { location.reload(); return; }
+        if (b.action === '__takeBack') { this.join(); return; }
         if (b.action === '__claimYes' && this.claim) {
           // Take on their player id, and connect again as them.
           this.pid = String(this.claim.pid);
           idStore.set('bdg-pid', this.pid);
+          // Keep their name exactly ("Ben", not the "ben" typed): trophies are kept by name.
+          this.name = cleanName(this.claim.name) || this.name;
+          idStore.set('bdg-name', this.name);
           this.claim = null;
           this.renderMessage({ emoji: '📡', head: 'Joining again…', text: '' }, true);
           this.net?.reconnect();

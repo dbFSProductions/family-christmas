@@ -596,6 +596,7 @@ const speechStub = () => {
   check(await ben.evaluate(() => !!document.querySelector('.bar [data-reload]')), "each phone has a ↻ button to reload itself if it's stuck");
   check(await tv.evaluate(() => !!document.querySelector('[data-act="restart"]')), 'the TV has a ↻ Restart button');
   const benPid = await ben.evaluate(() => Player.pid);
+  await tv.evaluate(pid => Host.finishGame([pid]), benPid);  // a trophy, to check it stays his
   await ben.close();
   check(await waitFor(() => tv.evaluate(pid => Host.player(pid) && !Host.player(pid).connected, benPid)), "Ben's phone goes quiet");
   const benAgain = await page({ width: 375, height: 700 });
@@ -608,6 +609,9 @@ const speechStub = () => {
   check(await waitFor(() => tv.evaluate(pid => Host.player(pid)?.connected, benPid)), '"Yes": it carries on as Ben (same player, same points)');
   check(await benAgain.evaluate(pid => Player.pid === pid && JSON.parse(sessionStorage.getItem('bdg-pid')) === pid, benPid), '… and the phone keeps Ben\'s player id from now on');
   check(await tv.evaluate(() => Host.players.filter(p => /^ben( \d+)?$/i.test(p.name)).length === 1), '… still just one Ben');
+  await sleep(500);
+  check(await tv.evaluate(pid => Host.player(pid).name === 'Ben' && Host.trophyCount(Host.player(pid)) === 1, benPid),
+    '… keeping his name exactly ("Ben", not the "ben" typed) and his trophy');
 
   // Lily's phone left earlier: her seat is still on the TV, not connected.
   const lilyPid = await tv.evaluate(() => Host.players.find(p => p.name === 'Lily' && !p.connected)?.pid);
@@ -623,6 +627,16 @@ const speechStub = () => {
   check(await waitFor(() => tv.evaluate(() => Host.players.some(p => p.name === 'Lily') && !Host.players.some(p => p.name === 'Lily 2'))),
     'once the first Lily is removed, "Lily 2" goes back to being "Lily"');
   check(await waitFor(() => otherLily.evaluate(() => Player.name === 'Lily')), '… and their phone shows "Lily" too');
+
+  /* ---------- Restarting the TV app ---------- */
+  const before = await tv.evaluate(() => Host.activePlayers().map(p => p.pid + '=' + p.name).sort().join());
+  await tv.click('[data-act="restart"]');
+  await tv.click('#dialog .btn.primary');  // "Restart the app? Everyone stays joined."
+  await tv.waitForLoadState('load');
+  check(await waitFor(() => tv.evaluate(b => typeof Host !== 'undefined' && Host.netStatus === 'ready' &&
+    Host.activePlayers().map(p => p.pid + '=' + p.name).sort().join() === b, before), 20000),
+    'after ↻ Restart on the TV, the same players reconnect by themselves, with the same names (no "2"s)');
+  check(await tv.evaluate(() => Host.code === 'TEST'), '… and the join code is the same');
 
   console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASSED');
   await browser.close();
