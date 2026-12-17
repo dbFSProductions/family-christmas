@@ -202,7 +202,7 @@ input { font: inherit; }
 .cb-cherries i.on { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 12%, transparent 14%), var(--c);
   border-color: rgba(0,0,0,.35); box-shadow: 0 0 .5em var(--c); }
 .stage-sub .cb-cherries { font-size: 1.8em; }
-.cb-stage { position: relative; flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; background: #102638;
+.cb-stage { position: relative; flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; background: #091728;
   box-shadow: 0 1.1em 2.6em rgba(0,0,0,.48), inset 0 0 0 2px rgba(255,255,255,.12); }
 .cb-stage .board3d { position: absolute; inset: 0; }
 .cb-stage .board3d canvas { width: 100% !important; height: 100% !important; display: block; }

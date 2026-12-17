@@ -43,6 +43,7 @@ const Board3D = {
     renderer.shadowMap.autoUpdate = false;
     this.shadowsDirty = true;
     renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
     renderer.outputColorSpace = T.SRGBColorSpace;
     const el = document.createElement('div');
     el.className = 'board3d';
@@ -51,10 +52,10 @@ const Board3D = {
     renderer.domElement.addEventListener('webglcontextrestored', () => { this.shadowsDirty = true; if (this.state === 'lost') this.setState('ready'); });
 
     const scene = new T.Scene();
-    scene.background = new T.Color('#102638');
-    scene.fog = new T.Fog('#102638', 60, 120);
+    scene.background = new T.Color('#091728');
+    scene.fog = new T.Fog('#091728', 72, 155);
     const camera = new T.PerspectiveCamera(36, 16 / 9, 0.1, 300);
-    Object.assign(this, { T, renderer, el, scene, camera, pieces: new Map(), tex: {} });
+    Object.assign(this, { T, renderer, el, scene, camera, pieces: new Map(), tex: {}, twinkleMats: [] });
     this.reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.build();
     this.markers = new T.Group();
@@ -66,7 +67,7 @@ const Board3D = {
     renderer.compile(scene, camera);
   },
 
-  /* ------------------------- The village ------------------------- */
+  /* ------------------------- Helpers & textures ------------------------- */
   std(color, o = {}) { return new this.T.MeshStandardMaterial({ color, roughness: 0.6, ...o }); },
   add(geo, mat, at = [0, 0, 0], shadow = true) {
     const m = new this.T.Mesh(geo, mat);
@@ -77,220 +78,962 @@ const Board3D = {
     return m;
   },
 
-  canvasTex(key, draw) {
+  canvasTex(key, draw, size = 256, repeat = false) {
     if (this.tex[key]) return this.tex[key];
     const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    draw(c.getContext('2d'));
+    c.width = c.height = size;
+    draw(c.getContext('2d'), size);
     const t = new this.T.CanvasTexture(c);
     t.colorSpace = this.T.SRGBColorSpace;
     t.anisotropy = 8;
+    if (repeat) { t.wrapS = t.wrapT = 1000; }   // 1000 = THREE.RepeatWrapping
     return (this.tex[key] = t);
   },
   emojiFont: '"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif',
 
+  roundRectPath(g, x, y, w, h, r) {
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  },
+
+  /* Warm cedar woodgrain for the circular tabletop rim. */
+  woodTex() {
+    return this.canvasTex('wood', (g, S) => {
+      const grad = g.createLinearGradient(0, 0, 0, S);
+      grad.addColorStop(0, '#8d572c');
+      grad.addColorStop(0.5, '#6e3f1c');
+      grad.addColorStop(1, '#4c2910');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 42; i++) {
+        g.fillStyle = i % 2 ? 'rgba(255,214,160,.08)' : 'rgba(25,10,2,.13)';
+        const y = (i / 42) * S;
+        g.fillRect(0, y, S, 2 + (i % 4));
+      }
+      g.strokeStyle = 'rgba(22,10,2,.38)';
+      g.lineWidth = 3;
+      [0.25, 0.5, 0.75].forEach(f => { g.beginPath(); g.moveTo(f * S, 0); g.lineTo(f * S, S); g.stroke(); });
+    }, 256, true);
+  },
+
+  /* Moonlit snow island ground with soft icy depth and gentle sparkle. */
+  snowGroundTex() {
+    return this.canvasTex('snowGround', (g, S) => {
+      const h = S / 2;
+      const rad = g.createRadialGradient(h, h, S * 0.06, h, h, h);
+      rad.addColorStop(0, '#f4f9ff');
+      rad.addColorStop(0.55, '#e8f1fb');
+      rad.addColorStop(0.84, '#d9e6f6');
+      rad.addColorStop(1, '#c3d6ec');
+      g.fillStyle = rad;
+      g.fillRect(0, 0, S, S);
+      let s = 37;
+      const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+      for (let i = 0; i < 70; i++) {
+        const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 34;
+        const p = g.createRadialGradient(x, y, 2, x, y, r);
+        p.addColorStop(0, i % 2 ? 'rgba(255,255,255,.32)' : 'rgba(170,198,230,.18)');
+        p.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = p;
+        g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      for (let i = 0; i < 240; i++) {
+        g.fillStyle = `rgba(255,255,255,${0.35 + rnd() * 0.5})`;
+        g.fillRect(rnd() * S, rnd() * S, 2, 2);
+      }
+    }, 512);
+  },
+
+  /* Organic snow-draped evergreen bough texture (top of canvas = cone apex, bottom = branch rim). */
+  pineSnowTex() {
+    return this.canvasTex('pineSnow', (g, S) => {
+      const grad = g.createLinearGradient(0, 0, 0, S);
+      grad.addColorStop(0, '#1e6e3c');
+      grad.addColorStop(0.55, '#195f33');
+      grad.addColorStop(1, '#114424');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, S, S);
+      // Subtle needle texture strokes on the evergreen lower skirt.
+      for (let i = 0; i < 90; i++) {
+        const x = (i / 90) * S;
+        g.strokeStyle = i % 2 ? 'rgba(62,158,92,.28)' : 'rgba(8,36,18,.28)';
+        g.lineWidth = 3;
+        g.beginPath(); g.moveTo(x, S * 0.45); g.lineTo(x + ((i % 3) - 1) * 5, S); g.stroke();
+      }
+      // Scalloped snow draping organically down over each bough tier so all tiers show frosted shoulders.
+      const lobes = 9;
+      const edgeY = x => {
+        const t = (x / S) * lobes * Math.PI * 2;
+        return S * (0.61 + 0.08 * Math.sin(t) + 0.03 * Math.cos(t * 2 + 1.1));
+      };
+      // Soft icy shadow just under the snow drape.
+      g.fillStyle = 'rgba(130,175,215,.48)';
+      g.beginPath(); g.moveTo(0, 0);
+      for (let x = 0; x <= S; x += 4) g.lineTo(x, edgeY(x) + 8);
+      g.lineTo(S, 0); g.closePath(); g.fill();
+      // Plush white snow cap.
+      const sGrad = g.createLinearGradient(0, 0, 0, S * 0.72);
+      sGrad.addColorStop(0, '#ffffff');
+      sGrad.addColorStop(0.7, '#eef6ff');
+      sGrad.addColorStop(1, '#dce9f8');
+      g.fillStyle = sGrad;
+      g.beginPath(); g.moveTo(0, 0);
+      for (let x = 0; x <= S; x += 4) g.lineTo(x, edgeY(x));
+      g.lineTo(S, 0); g.closePath(); g.fill();
+    }, 256, true);
+  },
+
+  /* Warm village cobblestone road texture, frosted softly along both curbs. */
+  cobbleTex() {
+    return this.canvasTex('cobble', (g, S) => {
+      g.fillStyle = '#4c5666';
+      g.fillRect(0, 0, S, S);
+      const rows = 5, cols = 4, rh = S / rows, cw = S / cols;
+      const shades = ['#8c95a3', '#7f8998', '#989fa9', '#8a857e', '#76808f'];
+      let k = 13;
+      const rnd = () => (k = k * 16807 % 2147483647) / 2147483647;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + off + 3, y = r * rh + 3, w = cw - 6, h = rh - 6;
+          g.fillStyle = shades[Math.floor(rnd() * shades.length)];
+          this.roundRectPath(g, x, y, w, h, 8);
+          g.fill();
+          g.fillStyle = 'rgba(255,255,255,.16)';
+          this.roundRectPath(g, x + 2, y + 2, w - 4, h * 0.36, 5);
+          g.fill();
+          g.strokeStyle = 'rgba(28,36,48,.35)';
+          g.lineWidth = 2;
+          this.roundRectPath(g, x, y, w, h, 8);
+          g.stroke();
+        }
+      }
+      // Subtle stone curb + frosty snow lip along both edges (v = 0 and v = 1).
+      const topFrost = g.createLinearGradient(0, 0, 0, S * 0.14);
+      topFrost.addColorStop(0, 'rgba(232,243,255,.78)');
+      topFrost.addColorStop(1, 'rgba(232,243,255,0)');
+      g.fillStyle = topFrost; g.fillRect(0, 0, S, S * 0.14);
+      const botFrost = g.createLinearGradient(0, S, 0, S * 0.86);
+      botFrost.addColorStop(0, 'rgba(232,243,255,.78)');
+      botFrost.addColorStop(1, 'rgba(232,243,255,0)');
+      g.fillStyle = botFrost; g.fillRect(0, S * 0.86, S, S * 0.14);
+    }, 256, true);
+  },
+
+  /* Star-inlaid golden cobblestone Market Square plaza. */
+  hubPlazaTex() {
+    return this.canvasTex('hubPlaza', (g, S) => {
+      const h = S / 2;
+      const bg = g.createRadialGradient(h, h, 18, h, h, h);
+      bg.addColorStop(0, '#c8b698');
+      bg.addColorStop(0.65, '#9d9386');
+      bg.addColorStop(0.88, '#877d72');
+      bg.addColorStop(1, '#c89b3c');
+      g.fillStyle = bg;
+      g.fillRect(0, 0, S, S);
+      // Concentric cobble rings.
+      g.strokeStyle = 'rgba(54,46,38,.38)';
+      g.lineWidth = 3;
+      [74, 118, 162, 206].forEach((r, idx) => {
+        g.beginPath(); g.arc(h, h, r, 0, 7); g.stroke();
+        const segs = 12 + idx * 6;
+        for (let i = 0; i < segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const r0 = idx ? [74, 118, 162, 206][idx - 1] : 40;
+          g.beginPath();
+          g.moveTo(h + Math.cos(a) * r0, h + Math.sin(a) * r0);
+          g.lineTo(h + Math.cos(a) * r, h + Math.sin(a) * r);
+          g.stroke();
+        }
+      });
+      // Golden 8-point festive compass star inlay.
+      g.save(); g.translate(h, h);
+      const star = g.createRadialGradient(0, 0, 10, 0, 0, 198);
+      star.addColorStop(0, '#fff2ad');
+      star.addColorStop(0.5, '#f6c84f');
+      star.addColorStop(1, '#c98e1e');
+      g.fillStyle = star;
+      g.strokeStyle = '#7a4f0a';
+      g.lineWidth = 4;
+      g.beginPath();
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 - Math.PI / 2;
+        const r = i % 2 === 0 ? 196 : 82;
+        g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+      }
+      g.closePath();
+      g.fill();
+      g.stroke();
+      // Decorative outer gold bands.
+      g.strokeStyle = '#ffdf78'; g.lineWidth = 14;
+      g.beginPath(); g.arc(0, 0, 232, 0, 7); g.stroke();
+      g.strokeStyle = '#8d5b0d'; g.lineWidth = 3;
+      g.beginPath(); g.arc(0, 0, 223, 0, 7); g.stroke();
+      g.beginPath(); g.arc(0, 0, 241, 0, 7); g.stroke();
+      g.restore();
+    }, 512);
+  },
+
+  /* Warm candlelit mullioned cottage window. */
+  windowTex() {
+    return this.canvasTex('cottageWin', (g, S) => {
+      const grad = g.createRadialGradient(S * 0.5, S * 0.55, 6, S * 0.5, S * 0.5, S * 0.62);
+      grad.addColorStop(0, '#fffbe0');
+      grad.addColorStop(0.45, '#ffe078');
+      grad.addColorStop(0.85, '#f5a623');
+      grad.addColorStop(1, '#c97110');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, S, S);
+      g.strokeStyle = '#5c3318';
+      g.lineWidth = 11;
+      g.strokeRect(5.5, 5.5, S - 11, S - 11);
+      g.lineWidth = 7;
+      g.beginPath();
+      g.moveTo(S / 2, 4); g.lineTo(S / 2, S - 4);
+      g.moveTo(4, S / 2); g.lineTo(S - 4, S / 2);
+      g.stroke();
+    }, 128);
+  },
+
+  /* Warm terracotta brick texture for cottage chimneys. */
+  brickTex() {
+    return this.canvasTex('brick', (g, S) => {
+      g.fillStyle = '#c8bfb4';
+      g.fillRect(0, 0, S, S);
+      const rows = 6, cols = 3, rh = S / rows, cw = S / cols;
+      const tones = ['#9d4434', '#8b392b', '#ae513f', '#954031'];
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          g.fillStyle = tones[(r * 3 + c + 6) % tones.length];
+          g.fillRect(c * cw + off + 2, r * rh + 2, cw - 4, rh - 4);
+        }
+      }
+    }, 128, true);
+  },
+
+  /* Soft radial golden pool of light painted onto the snow under streetlamps and doorways. */
+  warmGlowTex() {
+    return this.canvasTex('warmGlow', (g, S) => {
+      const h = S / 2;
+      const rad = g.createRadialGradient(h, h, 4, h, h, h);
+      rad.addColorStop(0, 'rgba(255,214,112,.58)');
+      rad.addColorStop(0.42, 'rgba(255,186,74,.26)');
+      rad.addColorStop(1, 'rgba(255,170,60,0)');
+      g.fillStyle = rad;
+      g.fillRect(0, 0, S, S);
+    }, 128);
+  },
+
+  /* Crisp painted die face for roll-again squares. */
+  drawDieTile(g) {
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,.18)';
+    this.roundRectPath(g, 56, 62, 150, 150, 28); g.fill();
+    const body = g.createLinearGradient(50, 48, 200, 200);
+    body.addColorStop(0, '#ffffff');
+    body.addColorStop(1, '#e8e2d5');
+    g.fillStyle = body;
+    g.strokeStyle = '#b9ad99';
+    g.lineWidth = 6;
+    this.roundRectPath(g, 52, 52, 152, 152, 28);
+    g.fill(); g.stroke();
+    g.fillStyle = '#1f2937';
+    [[92, 92], [164, 92], [128, 128], [92, 164], [164, 164]].forEach(([x, y]) => {
+      g.beginPath(); g.arc(x, y, 14, 0, 7); g.fill();
+    });
+    g.restore();
+  },
+
   /* A slice of cake whose cherry is the category's colour: the same cherry that appears on your piece when you win it. */
   drawCake(g, color) {
-    g.save(); g.translate(128, 138); g.scale(0.95, 0.95);
-    g.fillStyle = 'rgba(0,0,0,.18)'; g.beginPath(); g.ellipse(0, 62, 92, 12, 0, 0, 7); g.fill();
+    g.save(); g.translate(128, 140); g.scale(0.92, 0.92);
+    g.fillStyle = 'rgba(40,22,8,.22)'; g.beginPath(); g.ellipse(0, 64, 94, 14, 0, 0, 7); g.fill();
     const slice = () => { g.beginPath(); g.moveTo(-92, 58); g.lineTo(84, 58); g.lineTo(84, -26); g.lineTo(-92, 26); g.closePath(); };
-    slice(); g.fillStyle = '#f2c77c'; g.fill();
-    g.fillStyle = '#c2185b'; g.beginPath(); g.moveTo(-92, 40); g.lineTo(84, 22); g.lineTo(84, 32); g.lineTo(-92, 48); g.fill();
-    g.fillStyle = '#fff8ea'; g.beginPath(); g.moveTo(-92, 26); g.lineTo(84, -26); g.lineTo(84, -10); g.lineTo(-92, 36); g.fill();
-    slice(); g.strokeStyle = '#8a5a22'; g.lineWidth = 5; g.stroke();
-    g.strokeStyle = '#2e7d32'; g.lineWidth = 6; g.beginPath(); g.moveTo(52, -52); g.quadraticCurveTo(58, -84, 80, -92); g.stroke();
-    g.fillStyle = color; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(50, -40, 24, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(42, -48, 7, 0, 7); g.fill();
+    slice();
+    const sp = g.createLinearGradient(-90, -20, 84, 60);
+    sp.addColorStop(0, '#f7d188'); sp.addColorStop(1, '#dda04b');
+    g.fillStyle = sp; g.fill();
+    g.fillStyle = '#c2185b'; g.beginPath(); g.moveTo(-92, 40); g.lineTo(84, 20); g.lineTo(84, 33); g.lineTo(-92, 49); g.fill();
+    g.fillStyle = '#fff9ee'; g.beginPath(); g.moveTo(-92, 26); g.lineTo(84, -26); g.lineTo(84, -8); g.lineTo(-92, 38); g.fill();
+    slice(); g.strokeStyle = '#7e4d18'; g.lineWidth = 5; g.stroke();
+    g.strokeStyle = '#2e7d32'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(50, -52); g.quadraticCurveTo(58, -86, 82, -92); g.stroke();
+    g.fillStyle = color; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(50, -39, 25, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(41, -48, 8, 0, 7); g.fill();
     g.restore();
   },
 
   faceTex(s) {
     const c = s.cat != null ? TRIVIA_CATEGORIES[s.cat] : null;
     if (s.kind === 'cake') return this.canvasTex('cake' + s.cat, g => {
-      g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 256, 256);
-      g.strokeStyle = c.color; g.lineWidth = 30; g.strokeRect(15, 15, 226, 226);
+      const bg = g.createRadialGradient(128, 118, 16, 128, 128, 156);
+      bg.addColorStop(0, '#fffdf6');
+      bg.addColorStop(1, '#f7e6c1');
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
+      // Warm gold outer frame + category-coloured inner trim so cake tiles stand out clearly.
+      g.strokeStyle = '#eab338'; g.lineWidth = 24; g.strokeRect(12, 12, 232, 232);
+      g.strokeStyle = c.color; g.lineWidth = 14; this.roundRectPath(g, 26, 26, 204, 204, 16); g.stroke();
       this.drawCake(g, c.color);
     });
     return this.canvasTex(s.kind + (s.cat ?? ''), g => {
-      g.fillStyle = s.kind === 'again' ? '#f4f1e8' : c.color; g.fillRect(0, 0, 256, 256);
-      g.font = `150px ${this.emojiFont}`; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(s.kind === 'again' ? '🎲' : c.icon, 128, 140);
+      const base = s.kind === 'again' ? '#f5f1e6' : c.color;
+      g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+      // Glossy top-left sheen and soft bottom bevel for a crisp tabletop-tile finish.
+      const sheen = g.createLinearGradient(0, 0, 256, 256);
+      sheen.addColorStop(0, 'rgba(255,255,255,.32)');
+      sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(0,0,0,.22)');
+      g.fillStyle = sheen; g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = s.kind === 'again' ? 'rgba(130,115,92,.38)' : 'rgba(255,255,255,.45)';
+      g.lineWidth = 8;
+      this.roundRectPath(g, 16, 16, 224, 224, 26);
+      g.stroke();
+      if (s.kind === 'again') {
+        this.drawDieTile(g);
+      } else {
+        g.save();
+        g.shadowColor = 'rgba(0,0,0,.35)';
+        g.shadowBlur = 10;
+        g.shadowOffsetY = 5;
+        g.font = `144px ${this.emojiFont}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(c.icon, 128, 138);
+        g.restore();
+      }
     });
   },
 
+  /* Illustrated character portrait medallion for a player's 3D piece, with instant emoji fallback. */
+  tokenTex(tokenIdx, emoji, color) {
+    const key = tokenIdx != null ? `tok${tokenIdx}:${color}` : `emoji${emoji}:${color}`;
+    if (this.tex[key]) return this.tex[key];
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const drawFrame = img => {
+      g.clearRect(0, 0, 256, 256);
+      // Soft drop shadow + gold/player-colour circular medallion frame.
+      g.save();
+      g.fillStyle = 'rgba(0,0,0,.28)';
+      g.beginPath(); g.arc(128, 136, 108, 0, 7); g.fill();
+      g.fillStyle = '#fff9ee';
+      g.beginPath(); g.arc(128, 128, 108, 0, 7); g.fill();
+      g.save();
+      g.beginPath(); g.arc(128, 128, 94, 0, 7); g.clip();
+      const bg = g.createRadialGradient(128, 108, 10, 128, 128, 102);
+      bg.addColorStop(0, '#ffffff');
+      bg.addColorStop(1, '#dce9f7');
+      g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
+      if (img) {
+        g.drawImage(img, 24, 24, 208, 208);
+      } else {
+        g.font = `154px ${this.emojiFont}`;
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(emoji, 128, 138);
+      }
+      g.restore();
+      g.lineWidth = 14; g.strokeStyle = color;
+      g.beginPath(); g.arc(128, 128, 101, 0, 7); g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#ffdf78';
+      g.beginPath(); g.arc(128, 128, 109, 0, 7); g.stroke();
+      g.restore();
+    };
+    drawFrame(null);
+    const t = new this.T.CanvasTexture(c);
+    t.colorSpace = this.T.SRGBColorSpace;
+    t.anisotropy = 8;
+    if (tokenIdx != null) {
+      const img = new Image();
+      img.onload = () => { drawFrame(img); t.needsUpdate = true; };
+      img.src = `icons/lobby/player-${tokenIdx}.webp`;
+    }
+    return (this.tex[key] = t);
+  },
+
+  /* Circular category emblem plaque for the front of each cottage. */
+  emblemTex(catIdx) {
+    const c = TRIVIA_CATEGORIES[catIdx];
+    return this.canvasTex('emb' + catIdx, g => {
+      g.clearRect(0, 0, 256, 256);
+      g.fillStyle = c.color;
+      g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill();
+      g.lineWidth = 16; g.strokeStyle = '#ffdf78';
+      g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke();
+      g.font = `132px ${this.emojiFont}`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(c.icon, 128, 138);
+    });
+  },
+
+  /* ------------------------- Static geometry batcher ------------------------- */
+  /* Combines static scenery shapes that share a material into one draw call, keeping the
+     richer village fast on older TV laptops and well under the draw-call budget. */
+  makeBatcher() {
+    const T = this.T;
+    const buckets = new Map();
+    const keyOf = (mat, shadow, recv) => `${mat.uuid}|${shadow ? 1 : 0}|${recv ? 1 : 0}`;
+    const getBucket = (mat, shadow, recv) => {
+      const k = keyOf(mat, shadow, recv);
+      let b = buckets.get(k);
+      if (!b) buckets.set(k, b = { mat, shadow, recv, pos: [], norm: [], uv: [] });
+      return b;
+    };
+    const pushGeo = (geo, mat, matrix, shadow = true, recv = true, range = null) => {
+      const g = geo.index ? geo.toNonIndexed() : geo.clone();
+      if (matrix) g.applyMatrix4(matrix);
+      const pAttr = g.attributes.position, nAttr = g.attributes.normal, uAttr = g.attributes.uv;
+      const start = range ? range.start : 0;
+      const count = range ? range.count : pAttr.count;
+      const b = getBucket(mat, shadow, recv);
+      const pArr = pAttr.array, nArr = nAttr ? nAttr.array : null, uArr = uAttr ? uAttr.array : null;
+      for (let i = start; i < start + count; i++) {
+        const i3 = i * 3, i2 = i * 2;
+        b.pos.push(pArr[i3], pArr[i3 + 1], pArr[i3 + 2]);
+        if (nArr) b.norm.push(nArr[i3], nArr[i3 + 1], nArr[i3 + 2]);
+        else b.norm.push(0, 1, 0);
+        if (uArr) b.uv.push(uArr[i2], uArr[i2 + 1]);
+        else b.uv.push(0, 0);
+      }
+      g.dispose();
+    };
+    const flush = scene => {
+      for (const b of buckets.values()) {
+        if (!b.pos.length) continue;
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3));
+        g.setAttribute('normal', new T.Float32BufferAttribute(b.norm, 3));
+        g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2));
+        const m = new T.Mesh(g, b.mat);
+        m.castShadow = b.shadow;
+        m.receiveShadow = b.recv;
+        scene.add(m);
+      }
+      buckets.clear();
+    };
+    return { pushGeo, flush };
+  },
+
+  /* ------------------------- The village ------------------------- */
   build() {
     const T = this.T, { R, HUB, SEG } = CAKE, { sq, lanes, ringA } = CAKE_BOARD;
     const scene = this.scene;
-    scene.add(new T.HemisphereLight('#e3eeff', '#2a3442', 1.15));
-    const sun = new T.DirectionalLight('#fff4e0', 2.3);
-    sun.position.set(14, 30, 18);
+    const batch = this.makeBatcher();
+
+    // Helper: bake a local group of parts into the static batcher under a world transform.
+    const bakePart = (root, geo, mat, at = [0, 0, 0], rot = [0, 0, 0], scl = [1, 1, 1], shadow = true, recv = true) => {
+      const node = new T.Object3D();
+      node.position.set(...at);
+      node.rotation.set(...rot);
+      node.scale.set(...scl);
+      root.add(node);
+      root.updateMatrixWorld(true);
+      batch.pushGeo(geo, mat, node.matrixWorld, shadow, recv);
+      root.remove(node);
+    };
+
+    // Winter twilight lighting: cool moonlit sky paired with warm festive golden lights.
+    scene.add(new T.HemisphereLight('#b9d6ff', '#263850', 0.92));
+    const sun = new T.DirectionalLight('#fff1d8', 1.78);
+    sun.position.set(15, 30, 17);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, far: 90 });
+    Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, far: 95 });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
+    const treeGlow = new T.PointLight('#ffbf58', 12, 12, 1.6);
+    treeGlow.position.set(0, 3.1, 0);
+    scene.add(treeGlow);
 
-    // Snowy ground, the round road and the six winding lanes.
-    this.add(new T.CylinderGeometry(R + 6.2, R + 6.6, 1, 96), this.std('#eef4fb', { roughness: 0.95 }), [0, -0.5, 0], false);
-    const roadMat = this.std('#d4dee9', { roughness: 0.9 }), edgeMat = this.std('#b8c8d8', { roughness: 0.9 });
-    const ring = (r0, r1, mat, y) => { this.add(new T.RingGeometry(r0, r1, 160), mat, [0, y, 0], false).rotation.x = -Math.PI / 2; };
-    ring(R - 1.25, R + 1.25, edgeMat, 0.005);
-    ring(R - 1.1, R + 1.1, roadMat, 0.01);
-    const ribbon = (lane, w, mat, y) => {
+    // Shared village materials.
+    const snowMat = this.std('#f1f7fe', { roughness: 0.9 });
+    const snowRoofMat = this.std('#f7fbff', { roughness: 0.86 });
+    const trunkMat = this.std('#5c361b', { roughness: 0.88 });
+    const woodTrimMat = this.std('#6b3f1e', { roughness: 0.78 });
+    const doorMat = this.std('#6a3918', { roughness: 0.72 });
+    const stoneMat = this.std('#767f8c', { roughness: 0.88 });
+    const pineMat = new T.MeshStandardMaterial({ map: this.pineSnowTex(), roughness: 0.82 });
+    const pineDarkMat = new T.MeshStandardMaterial({ map: this.pineSnowTex(), color: '#e6f3ea', roughness: 0.84 });
+    const wreathMat = this.std('#207c39', { roughness: 0.72 });
+    const berryMat = this.std('#d92638', { roughness: 0.35, emissive: '#7a0d18', emissiveIntensity: 0.25 });
+    const ironMat = this.std('#242c36', { roughness: 0.45, metalness: 0.55 });
+    const goldMat = this.std('#f5c44b', { roughness: 0.3, metalness: 0.45 });
+    const goldGlowMat = this.std('#ffe68a', { roughness: 0.25, emissive: '#ffae1a', emissiveIntensity: 1.35 });
+    const fairyMat = this.std('#fff4be', { roughness: 0.2, emissive: '#ffbe38', emissiveIntensity: 2.1 });
+    this.twinkleMats.push(fairyMat);
+    const lanternMat = this.std('#fff7cc', { roughness: 0.18, emissive: '#ffc44d', emissiveIntensity: 2.3 });
+    const winMat = new T.MeshStandardMaterial({ map: this.windowTex(), emissive: '#ffbe44', emissiveMap: this.windowTex(), emissiveIntensity: 1.15, roughness: 0.35 });
+    const brickTex = this.brickTex(); brickTex.repeat.set(1.2, 1.4);
+    const brickMat = new T.MeshStandardMaterial({ map: brickTex, roughness: 0.88 });
+    const plateMat = this.std('#f2eadc', { roughness: 0.3, metalness: 0.08 });
+    const spongeMat = this.std('#ecb865', { roughness: 0.82 });
+    const jamMat = this.std('#b81750', { roughness: 0.45 });
+    const icingMat = this.std('#fffaf0', { roughness: 0.36 });
+    const coalMat = this.std('#1d2229', { roughness: 0.5 });
+    const scarfMat = this.std('#d62e39', { roughness: 0.72 });
+    const carrotMat = this.std('#f2781c', { roughness: 0.65 });
+    const glowDecalMat = new T.MeshBasicMaterial({ map: this.warmGlowTex(), transparent: true, opacity: 0.78, depthWrite: false });
+
+    // Wooden tabletop rim & sculpted snow island.
+    const woodSideTex = this.woodTex(); woodSideTex.repeat.set(10, 1);
+    const woodRimMat = new T.MeshStandardMaterial({ map: woodSideTex, roughness: 0.62, metalness: 0.05 });
+    const woodLipMat = this.std('#7d4b23', { roughness: 0.58 });
+    const islandR = R + 6.35;
+    this.add(new T.CylinderGeometry(islandR + 0.52, islandR + 0.82, 1.25, 96), woodRimMat, [0, -0.68, 0], false);
+    const rimLip = this.add(new T.TorusGeometry(islandR + 0.35, 0.24, 12, 96), woodLipMat, [0, -0.06, 0], false);
+    rimLip.rotation.x = Math.PI / 2;
+    const snowDiscGeo = new T.CylinderGeometry(islandR, islandR + 0.16, 0.9, 96);
+    const snowTopMat = new T.MeshStandardMaterial({ map: this.snowGroundTex(), roughness: 0.92 });
+    const snowDisc = new T.Mesh(snowDiscGeo, [snowMat, snowTopMat, snowMat]);
+    snowDisc.position.set(0, -0.45, 0);
+    snowDisc.receiveShadow = true;
+    scene.add(snowDisc);
+    // Smooth continuous snow bank tucked cleanly inside the wooden tabletop rim.
+    const snowBank = this.add(new T.TorusGeometry(islandR - 0.08, 0.32, 12, 96), snowMat, [0, -0.02, 0], false);
+    snowBank.rotation.x = Math.PI / 2;
+    snowBank.scale.set(1, 1, 0.42);
+
+    // Cobblestone ring road & six curving cobblestone lanes.
+    const cobbleRingTex = this.cobbleTex();
+    cobbleRingTex.repeat.set(1, 1);
+    const roadRingMat = new T.MeshStandardMaterial({ map: cobbleRingTex, roughness: 0.88 });
+    const roadLaneMat = new T.MeshStandardMaterial({ map: this.cobbleTex(), roughness: 0.88 });
+    const curbMat = this.std('#c9d8e8', { roughness: 0.9 });
+
+    const ringStrip = (r0, r1, mat, y, uRepeat) => {
+      const segs = 160, pos = [], norm = [], uv = [], idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), u = (i / segs) * uRepeat;
+        pos.push(ca * r0, y, sa * r0, ca * r1, y, sa * r1);
+        norm.push(0, 1, 0, 0, 1, 0);
+        uv.push(u, 0, u, 1);
+        if (i) { const k = (i - 1) * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx);
+      const m = new T.Mesh(g, mat);
+      m.receiveShadow = true;
+      scene.add(m);
+    };
+    ringStrip(R - 1.28, R + 1.28, curbMat, 0.006, 1);
+    ringStrip(R - 1.12, R + 1.12, roadRingMat, 0.015, 34);
+
+    const ribbon = (lane, w, mat, y, uScale) => {
       const curve = new T.CubicBezierCurve3(...lane.P.map(([x, z]) => new T.Vector3(x, 0, z)));
-      const pts = curve.getSpacedPoints(120), pos = [], idx = [];
+      const pts = curve.getSpacedPoints(100), pos = [], norm = [], uv = [], idx = [];
+      let dist = 0;
       pts.forEach((p, i) => {
-        const t = curve.getTangentAt(i / 120), nx = -t.z, nz = t.x;
+        if (i) dist += p.distanceTo(pts[i - 1]);
+        const t = curve.getTangentAt(i / 100), nx = -t.z, nz = t.x;
         pos.push(p.x + nx * w, y, p.z + nz * w, p.x - nx * w, y, p.z - nz * w);
-        if (i) { const a = (i - 1) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        norm.push(0, 1, 0, 0, 1, 0);
+        uv.push(dist * uScale, 0, dist * uScale, 1);
+        // Upward (+Y) counter-clockwise winding so cobblestone lanes receive full sunlight.
+        if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       });
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new T.Float32BufferAttribute(norm, 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       g.setIndex(idx);
-      g.computeVertexNormals();
       const m = new T.Mesh(g, mat);
       m.receiveShadow = true;
-      mat.side = T.DoubleSide;
       scene.add(m);
     };
-    for (const l of lanes) { ribbon(l, 1.25, edgeMat, 0.006); ribbon(l, 1.1, roadMat, 0.012); }
+    for (const l of lanes) { ribbon(l, 1.26, curbMat, 0.007, 0.4); ribbon(l, 1.1, roadLaneMat, 0.016, 0.44); }
 
-    // The squares.
-    // Every square of a size shares one geometry, and its faces are drawn in 3 goes (the
-    // sides before the top, the top, the sides after it) rather than 6: a lot fewer draw calls.
-    const geos = {}, sides = {}, tops = {};
-    const geo = size => geos[size] || (geos[size] = (() => {
-      const g = new T.RoundedBoxGeometry(size, 0.22, size, 3, 0.08), gr = g.groups.slice();   // faces +x −x +y −y +z −z
-      g.clearGroups();
-      g.addGroup(gr[0].start, gr[0].count + gr[1].count, 0);
-      g.addGroup(gr[2].start, gr[2].count, 1);
-      g.addGroup(gr[3].start, gr[3].count + gr[4].count + gr[5].count, 0);
-      return g;
-    })());
+    // The 72 board squares: batched by material so every glossy rounded tile shares one draw call per type.
+    const tileGeos = {}, sides = {}, tops = {};
+    const tileGeo = size => tileGeos[size] || (tileGeos[size] = new T.RoundedBoxGeometry(size, 0.24, size, 3, 0.09));
+    const tileNode = new T.Object3D();
     for (const s of Object.values(sq)) {
-      if (s.kind === 'hub') { s.top = 0.3; continue; }
-      const size = s.kind === 'cake' ? 1.95 : 1.5, key = s.kind + (s.cat ?? '');
-      const side = sides[s.cat ?? 'white'] || (sides[s.cat ?? 'white'] = this.std(s.cat != null ? TRIVIA_CATEGORIES[s.cat].color : '#f4f1e8'));
-      const top = tops[key] || (tops[key] = new T.MeshStandardMaterial({ map: this.faceTex(s), roughness: 0.55 }));
-      const m = new T.Mesh(geo(size), [side, top]);
-      m.position.set(s.x, 0.11, s.z);
-      m.rotation.y = s.yaw;
-      m.castShadow = m.receiveShadow = true;
-      scene.add(m);
-      s.top = 0.22;
+      if (s.kind === 'hub') { s.top = 0.34; continue; }
+      const size = s.kind === 'cake' ? 2.0 : 1.54, key = s.kind + (s.cat ?? '');
+      const sideKey = s.kind === 'cake' ? 'cakeSide' : (s.cat ?? 'white');
+      const side = sides[sideKey] || (sides[sideKey] = s.kind === 'cake'
+        ? this.std('#e2ad38', { roughness: 0.38, metalness: 0.25 })
+        : this.std(s.cat != null ? TRIVIA_CATEGORIES[s.cat].color : '#e6dfd2', { roughness: 0.48 }));
+      const top = tops[key] || (tops[key] = new T.MeshStandardMaterial({ map: this.faceTex(s), roughness: 0.42 }));
+      const g = tileGeo(size), gr = g.groups;
+      tileNode.position.set(s.x, 0.12, s.z);
+      tileNode.rotation.set(0, s.yaw, 0);
+      tileNode.scale.set(1, 1, 1);
+      tileNode.updateMatrixWorld(true);
+      // Group 2 is the +y top face; groups 0,1,3,4,5 are the sides and underside.
+      for (let gi = 0; gi < gr.length; gi++) {
+        batch.pushGeo(g, gi === 2 ? top : side, tileNode.matrixWorld, true, true, gr[gi]);
+      }
+      s.top = 0.24;
     }
+    for (const g of Object.values(tileGeos)) g.dispose();
 
-    // A house and a big slice of cake beside each cake-slice square.
+    // Reusable primitive geometries for cottages, trees, lamps, snowmen, and cake slices.
+    const unitBox = new T.BoxGeometry(1, 1, 1);
+    const unitCyl = new T.CylinderGeometry(1, 1, 1, 16);
+    const unitCone = new T.ConeGeometry(1, 1, 16);
+    const pineCone = new T.ConeGeometry(1, 1, 9);
+    const unitSphere = new T.SphereGeometry(1, 12, 10);
+    const unitPlane = new T.PlaneGeometry(1, 1);
+    const wreathGeo = new T.TorusGeometry(0.2, 0.06, 8, 18);
+    const eaveBulbGeo = new T.SphereGeometry(0.055, 8, 6);
+
+    // Cottage roof prism (overhanging snow-draped gable).
+    const roofTri = new T.Shape([new T.Vector2(-1.62, 0), new T.Vector2(1.62, 0), new T.Vector2(0, 1.25)]);
+    const roofBaseGeo = new T.ExtrudeGeometry(roofTri, { depth: 2.86, bevelEnabled: false });
+    roofBaseGeo.translate(0, 0, -1.43);
+    const roofTrimTri = new T.Shape([new T.Vector2(-1.58, 0), new T.Vector2(1.58, 0), new T.Vector2(0, 1.2)]);
+    const roofTrimGeo = new T.ExtrudeGeometry(roofTrimTri, { depth: 2.7, bevelEnabled: false });
+    roofTrimGeo.translate(0, 0, -1.35);
+    const glowDiskGeo = new T.PlaneGeometry(3.2, 3.2);
+    glowDiskGeo.rotateX(-Math.PI / 2);
+
+    // Build a snow-dusted evergreen pine tree into the static batcher.
+    const addPineTree = (x, z, s, rot = 0) => {
+      const root = new T.Object3D();
+      root.position.set(x, 0, z);
+      root.rotation.y = rot;
+      bakePart(root, unitCyl, trunkMat, [0, 0.3 * s, 0], [0, 0, 0], [0.16 * s, 0.6 * s, 0.16 * s]);
+      const tiers = [
+        { r: 0.94, h: 1.05, y: 0.94 },
+        { r: 0.74, h: 0.95, y: 1.54 },
+        { r: 0.5, h: 0.86, y: 2.1 },
+      ];
+      tiers.forEach((t, idx) => {
+        bakePart(root, pineCone, idx % 2 ? pineDarkMat : pineMat, [0, t.y * s, 0], [0, idx * 0.45, 0], [t.r * s, t.h * s, t.r * s]);
+      });
+    };
+
+    // Build a Victorian dark-iron lamppost with glowing lantern & golden snow pool.
+    const addStreetLamp = (x, z) => {
+      const root = new T.Object3D();
+      root.position.set(x, 0, z);
+      bakePart(root, unitCyl, ironMat, [0, 0.16, 0], [0, 0, 0], [0.18, 0.32, 0.18]);
+      bakePart(root, unitCyl, ironMat, [0, 1.18, 0], [0, 0, 0], [0.075, 1.9, 0.075]);
+      bakePart(root, unitBox, ironMat, [0, 1.98, 0], [0, 0, 0], [0.46, 0.06, 0.06]);
+      bakePart(root, unitCyl, ironMat, [0, 2.15, 0], [0, 0, 0], [0.18, 0.08, 0.18]);
+      bakePart(root, unitCyl, lanternMat, [0, 2.38, 0], [0, 0, 0], [0.22, 0.4, 0.22], false, false);
+      bakePart(root, unitCone, ironMat, [0, 2.68, 0], [0, Math.PI / 4, 0], [0.3, 0.24, 0.3]);
+      bakePart(root, unitSphere, ironMat, [0, 2.83, 0], [0, 0, 0], [0.06, 0.06, 0.06]);
+      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 0], [0, 0, 0], [1.35, 1, 1.35], false, false);
+      const l = new T.PointLight('#ffbc52', 8.5, 9, 1.7);
+      l.position.set(x, 2.45, z);
+      scene.add(l);
+    };
+
+    // Build a cheerful little snowman with top hat, red scarf, and carrot nose.
+    const addSnowman = (x, z, rot) => {
+      const root = new T.Object3D();
+      root.position.set(x, 0, z);
+      root.rotation.y = rot;
+      bakePart(root, unitSphere, snowRoofMat, [0, 0.36, 0], [0, 0, 0], [0.44, 0.4, 0.44]);
+      bakePart(root, unitSphere, snowRoofMat, [0, 0.84, 0], [0, 0, 0], [0.33, 0.31, 0.33]);
+      bakePart(root, unitSphere, snowRoofMat, [0, 1.24, 0], [0, 0, 0], [0.24, 0.23, 0.24]);
+      // Scarf & dangling tail.
+      bakePart(root, unitCyl, scarfMat, [0, 1.04, 0], [0, 0, 0], [0.26, 0.11, 0.26]);
+      bakePart(root, unitBox, scarfMat, [0.16, 0.88, 0.18], [0.1, 0, -0.2], [0.1, 0.28, 0.06]);
+      // Top hat.
+      bakePart(root, unitCyl, coalMat, [0, 1.44, 0], [0, 0, 0], [0.29, 0.05, 0.29]);
+      bakePart(root, unitCyl, scarfMat, [0, 1.5, 0], [0, 0, 0], [0.2, 0.07, 0.2]);
+      bakePart(root, unitCyl, coalMat, [0, 1.65, 0], [0, 0, 0], [0.19, 0.26, 0.19]);
+      // Carrot nose, coal eyes, buttons, and stick arms.
+      bakePart(root, unitCone, carrotMat, [0, 1.24, 0.3], [Math.PI / 2, 0, 0], [0.055, 0.24, 0.055]);
+      [-0.08, 0.08].forEach(ex => bakePart(root, unitSphere, coalMat, [ex, 1.31, 0.21], [0, 0, 0], [0.032, 0.032, 0.032], false, false));
+      [0.74, 0.9].forEach(by => bakePart(root, unitSphere, coalMat, [0, by, 0.32], [0, 0, 0], [0.035, 0.035, 0.035], false, false));
+      bakePart(root, unitCyl, trunkMat, [-0.42, 0.92, 0], [0, 0, 0.85], [0.025, 0.55, 0.025]);
+      bakePart(root, unitCyl, trunkMat, [0.42, 0.92, 0], [0, 0, -0.85], [0.025, 0.55, 0.025]);
+    };
+
+    // Solid watertight 3D cake slice (ExtrudeGeometry pie wedge) sitting on a gold-rimmed porcelain plate.
+    const cakeWedgeGeo = (h, r = 1) => {
+      const sh = new T.Shape();
+      sh.moveTo(0, 0);
+      sh.absarc(0, 0, r, -Math.PI / 4.2, Math.PI / 4.2, false);
+      sh.closePath();
+      const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 16 });
+      g.rotateX(-Math.PI / 2);
+      return g;
+    };
+    const wBottom = cakeWedgeGeo(0.32, 1.0);
+    const wJam = cakeWedgeGeo(0.11, 1.01);
+    const wTop = cakeWedgeGeo(0.28, 1.0);
+    const wIcing = cakeWedgeGeo(0.15, 1.035);
+    const plateRimGeo = new T.TorusGeometry(1.06, 0.048, 8, 28);
+    plateRimGeo.rotateX(Math.PI / 2);
+
+    const addPlatedCake = (x, z, rot, color) => {
+      const root = new T.Object3D();
+      root.position.set(x, 0, z);
+      root.rotation.y = rot;
+      // Proportionate porcelain saucer with metallic gold trim.
+      bakePart(root, unitCyl, plateMat, [0, 0.06, 0], [0, 0, 0], [1.1, 0.12, 1.1]);
+      bakePart(root, plateRimGeo, goldMat, [0, 0.12, 0], [0, 0, 0], [1, 1, 1], false, true);
+      const s = 1.24, ox = -0.56 * s;
+      bakePart(root, wBottom, spongeMat, [ox, 0.12, 0], [0, 0, 0], [s, s, s]);
+      bakePart(root, wJam, jamMat, [ox, 0.12 + 0.32 * s, 0], [0, 0, 0], [s, s, s]);
+      bakePart(root, wTop, spongeMat, [ox, 0.12 + 0.43 * s, 0], [0, 0, 0], [s, s, s]);
+      bakePart(root, wIcing, icingMat, [ox, 0.12 + 0.71 * s, 0], [0, 0, 0], [s, s, s]);
+      // Whipped cream dollop + glossy category cherry + curved green stem.
+      const cx = ox + 0.68 * s;
+      bakePart(root, unitSphere, icingMat, [cx, 0.12 + 0.88 * s, 0], [0, 0, 0], [0.22 * s, 0.11 * s, 0.22 * s]);
+      const chMat = this.std(color, { roughness: 0.16, metalness: 0.12, emissive: color, emissiveIntensity: 0.2 });
+      bakePart(root, unitSphere, chMat, [cx, 0.12 + 1.05 * s, 0], [0, 0, 0], [0.19 * s, 0.19 * s, 0.19 * s]);
+      bakePart(root, unitCyl, wreathMat, [cx + 0.04 * s, 0.12 + 1.27 * s, 0], [0, 0, -0.35], [0.032 * s, 0.28 * s, 0.032 * s]);
+    };
+
+    // Six cosy colour-coded cottages + plated cake slices around the outer ring.
+    const props = [];   // keep track of cottage & cake locations for tree clearance
     TRIVIA_CATEGORIES.forEach((c, k) => {
       const a = ringA(k * SEG);
-      const h = new T.Group();
-      const wall = new T.Mesh(new T.BoxGeometry(2.6, 1.7, 2.1), this.std(c.color, { roughness: 0.7 }));
-      wall.position.y = 0.85; h.add(wall);
-      const tri = new T.Shape([new T.Vector2(-1.35, 0), new T.Vector2(1.35, 0), new T.Vector2(0, 1.1)]);
-      const roofGeo = new T.ExtrudeGeometry(tri, { depth: 2.9, bevelEnabled: false });
-      roofGeo.translate(0, 0, -1.45);
-      roofGeo.rotateY(Math.PI / 2);
-      const roof = new T.Mesh(roofGeo, this.std('#ffffff', { roughness: 0.9 }));
-      roof.position.y = 1.7; h.add(roof);
-      const win = this.std('#fff1b0', { emissive: '#ffcc55', emissiveIntensity: 1.6 });
-      [-0.85, 0.85].forEach(x => { const w = new T.Mesh(new T.PlaneGeometry(0.45, 0.45), win); w.position.set(x, 0.9, 1.06); h.add(w); });
-      const sign = new T.Mesh(new T.PlaneGeometry(0.9, 0.9), new T.MeshBasicMaterial({ map: this.faceTex({ kind: 'q', cat: k }) }));
-      sign.position.set(0, 1.25, 1.07); h.add(sign);
-      h.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-      h.position.set(Math.cos(a) * (R + 3.4), 0, Math.sin(a) * (R + 3.4));
-      h.rotation.y = -a - Math.PI / 2;
-      scene.add(h);
-      const cs = this.cakeSlice(c.color);
-      cs.scale.setScalar(1.6);
-      cs.position.set(Math.cos(a + 0.2) * (R + 2.6), 0, Math.sin(a + 0.2) * (R + 2.6));
-      cs.rotation.y = -a + Math.PI / 2 + 0.4;
-      scene.add(cs);
+      const hx = Math.cos(a) * (R + 3.5), hz = Math.sin(a) * (R + 3.5);
+      props.push([hx, hz, 2.7]);
+      const root = new T.Object3D();
+      root.position.set(hx, 0, hz);
+      root.rotation.y = -a - Math.PI / 2;
+
+      // Deepen slightly bright category hues so cottages feel warm and storybook-rich.
+      const wallCol = new T.Color(c.color).lerp(new T.Color('#1d1814'), 0.16);
+      const wallMat = this.std(wallCol, { roughness: 0.72 });
+
+      // Stone foundation + doorstep + warm doorway light pool.
+      bakePart(root, unitBox, stoneMat, [0, 0.13, 0], [0, 0, 0], [2.98, 0.26, 2.48]);
+      bakePart(root, unitBox, stoneMat, [0, 0.08, 1.36], [0, 0, 0], [0.95, 0.16, 0.34]);
+      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 1.85], [0, 0, 0], [1.15, 1, 1.15], false, false);
+
+      // Main walls + corner timber posts.
+      bakePart(root, unitBox, wallMat, [0, 1.08, 0], [0, 0, 0], [2.74, 1.68, 2.24]);
+      [[-1.36, -1.11], [1.36, -1.11], [-1.36, 1.11], [1.36, 1.11]].forEach(([cx, cz]) => {
+        bakePart(root, unitBox, woodTrimMat, [cx, 1.08, cz], [0, 0, 0], [0.16, 1.74, 0.16]);
+      });
+
+      // Overhanging snow-draped gable roof with timber eaves + plush rounded snow ridge & lips.
+      bakePart(root, roofTrimGeo, woodTrimMat, [0, 1.91, 0]);
+      bakePart(root, roofBaseGeo, snowRoofMat, [0, 1.96, 0]);
+      bakePart(root, unitCyl, snowRoofMat, [0, 3.18, 0], [Math.PI / 2, 0, 0], [0.18, 2.9, 0.18], false, true);
+      [-1.56, 1.56].forEach(ex => {
+        bakePart(root, unitCyl, snowRoofMat, [ex, 1.99, 0], [Math.PI / 2, 0, 0], [0.16, 2.9, 0.16], false, true);
+      });
+
+      // Brick chimney with snow cap on the roof slope.
+      bakePart(root, unitBox, brickMat, [0.82, 2.88, -0.35], [0, 0, 0], [0.54, 1.05, 0.54]);
+      bakePart(root, unitBox, stoneMat, [0.82, 3.4, -0.35], [0, 0, 0], [0.64, 0.12, 0.64]);
+      bakePart(root, unitBox, snowRoofMat, [0.82, 3.49, -0.35], [0, 0, 0], [0.66, 0.12, 0.66], false, true);
+
+      // Front door with wreath, brass knob, and snow-dusted porch lintel (+Z faces inward).
+      bakePart(root, unitBox, woodTrimMat, [0, 0.7, 1.14], [0, 0, 0], [0.74, 1.02, 0.08]);
+      bakePart(root, unitBox, doorMat, [0, 0.68, 1.17], [0, 0, 0], [0.6, 0.92, 0.08]);
+      bakePart(root, unitBox, snowRoofMat, [0, 1.23, 1.21], [0, 0, 0], [0.86, 0.09, 0.2]);
+      bakePart(root, wreathGeo, wreathMat, [0, 0.83, 1.24], [0, 0, 0], [1, 1, 1], false, false);
+      bakePart(root, unitSphere, berryMat, [0, 0.65, 1.29], [0, 0, 0], [0.055, 0.055, 0.055], false, false);
+      bakePart(root, unitSphere, goldMat, [0.21, 0.66, 1.23], [0, 0, 0], [0.04, 0.04, 0.04], false, false);
+
+      // Glowing mullioned windows on ALL 4 walls so bottom & side cottages glow warmly too.
+      const addWin = (wx, wy, wz, ry, w = 0.52, h = 0.52) => {
+        bakePart(root, unitPlane, winMat, [wx, wy, wz], [0, ry, 0], [w, h, 1], false, false);
+        bakePart(root, unitBox, snowRoofMat, [wx + Math.sin(ry) * 0.05, wy - h * 0.52, wz + Math.cos(ry) * 0.05], [0, ry, 0], [w + 0.14, 0.09, 0.14], false, true);
+      };
+      // Front (+Z) flanking windows + gable attic window.
+      addWin(-0.84, 0.96, 1.14, 0);
+      addWin(0.84, 0.96, 1.14, 0);
+      addWin(0, 2.42, 1.44, 0, 0.44, 0.44);
+      // Back (-Z) two warm windows + attic window (visible on the bottom half of the board!).
+      addWin(-0.68, 1.02, -1.14, Math.PI);
+      addWin(0.68, 1.02, -1.14, Math.PI);
+      addWin(0, 2.42, -1.44, Math.PI, 0.44, 0.44);
+      // Left (-X) and right (+X) side walls.
+      [-0.5, 0.5].forEach(sz => {
+        addWin(-1.39, 1.02, sz, -Math.PI / 2, 0.48, 0.48);
+        addWin(1.39, 1.02, sz, Math.PI / 2, 0.48, 0.48);
+      });
+
+      // Warm fairy-light bulbs strung along both front and back gable eaves.
+      [-1.44, 1.44].forEach(gz => {
+        for (let i = -3; i <= 3; i++) {
+          const frac = i / 3;
+          const bx = frac * 1.44, by = 1.96 + (1 - Math.abs(frac)) * 1.16;
+          bakePart(root, eaveBulbGeo, fairyMat, [bx, by, gz], [0, 0, 0], [1, 1, 1], false, false);
+        }
+      });
+
+      // Crisp category medallion plaque mounted cleanly between the door lintel and gable eaves.
+      const signMat = new T.MeshBasicMaterial({ map: this.emblemTex(k), transparent: true });
+      bakePart(root, unitPlane, signMat, [0, 1.59, 1.24], [0, 0, 0], [0.5, 0.5, 1], false, false);
+
+      // Plated cake slice beside the cottage.
+      const ca = a + 0.21;
+      const cx = Math.cos(ca) * (R + 3.05), cz = Math.sin(ca) * (R + 3.05);
+      props.push([cx, cz, 2.0]);
+      addPlatedCake(cx, cz, -ca + 0.55, c.color);
     });
 
-    // The market square, with the big tree: the finish.
-    this.add(new T.CylinderGeometry(HUB, HUB + 0.1, 0.3, 64), this.std('#ffd166', { roughness: 0.45 }), [0, 0.15, 0]);
-    this.add(new T.TorusGeometry(HUB - 0.35, 0.05, 8, 64), this.std('#fff3c4'), [0, 0.31, 0], false).rotation.x = Math.PI / 2;
-    const treeMat = this.std('#1e6b3c', { roughness: 0.8 });
-    [[1.3, 1.5, 1.05], [1, 1.3, 1.8], [0.65, 1.1, 2.45]].forEach(([r, h, y]) => this.add(new T.ConeGeometry(r, h, 28), treeMat, [0, y, 0]));
-    TRIVIA_CATEGORIES.forEach((c, i) => {
-      const a = i / 6 * Math.PI * 2;
-      this.add(new T.SphereGeometry(0.15, 14, 10), this.std(c.color, { emissive: c.color, emissiveIntensity: 0.4 }), [Math.cos(a) * 0.92, 1.3 + (i % 2) * 0.5, Math.sin(a) * 0.92]);
-    });
-    const star = new T.Shape();
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.22 : 0.5; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
-    this.add(new T.ExtrudeGeometry(star, { depth: 0.12, bevelEnabled: false }), this.std('#ffd166', { emissive: '#ffae00', emissiveIntensity: 0.8 }), [0, 3.25, -0.06]);
+    // The Market Square: gold-rimmed star-inlaid cobblestone plaza & festive centrepiece tree.
+    const hubTopMat = new T.MeshStandardMaterial({ map: this.hubPlazaTex(), roughness: 0.5 });
+    const hubCyl = new T.Mesh(new T.CylinderGeometry(HUB, HUB + 0.14, 0.34, 64), [goldMat, hubTopMat, stoneMat]);
+    hubCyl.position.set(0, 0.17, 0);
+    hubCyl.castShadow = hubCyl.receiveShadow = true;
+    scene.add(hubCyl);
+    const hubRim = this.add(new T.TorusGeometry(HUB - 0.04, 0.08, 10, 64), goldMat, [0, 0.34, 0], false);
+    hubRim.rotation.x = Math.PI / 2;
 
-    // Trees and lamps inside the road, clear of every square and lane.
-    let seed = 11;
+    // Centre Christmas tree: trunk, 4 lush snow-dusted tiers, spiral golden lights, glossy ornaments, star, presents.
+    const centerRoot = new T.Object3D();
+    bakePart(centerRoot, unitCyl, trunkMat, [0, 0.62, 0], [0, 0, 0], [0.24, 0.62, 0.24]);
+    const bigTiers = [
+      { r: 1.38, h: 1.35, y: 1.3 },
+      { r: 1.12, h: 1.18, y: 1.98 },
+      { r: 0.84, h: 1.02, y: 2.6 },
+      { r: 0.54, h: 0.86, y: 3.16 },
+    ];
+    bigTiers.forEach((t, idx) => {
+      bakePart(centerRoot, unitCone, idx % 2 ? pineDarkMat : pineMat, [0, t.y, 0], [0, idx * 0.35, 0], [t.r, t.h, t.r]);
+    });
+    // Spiral golden fairy lights hugging the tree silhouette.
+    for (let i = 0; i < 36; i++) {
+      const t = i / 35;
+      const ang = t * Math.PI * 6.5;
+      const y = 0.88 + t * 2.48;
+      const rad = 1.28 * (1 - t * 0.78);
+      bakePart(centerRoot, eaveBulbGeo, fairyMat, [Math.cos(ang) * rad, y, Math.sin(ang) * rad], [0, 0, 0], [1.25, 1.25, 1.25], false, false);
+    }
+    // 12 shiny category-coloured baubles.
+    for (let i = 0; i < 12; i++) {
+      const c = TRIVIA_CATEGORIES[i % 6];
+      const t = (i + 0.5) / 12;
+      const ang = i * 2.1;
+      const y = 1.05 + (i % 3) * 0.68 + (i > 5 ? 0.22 : 0);
+      const rad = Math.max(0.38, 1.25 - (y - 0.85) * 0.34);
+      const orbMat = this.std(c.color, { roughness: 0.16, metalness: 0.35, emissive: c.color, emissiveIntensity: 0.35 });
+      bakePart(centerRoot, unitSphere, orbMat, [Math.cos(ang) * rad, y, Math.sin(ang) * rad], [0, 0, 0], [0.135, 0.135, 0.135], false, false);
+    }
+    // Glowing beveled 3D gold star topper.
+    const starShape = new T.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.22 : 0.52;
+      starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+    }
+    const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+    starGeo.translate(0, 0, -0.07);
+    this.star = this.add(starGeo, goldGlowMat, [0, 3.84, 0], false);
+    // Wrapped Christmas presents tucked cleanly around the tree trunk (radius <= 1.2, clear of pieces at 2.05).
+    const giftColors = ['#d9383a', '#2e86de', '#9b59b6', '#2ecc71', '#f39c12', '#e84393'];
+    giftColors.forEach((col, i) => {
+      const a = (i / 6) * Math.PI * 2 + 0.32;
+      const rr = 0.82 + (i % 2) * 0.24;
+      const w = 0.34 + (i % 3) * 0.05, h = 0.28 + ((i + 1) % 2) * 0.1, d = 0.32 + (i % 2) * 0.06;
+      const gMat = this.std(col, { roughness: 0.42 });
+      const ribMat = i % 2 ? goldMat : snowRoofMat;
+      const pr = new T.Object3D();
+      pr.position.set(Math.cos(a) * rr, 0.34, Math.sin(a) * rr);
+      pr.rotation.y = a + 0.4;
+      bakePart(pr, unitBox, gMat, [0, h / 2, 0], [0, 0, 0], [w, h, d]);
+      bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [w + 0.025, h + 0.025, 0.07], false, false);
+      bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [0.07, h + 0.025, d + 0.025], false, false);
+    });
+
+    // Evenly balanced village greenery, Victorian lampposts, and snowmen across all 6 wedges.
+    const sqList = Object.values(sq);
+    const lanePts = lanes.flatMap(l => l.pts);
+    const placed = [];
+    const isClear = (x, z, minProp = 2.0, minLane = 1.75) => {
+      const r = Math.hypot(x, z);
+      if (r < HUB + 1.5 || r > islandR - 1.15) return false;
+      if (Math.abs(r - R) < 2.05) return false;
+      if (sqList.some(s => Math.hypot(s.x - x, s.z - z) < 2.15)) return false;
+      if (lanePts.some(([px, pz]) => Math.hypot(px - x, pz - z) < minLane)) return false;
+      if (props.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr)) return false;
+      if (placed.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < Math.max(minProp, pr))) return false;
+      return true;
+    };
+
+    let seed = 29;
     const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-    const placed = [], lanePts = lanes.flatMap(l => l.pts);
-    for (let k = 0; k < 3000 && placed.length < 14; k++) {
-      const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * (R - 2);
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (r < HUB + 1.5 || Object.values(sq).some(s => Math.hypot(s.x - x, s.z - z) < 2.1) || placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < 2.6)) continue;
-      if (lanePts.some(([px, pz]) => Math.hypot(px - x, pz - z) < 1.8)) continue;
-      placed.push([x, z]);
-      if (placed.length % 4 === 0) {
-        this.add(new T.CylinderGeometry(0.06, 0.08, 2.2, 8), this.std('#333'), [x, 1.1, z]);
-        this.add(new T.SphereGeometry(0.22, 12, 10), this.std('#fff3c4', { emissive: '#ffcc66', emissiveIntensity: 2 }), [x, 2.3, z], false);
-        const l = new T.PointLight('#ffcc66', 6, 6);
-        l.position.set(x, 2.3, z);
-        scene.add(l);
-      } else {
-        const s = 0.7 + rnd() * 0.5;
-        [[0.75, 1.1, 0.7], [0.55, 0.9, 1.25], [0.32, 0.7, 1.75]].forEach(([r0, h, y]) => this.add(new T.ConeGeometry(r0 * s, h * s, 16), treeMat, [x, y * s, z]));
+    const tryPlaceInWedge = (k, rMin, rMax, tries, minGap, fn) => {
+      const a0 = ringA(k * SEG), span = Math.PI / 3;
+      for (let i = 0; i < tries; i++) {
+        const a = a0 + (0.12 + rnd() * 0.76) * span;
+        const r = rMin + rnd() * (rMax - rMin);
+        const x = Math.cos(a) * r, z = Math.sin(a) * r;
+        if (isClear(x, z, minGap)) { placed.push([x, z, minGap]); fn(x, z, a); return true; }
+      }
+      return false;
+    };
+
+    // 1 Victorian streetlamp in every wedge, plus 2 snow-tipped pines per wedge, plus 4 snowmen.
+    for (let k = 0; k < 6; k++) {
+      tryPlaceInWedge(k, HUB + 2.3, R - 3.0, 260, 2.2, (x, z) => addStreetLamp(x, z));
+      if (k === 0 || k === 2 || k === 3 || k === 5) {
+        tryPlaceInWedge(k, HUB + 2.4, R - 2.6, 260, 2.0, (x, z, a) => addSnowman(x, z, -a + Math.PI / 2));
+      }
+      for (let t = 0; t < 2; t++) {
+        tryPlaceInWedge(k, HUB + 2.2, R - 2.3, 300, 2.1, (x, z) => addPineTree(x, z, 0.78 + rnd() * 0.36, rnd() * 6));
+      }
+      // 2 outer snow-tipped pines framing the snowy rim between cottages.
+      for (let t = 0; t < 2; t++) {
+        tryPlaceInWedge(k, R + 2.7, islandR - 1.35, 300, 2.15, (x, z) => addPineTree(x, z, 0.8 + rnd() * 0.38, rnd() * 6));
       }
     }
+
+    // Flush all static scenery batches into single draw calls per material, then free template geometries.
+    batch.flush(scene);
+    [unitBox, unitCyl, unitCone, pineCone, unitSphere, unitPlane, wreathGeo, eaveBulbGeo, roofBaseGeo, roofTrimGeo,
+      glowDiskGeo, wBottom, wJam, wTop, wIcing, plateRimGeo].forEach(g => g.dispose());
+
+    // Background winter stars in the deep midnight sky.
+    const starPos = [];
+    for (let i = 0; i < 420; i++) {
+      const a = rnd() * Math.PI * 2, r = 24 + rnd() * 52;
+      starPos.push(Math.cos(a) * r, -16 + rnd() * 30, Math.sin(a) * r);
+    }
+    const sg = new T.BufferGeometry();
+    sg.setAttribute('position', new T.Float32BufferAttribute(starPos, 3));
+    scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#d8ebff', size: 0.24, transparent: true, opacity: 0.72 })));
+
     // Falling snow.
     const pos = [];
-    for (let i = 0; i < 900; i++) pos.push((rnd() - 0.5) * 50, rnd() * 25, (rnd() - 0.5) * 50);
+    for (let i = 0; i < 850; i++) pos.push((rnd() - 0.5) * 56, rnd() * 26, (rnd() - 0.5) * 56);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    this.snow = new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size: 0.13, transparent: true, opacity: 0.8 }));
+    this.snow = new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size: 0.15, transparent: true, opacity: 0.82 }));
     scene.add(this.snow);
   },
 
-  cakeSlice(color) {
-    const T = this.T, g = new T.Group();
-    const wedge = (h, mat, y, r = 1) => {
-      const m = new T.Mesh(new T.CylinderGeometry(r, r, h, 20, 1, false, -Math.PI / 6, Math.PI / 3), mat);
-      m.position.y = y; m.castShadow = true; g.add(m);
-    };
-    const sponge = this.std('#f2c77c', { roughness: 0.85 });
-    wedge(0.42, sponge, 0.21); wedge(0.08, this.std('#c2185b'), 0.46); wedge(0.32, sponge, 0.66); wedge(0.12, this.std('#fff8ea', { roughness: 0.4 }), 0.88, 1.02);
-    const cherry = new T.Mesh(new T.SphereGeometry(0.17, 20, 14), this.std(color, { roughness: 0.2, emissive: color, emissiveIntensity: 0.15 }));
-    cherry.position.set(0, 1.08, 0.72); cherry.castShadow = true; g.add(cherry);
-    return g;
-  },
-
   /* ------------------------- Pieces ------------------------- */
-  /* A disc in the player's colour, their token on top, and a cherry for each cake slice they've won. */
+  /* A glossy cake tray in the player's colour with a gold rim, their illustrated portrait on top,
+     and a shiny cherry for each cake slice they've won. */
   makePiece(p) {
     const T = this.T, g = new T.Group();
-    const base = new T.Mesh(new T.CylinderGeometry(0.6, 0.66, 0.34, 36), this.std(p.color, { roughness: 0.35 }));
+    const base = new T.Mesh(new T.CylinderGeometry(0.62, 0.69, 0.34, 36), this.std(p.color, { roughness: 0.3, metalness: 0.1 }));
     base.position.y = 0.17; g.add(base);
-    const top = new T.Mesh(new T.CylinderGeometry(0.52, 0.6, 0.08, 36), this.std('#fff8ea', { roughness: 0.4 }));
+    const goldBand = new T.Mesh(new T.TorusGeometry(0.62, 0.038, 8, 36), this.std('#f5c44b', { roughness: 0.28, metalness: 0.5 }));
+    goldBand.rotation.x = Math.PI / 2; goldBand.position.y = 0.34; g.add(goldBand);
+    const top = new T.Mesh(new T.CylinderGeometry(0.54, 0.61, 0.08, 36), this.std('#fff9ee', { roughness: 0.38 }));
     top.position.y = 0.38; g.add(top);
     const cherries = TRIVIA_CATEGORIES.map((c, i) => {
       const a = i / 6 * Math.PI * 2 - Math.PI / 2;
-      const socket = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.02, 14), this.std('#d8cdb8'));
-      socket.position.set(Math.cos(a) * 0.38, 0.43, Math.sin(a) * 0.38); g.add(socket);
-      const ch = new T.Mesh(new T.SphereGeometry(0.13, 16, 12), this.std(c.color, { roughness: 0.2, emissive: c.color, emissiveIntensity: 0.2 }));
-      ch.position.set(Math.cos(a) * 0.38, 0.52, Math.sin(a) * 0.38);
+      const socket = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.025, 14), this.std('#dfd2bc', { roughness: 0.7 }));
+      socket.position.set(Math.cos(a) * 0.39, 0.43, Math.sin(a) * 0.39); g.add(socket);
+      const ch = new T.Mesh(new T.SphereGeometry(0.135, 16, 12), this.std(c.color, { roughness: 0.16, metalness: 0.15, emissive: c.color, emissiveIntensity: 0.25 }));
+      ch.position.set(Math.cos(a) * 0.39, 0.53, Math.sin(a) * 0.39);
       ch.visible = false; g.add(ch);
       return ch;
     });
-    const token = new T.Sprite(new T.SpriteMaterial({ map: this.canvasTex('emoji' + p.emoji, x => {
-      x.font = `190px ${this.emojiFont}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(p.emoji, 128, 140);
-    }) }));
-    token.scale.setScalar(0.85); token.position.y = 0.95; g.add(token);
-    const glow = new T.Mesh(new T.TorusGeometry(0.85, 0.07, 10, 40), this.std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 1.2 }));
+    const token = new T.Sprite(new T.SpriteMaterial({ map: this.tokenTex(p.token, p.emoji, p.color) }));
+    token.scale.setScalar(1.02); token.position.y = 1.02; g.add(token);
+    const glow = new T.Mesh(new T.TorusGeometry(0.88, 0.075, 10, 40), this.std('#ffd86b', { emissive: '#ffbe38', emissiveIntensity: 1.4 }));
     glow.rotation.x = Math.PI / 2; glow.position.y = 0.05; glow.visible = false; g.add(glow);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     glow.castShadow = false;   // it pulses every frame: its shadow would need working out every frame too
     g.scale.setScalar(1.15);
     this.scene.add(g);
-    return { g, base, cherries, glow, color: p.color, emoji: p.emoji, node: null, anim: null };
+    return { g, base, cherries, glow, token: p.token, color: p.color, emoji: p.emoji, node: null, anim: null };
   },
 
   /* Where a piece stands: spread out when it shares a square. */
@@ -305,7 +1048,7 @@ const Board3D = {
   },
 
   /* ------------------------- Keeping up with the game ------------------------- */
-  /* A piece's own geometries and materials (its emoji picture is shared, and kept). */
+  /* A piece's own geometries and materials (its portrait picture is shared, and kept). */
   dropPiece(pc) {
     this.scene.remove(pc.g);
     pc.g.traverse(o => { if (!o.isSprite) o.geometry?.dispose(); o.material?.dispose(); });   // sprites share Three's one geometry
@@ -354,7 +1097,7 @@ const Board3D = {
     for (const p of st.pieces) {
       seen.add(p.pid);
       let pc = this.pieces.get(p.pid);
-      if (!pc || pc.color !== p.color || pc.emoji !== p.emoji) {
+      if (!pc || pc.color !== p.color || pc.emoji !== p.emoji || pc.token !== p.token) {
         if (pc) this.dropPiece(pc);
         pc = this.makePiece(p);
         this.shadowsDirty = true;
@@ -367,7 +1110,7 @@ const Board3D = {
       else if (pc.anim) pc.anim.to = to;
       pc.node = p.node;
       pc.glow.visible = !!p.turn;
-      pc.glow.material.color.set(p.color);
+      pc.glow.material.color.set('#ffe07d');
       pc.glow.material.emissive.set(p.color);
       pc.cherries.forEach((ch, i) => {
         const on = p.won.includes(i);
@@ -379,7 +1122,7 @@ const Board3D = {
     }
     for (const [pid, pc] of this.pieces) if (!seen.has(pid)) { this.dropPiece(pc); this.pieces.delete(pid); }
 
-    // The squares this roll can reach: a ring, a letter above it, and dots along the way.
+    // The squares this roll can reach: a glowing ring, a crisp letter badge above it, and breadcrumb dots.
     const mk = JSON.stringify([st.markers, st.turnColor]);
     if (mk !== this.markerKey) {
       this.markerKey = mk;
@@ -387,19 +1130,20 @@ const Board3D = {
       const color = st.turnColor, sq = CAKE_BOARD.sq;
       st.markers.forEach((m, i) => {
         const s = sq[m.node];
-        const ring = new T.Mesh(new T.TorusGeometry(m.node === 'hub' ? CAKE.HUB - 0.2 : 1.15, 0.11, 12, 48), this.std(color, { emissive: color, emissiveIntensity: 1.6 }));
+        const ring = new T.Mesh(new T.TorusGeometry(m.node === 'hub' ? CAKE.HUB - 0.12 : 1.18, 0.1, 12, 48),
+          this.std('#ffe382', { emissive: color, emissiveIntensity: 1.55 }));
         ring.rotation.x = Math.PI / 2;
         ring.position.set(s.x, s.top + 0.12, s.z);
         ring.userData.pulse = i;
         this.markers.add(ring);
         const sp = new T.Sprite(new T.SpriteMaterial({ map: this.letterTex(m.letter, color), depthTest: false }));
-        sp.scale.setScalar(1.6);
-        sp.position.set(s.x, s.top + (m.node === 'hub' ? 4.4 : 2.4), s.z);
+        sp.scale.setScalar(1.65);
+        sp.position.set(s.x, s.top + (m.node === 'hub' ? 4.6 : 2.45), s.z);
         sp.renderOrder = 10;
         this.markers.add(sp);
         for (const id of m.path.slice(0, -1)) {
-          const d = new T.Mesh(new T.SphereGeometry(0.13, 10, 8), this.std('#ffffff', { emissive: color, emissiveIntensity: 0.6 }));
-          d.position.set(sq[id].x, sq[id].top + 0.2, sq[id].z);
+          const d = new T.Mesh(new T.SphereGeometry(0.14, 10, 8), this.std('#fff4cc', { emissive: '#ffbe38', emissiveIntensity: 0.95 }));
+          d.position.set(sq[id].x, sq[id].top + 0.22, sq[id].z);
           this.markers.add(d);
         }
       });
@@ -422,10 +1166,16 @@ const Board3D = {
 
   letterTex(letter, color) {
     return this.canvasTex('L' + letter + color, g => {
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 112, 0, 7); g.fill();
-      g.lineWidth = 22; g.strokeStyle = color; g.stroke();
-      g.fillStyle = '#1a1a1a'; g.font = '900 150px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(letter, 128, 140);
+      g.clearRect(0, 0, 256, 256);
+      g.fillStyle = 'rgba(0,0,0,.32)';
+      g.beginPath(); g.arc(128, 136, 108, 0, 7); g.fill();
+      g.fillStyle = '#fffdf8';
+      g.beginPath(); g.arc(128, 128, 106, 0, 7); g.fill();
+      g.lineWidth = 20; g.strokeStyle = color; g.stroke();
+      g.lineWidth = 5; g.strokeStyle = '#ffdf78';
+      g.beginPath(); g.arc(128, 128, 114, 0, 7); g.stroke();
+      g.fillStyle = '#182230'; g.font = '900 144px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(letter, 128, 138);
     });
   },
 
@@ -441,7 +1191,7 @@ const Board3D = {
   },
   overview() {
     const T = this.T;
-    return this.pose(new T.Vector3(0, 0, 0.8), CAKE.R + 2.6, new T.Vector3(0, 0, 1), 54, false);
+    return this.pose(new T.Vector3(0, 0, 1.35), CAKE.R + 4.85, new T.Vector3(0, 0, 1), 50, false);
   },
   /* Look at some squares from the middle of the board, outwards, so the houses at the edge are behind them. */
   frame(nodes, close) {
@@ -452,12 +1202,12 @@ const Board3D = {
     c.divideScalar(pts.length);
     let r = 0;
     pts.forEach(p => { r = Math.max(r, Math.hypot(p.x - c.x, p.z - c.z)); });
-    r += close ? 5.5 : 2.6;
+    r += close ? 6.2 : 2.6;
     const far = Math.hypot(c.x, c.z) > 2;
     const out = far ? new T.Vector3(c.x, 0, c.z).normalize() : new T.Vector3(0, 0, 1);
     // Around the middle, look from the front instead (as the overview does).
-    if (!far) return this.pose(c, r, out, 58, false);
-    return this.pose(c.clone().addScaledVector(out, r * 0.1), r, out, close ? 50 : 58, true);
+    if (!far) return this.pose(c, r, out, 56, false);
+    return this.pose(c.clone().addScaledVector(out, close ? r * 0.22 : r * 0.1), r, out, close ? 46 : 56, true);
   },
   flyTo(pos, look, ms) {
     if (this.reduce) { this.cam = { pos, look }; this.fly = null; return; }
@@ -505,8 +1255,10 @@ const Board3D = {
     }
     for (const m of this.markers.children) if (m.userData.pulse != null) m.scale.setScalar(1 + 0.08 * Math.sin(now / 220 + m.userData.pulse));
     if (!this.reduce) {
+      for (const fm of this.twinkleMats) fm.emissiveIntensity = 1.95 + 0.35 * Math.sin(now / 520);
+      if (this.star) this.star.rotation.y = Math.sin(now / 2400) * 0.16;
       const a = this.snow.geometry.attributes.position;
-      for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 25; }
+      for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 26; }
       a.needsUpdate = true;
     }
     // Pieces that moved (or cherries that popped) this frame: their shadows move too.
