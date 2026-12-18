@@ -81,11 +81,12 @@ class TriviaGame {
      that make no sense without the four answers ("Which of these…").
      Everyone answers the same question, so the chooser's level decides: when a
      player with 🌱 easier questions picks the category, it comes from the easier bank.
-     So does the room's (Catchup): after two questions in a row that most people got
-     wrong, until two in a row that most got right. */
+     Otherwise the room's level does (Catchup): two questions in a row that most people
+     got wrong and it goes down a level (medium, then easier), two that most got right
+     and it goes back up one. */
   draw(catId) {
-    const easy = !!this.h.player(this.chooser)?.easy || Catchup.easy(this, 'room');
-    const { all, key, easy: fromEasy } = triviaBank(catId, easy);
+    const want = this.h.player(this.chooser)?.easy ? 'easy' : Catchup.level(this, 'room');
+    const { all, key, easy: fromEasy, level } = triviaBank(catId, want);
     const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
@@ -95,7 +96,7 @@ class TriviaGame {
     store.set(key, used);
     const [q, correct, ...wrong] = all[i];
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy, level, easier: level !== 'main' };
   }
 
   pick(catId) {
@@ -325,7 +326,7 @@ class TriviaGame {
         <div class="actions"><button class="btn" data-act="pickCat" data-val="random">🎁 Surprise us</button></div>`;
     }
     const c = this.cat(this.q.cat);
-    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easy ? ' · 🌱 easier' : ''}</span>`;
+    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easier ? ' · 🌱 easier' : ''}</span>`;
     if (this.phase === 'blind') {
       return `
         ${banner}

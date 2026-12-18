@@ -24,13 +24,13 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
     // Every question everywhere: five different, non-empty answers, and no [square brackets]
     // (the ElevenLabs v4 voice would act them out).
     const rows = [];
-    for (const c of cats) rows.push(...TRIVIA_QUESTIONS[c], ...(TRIVIA_EASY[c] || []),
+    for (const c of cats) rows.push(...TRIVIA_QUESTIONS[c], ...(TRIVIA_EASY[c] || []), ...(TRIVIA_MEDIUM[c] || []),
       ...(TRIVIA_CATALAN.main[c] || []), ...(TRIVIA_CATALAN.easy[c] || []));
     res.badRows = rows.filter(x => x.length !== 5 || new Set(x).size !== 5 || x.some(s => typeof s !== 'string' || !s.trim() || /[[\]]/.test(s))).map(x => x[0]);
 
     // Each UK-only wording matches exactly one question in its bank.
     res.badUk = [];
-    for (const [level, bank] of [['main', TRIVIA_QUESTIONS], ['easy', TRIVIA_EASY]]) {
+    for (const [level, bank] of [['main', TRIVIA_QUESTIONS], ['easy', TRIVIA_EASY], ['medium', TRIVIA_MEDIUM]]) {
       for (const [c, list] of Object.entries(TRIVIA_UK_ONLY[level])) {
         for (const q of list) if ((bank[c] || []).filter(x => x[0] === q).length !== 1) res.badUk.push(`${level} ${c}: ${q}`);
       }
@@ -68,6 +68,21 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
         if (buzz < 15) res.problems.push(`${region} ${level} ${c}: only ${buzz} for buzz-in`);
       }
     }
+    // The medium bank (catch-up's first step down): the whole list in the UK, without
+    // the British ones elsewhere, its own memory, and no question also in another bank.
+    res.medium = [];
+    const others = new Set(cats.flatMap(c => [...TRIVIA_QUESTIONS[c], ...TRIVIA_EASY[c]].map(x => x[0].toLowerCase())));
+    for (const c of cats) for (const x of TRIVIA_MEDIUM[c]) if (others.has(x[0].toLowerCase())) res.medium.push(`also in another bank: ${x[0]}`);
+    for (const region of ['uk', 'world', 'cat']) {
+      set(region);
+      for (const c of cats) {
+        const b = triviaBank(c, 'medium');
+        const want = region === 'uk' ? TRIVIA_MEDIUM[c] : TRIVIA_MEDIUM[c].filter(x => !ukText('medium').has(x[0]));
+        if (b.level !== 'medium' || b.easy || b.all.length !== want.length || b.all.some((x, i) => x !== want[i])) res.medium.push(`${region} ${c}: wrong questions`);
+        if (b.key !== (region === 'uk' ? `bdg-used-medium-${c}` : `bdg-used-medium-${region}-${c}`)) res.medium.push(`${region} ${c}: key ${b.key}`);
+        res.counts[`${region} medium ${c}`] = `${b.all.length}`;
+      }
+    }
     set('uk');
     return res;
   });
@@ -75,6 +90,7 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
   check(!r.badUk.length, `every UK-only wording matches exactly one question${r.badUk.length ? ': ' + r.badUk.slice(0, 5).join(' | ') : ''}`);
   check(r.ukSame, 'UK: the same question lists and memory as before');
   check(!r.problems.length, `Worldwide and Catalunya: no British questions, Catalan ones only in Catalunya, own memory, and enough in every category${r.problems.length ? ': ' + r.problems.join(' | ') : ''}`);
+  check(!r.medium.length, `the medium questions: all of them in the UK, no British ones elsewhere, their own memory, none repeated from another bank${r.medium.length ? ': ' + r.medium.join(' | ') : ''}`);
   console.log('     questions left per category: ' + Object.entries(r.counts).map(([k, v]) => `${k} ${v}`).join(', '));
 
   // A real game draws from the region's questions, and still says when they're the easier ones.

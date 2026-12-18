@@ -7,7 +7,8 @@
  *   Catalunya     the same as Worldwide, plus the Catalan questions below.
  *
  * TRIVIA_UK_ONLY lists the British questions by their exact wording in
- * data/trivia-questions.js ("main") and data/trivia-easy.js ("easy"). If you reword
+ * data/trivia-questions.js ("main"), data/trivia-medium.js ("medium") and
+ * data/trivia-easy.js ("easy"). If you reword
  * one of them there, reword it here too (tests/regions.js checks they match).
  * To add a Catalan question, add it to TRIVIA_CATALAN, in the usual format:
  * [question, correct answer, wrong, wrong, wrong]. Questions for everyone go at the
@@ -197,6 +198,38 @@ const TRIVIA_UK_ONLY = {
       'Which sport is played at Twickenham Stadium?',
     ],
   },
+  medium: {
+    geo: [
+      "In which English county is Land's End?",
+    ],
+    tv: [
+      "What was Del Boy's surname in 'Only Fools and Horses'?",
+      "What was the name of the Spanish waiter in 'Fawlty Towers'?",
+      "What is the name of the pub in 'Coronation Street'?",
+      "'The Queen Vic' is the pub in which soap?",
+      "Who played the title role in 'The Vicar of Dibley'?",
+      'Which children\'s programme featured Zippy, George and Bungle?',
+      'In which sitcom did Victor Meldrew say "I don\'t believe it!"?',
+      "What was the name of Basil Fawlty's wife?",
+      'Who played Rodney in "Only Fools and Horses"?',
+      'Who presented "Blind Date"?',
+    ],
+    hist: [
+      'Which plotter was caught guarding the gunpowder under Parliament in 1605?',
+      'Which wars were fought between the houses of York and Lancaster?',
+    ],
+    music: [
+      "Who had the 1984 Christmas No.1 with 'Do They Know It's Christmas?'",
+    ],
+    sport: [
+      'What is the most expensive property on a UK Monopoly board?',
+      'In which year did England win the Rugby World Cup?',
+      "Which cricket ground is in St John's Wood, London?",
+      'Which famous horse race is run at Aintree?',
+      'Which footballer was known as "Gazza"?',
+      'In 2013, who became the first British man to win Wimbledon for 77 years?',
+    ],
+  },
 };
 
 /* Catalan questions: only asked when the TV is set to Catalunya. */
@@ -297,6 +330,7 @@ const TRIVIA_CATALAN = {
       ["Which Catalan singer had hits with 'Malamente' and 'Despechá'?", "Rosalía", "Shakira", "Aitana", "Bad Bunny"],
     ],
   },
+  medium: {},
 };
 
 /* The TV's setting (kept in this laptop's browser). UK unless changed. */
@@ -305,17 +339,28 @@ function triviaRegion() {
   return TRIVIA_REGIONS.some(x => x.id === r) ? r : 'uk';
 }
 
-/* The question bank for whoever answers: the easier one if they've asked for easier
-   questions (and that category has some), otherwise the main one, for the TV's region.
-   Each bank (and region) keeps its own list of which questions have been asked, by
-   their place in the list, so UK games remember exactly what they did before. */
+/* The question bank for whoever answers, for the TV's region: 'main', 'medium' or
+   'easy' (true means 'easy', false 'main'). A level with no questions in that category
+   uses the next one down, then the main one. Each bank (and region) keeps its own list
+   of which questions have been asked, by their place in the list, so UK games
+   remember exactly what they did before. */
+const TRIVIA_LEVELS = { main: () => TRIVIA_QUESTIONS, medium: () => TRIVIA_MEDIUM, easy: () => TRIVIA_EASY };
 const triviaBankCache = {};
-function triviaBank(catId, easy) {
-  const level = easy && TRIVIA_EASY[catId]?.length ? 'easy' : 'main';
-  const base = level === 'easy' ? TRIVIA_EASY[catId] : TRIVIA_QUESTIONS[catId];
+function triviaBank(catId, want) {
+  want = want === true ? 'easy' : want === false || !want ? 'main' : want;
+  const tries = want === 'medium' ? ['medium', 'easy'] : [want];
+  const level = tries.find(l => TRIVIA_LEVELS[l]?.()[catId]?.length && triviaRegionBank(catId, l).length) || 'main';
+  return { all: triviaRegionBank(catId, level), key: triviaUsedKey(catId, level), easy: level === 'easy', level };
+}
+function triviaUsedKey(catId, level) {
+  const prefix = level === 'main' ? 'bdg-used-' : `bdg-used-${level}-`;
   const region = triviaRegion();
-  const prefix = level === 'easy' ? 'bdg-used-easy-' : 'bdg-used-';
-  if (region === 'uk') return { all: base, key: prefix + catId, easy: level === 'easy' };
+  return region === 'uk' ? prefix + catId : `${prefix}${region}-${catId}`;
+}
+function triviaRegionBank(catId, level) {
+  const base = TRIVIA_LEVELS[level]()[catId] || [];
+  const region = triviaRegion();
+  if (region === 'uk') return base;
   const cacheKey = `${region}|${level}|${catId}`;
   if (!triviaBankCache[cacheKey]) {
     const british = new Set(TRIVIA_UK_ONLY[level][catId] || []);
@@ -323,5 +368,5 @@ function triviaBank(catId, easy) {
     if (region === 'cat') all.push(...(TRIVIA_CATALAN[level][catId] || []));
     triviaBankCache[cacheKey] = all;
   }
-  return { all: triviaBankCache[cacheKey], key: `${prefix}${region}-${catId}`, easy: level === 'easy' };
+  return triviaBankCache[cacheKey];
 }

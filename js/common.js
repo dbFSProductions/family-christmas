@@ -437,18 +437,20 @@ function listNames(names) {
    only then counts. Undoing after it counted would mean taking back slices, slides and
    turns. The game supplies judgeNow(right, by), name(pid), later(ms, fn), q and phase. */
 /* Catch-up (beta test: the harder questions were too hard for some). Two wrong in a row
-   and the next questions come from the easier bank (🌱), until two right in a row. 🌱
-   young players always get the easier ones. Kept for one game: g.form[who]. "who" is a
-   player, or 'room' in a quiz where everyone answers the same question. */
+   and the questions go down a level: from the main bank to the medium one
+   (data/trivia-medium.js), then to the easier one (data/trivia-easy.js). Two right in a
+   row and they go back up one. 🌱 young players always get the easier ones. Kept for
+   one game: g.form[who]. "who" is a player, or 'room' in a quiz where everyone answers
+   the same question. */
 const Catchup = {
-  WRONG: 2,   // wrong answers in a row before the questions get easier
-  RIGHT: 2,   // right answers in a row (on the easier ones) before they go back to normal
-  easy(g, who) { return !!g.form?.[who]?.easy; },
+  LEVELS: ['main', 'medium', 'easy'],
+  WRONG: 2,   // wrong answers in a row before the questions go down a level
+  RIGHT: 2,   // right answers in a row before they go back up one
+  level(g, who) { return this.LEVELS[g.form?.[who]?.down || 0]; },
   record(g, who, right) {
-    const f = ((g.form ||= {})[who] ||= { easy: false, run: 0 });
-    // run: answers in a row that point the other way (wrong while normal, right while easier)
-    f.run = right === f.easy ? f.run + 1 : 0;
-    if (f.run >= (f.easy ? this.RIGHT : this.WRONG)) { f.easy = !f.easy; f.run = 0; }
+    const f = ((g.form ||= {})[who] ||= { down: 0, wrong: 0, right: 0 });
+    if (right) { f.wrong = 0; if (f.down && ++f.right >= this.RIGHT) { f.down--; f.right = 0; } }
+    else { f.right = 0; if (f.down < this.LEVELS.length - 1 && ++f.wrong >= this.WRONG) { f.down++; f.wrong = 0; } }
   },
 };
 

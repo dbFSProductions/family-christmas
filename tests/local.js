@@ -363,13 +363,16 @@ const speechStub = () => {
       g.phase = 'pick';
     };
     const most = Math.floor(ps.length / 2) + 1, few = Math.floor((ps.length - 1) / 2);
-    round(few); out.push(!g.draw('geo').easy);     // one bad question: still normal
-    round(few); out.push(g.draw('geo').easy);      // two in a row: easier, for everyone
-    round(most); out.push(g.draw('geo').easy);     // one good one: still easier
-    round(most); out.push(!g.draw('geo').easy);    // two good ones: back to normal
+    const level = () => g.draw('geo').level;
+    round(few); out.push(level() === 'main');      // one bad question: still normal
+    round(few); out.push(level() === 'medium');    // two in a row: down a level, for everyone
+    round(few); round(few); out.push(level() === 'easy');  // two more: easier still
+    round(most); out.push(level() === 'easy');     // one good one: still easier
+    round(most); out.push(level() === 'medium');   // two good ones: back up one
+    round(most); round(most); out.push(level() === 'main');
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong make the next ones easier, two that most got right put them back');
+  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down a level (medium, then easier), two that most got right back up one');
   // Buzz in: someone buzzing in right counts as the room getting it, even after a wrong buzz.
   check(await tv.evaluate(() => {
     Host.startGame('trivia-hard');
@@ -384,10 +387,11 @@ const speechStub = () => {
       g.phase = 'pick';
     };
     const [a, b] = ps;
-    round({ wrongBuzz: [a], winner: b }); round({ wrongBuzz: [a], winner: b }); out.push(!g.draw('geo').easy);  // a wrong buzz, then a right one: fine
-    round({ winner: a }); out.push(!g.draw('geo').easy);                                                       // a right buzz alone: fine
+    const level = () => g.draw('geo').level;
+    round({ wrongBuzz: [a], winner: b }); round({ wrongBuzz: [a], winner: b }); out.push(level() === 'main');  // a wrong buzz, then a right one: fine
+    round({ winner: a }); out.push(level() === 'main');                                                       // a right buzz alone: fine
     round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } });
-    out.push(g.draw('geo').easy);                                                                               // nobody got it, twice: easier
+    out.push(level() === 'medium');                                                                            // nobody got it, twice: down a level
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
   }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one); nobody getting it twice makes it easier');
