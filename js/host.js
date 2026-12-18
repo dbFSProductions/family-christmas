@@ -148,7 +148,13 @@ const Host = {
     this.connect();
     this.bindUi();
     setInterval(() => this.checkTimeouts(), 3000);
+    // From the start screen's "Yes, I have a Voice Voucher": straight to the voucher box.
+    // (Only once: a restart, which reloads this page, shouldn't open it again.)
+    const voucher = PARAMS.has('voucher') && Family.available() && !Family.on();
+    if (PARAMS.has('voucher')) history.replaceState(null, '', location.pathname + location.search.replace(/&voucher(=[^&]*)?(?=&|$)/, '') + location.hash);
+    if (voucher) this.settingsOpen = true;
     this.update();
+    if (voucher) queueMicrotask(() => $('#famPass')?.focus());
   },
 
   connect() {
@@ -555,6 +561,7 @@ const Host = {
   /* A Voice Voucher was accepted: the shared voices on (Azure if it has it, otherwise
      ElevenLabs), and the settings tucked away. */
   async signedIn() {
+    store.set('bdg-voucher-asked', true);
     this.familyDraft = '';
     this.settingsOpen = false;
     this.azureEditing = this.elevenEditing = false;
