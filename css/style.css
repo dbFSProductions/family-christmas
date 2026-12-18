@@ -454,6 +454,7 @@ textarea.textanswer { min-height: 4.2em; resize: vertical; }
   box-shadow: 0 10px 0 #6d0f0f, 0 0 40px rgba(255,82,82,.35); touch-action: manipulation; user-select: none; -webkit-user-select: none;
 }
 .buzzer span { font-size: .45em; letter-spacing: .1em; }
+.buzzer:disabled, .player .buzzer:disabled { filter: grayscale(.85) brightness(.75); transform: none; }
 .buzzer:active, .buzzer.pressed { transform: translateY(6px); box-shadow: 0 4px 0 #6d0f0f; filter: brightness(1.15); }
 .countdown-bar { position: relative; height: 34px; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; flex: none; }
 .countdown-bar > div { height: 100%; background: var(--good); width: 100%; transition: width .1s linear; }
