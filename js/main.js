@@ -1,7 +1,7 @@
 /* Decide whether this device is the TV, a player, or hasn't chosen yet. */
 (function main() {
   InstallHelp.init();
-  const local = LOCAL_MODE ? '&local' : '';
+  const local = keepParams();
   if (PARAMS.has('host')) return Host.start();
   if (PARAMS.has('join')) return Player.start(PARAMS.get('join'));
 
@@ -21,14 +21,19 @@
   $('#goJoin').onclick = () => { location.search = '?join' + local; };
 })();
 
+/* Carried from the start screen to the TV or player page: ?local, and a test's pretend
+   voice Worker (?worker=, only used on this computer: see Family.url). */
+function keepParams() {
+  return (LOCAL_MODE ? '&local' : '') + (PARAMS.has('worker') ? '&worker=' + encodeURIComponent(PARAMS.get('worker')) : '');
+}
+
 /* Beta test: a first-time TV with the laptop's own voice is disappointing. So the first
    time someone chooses "This is the TV screen", ask about a Voice Voucher before
    anything else. Not when it can't help: no voice Worker, a voucher already in, or the
    TV's own Azure or ElevenLabs key. "No voucher" is remembered; the TV's
    "Got a Voice Voucher?" button stays for later. */
 function askVoucher() {
-  // (A test on this computer keeps its pretend voice Worker: see Family.url.)
-  const local = (LOCAL_MODE ? '&local' : '') + (PARAMS.has('worker') ? '&worker=' + encodeURIComponent(PARAMS.get('worker')) : '');
+  const local = keepParams();
   const ownKey = !!(store.get('bdg-azure', null)?.key || store.get('bdg-eleven', null)?.key);
   if (!Family.available() || store.get('bdg-family', null)?.pass || ownKey || store.get('bdg-voucher-asked', false)) return false;
   $('#app').innerHTML = `

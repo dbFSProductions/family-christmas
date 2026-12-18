@@ -345,6 +345,9 @@ function wav() {
   const lp = await ctx.newPage();
   lp.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
   await lp.route(/elevenlabs\.io|speech\.microsoft\.com/, r => r.abort()); // the pretend own keys below go nowhere
+  // Nothing here may reach a real server (e.g. the live voice Worker, with a pretend voucher).
+  const outside = new Set();
+  lp.on('request', r => { const h = new URL(r.url()).hostname; if (!['localhost', '127.0.0.1', 'voice.test'].includes(h) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) outside.add(h); });
   const LANDING = `${BASE}?local&worker=${encodeURIComponent(WORKER)}`;
   const fresh = async (saved = {}) => {
     await lp.goto(LANDING);
@@ -388,6 +391,7 @@ function wav() {
   await lp.evaluate(() => ['bdg-voucher-asked', 'bdg-family', 'bdg-azure', 'bdg-eleven'].forEach(k => localStorage.removeItem(k)));
   await lp.click('#goHost');
   check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && !!Host.code)), 'not asked without a voice Worker');
+  check(![...outside].some(h => !/elevenlabs\.io|speech\.microsoft\.com/.test(h)), `the start screen keeps the test's pretend voice Worker (outside requests: ${[...outside].join(', ') || 'none'})`);
 
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
