@@ -209,8 +209,22 @@ const speechStub = () => {
   check(await tv.evaluate(() => /Listen to the whole question/.test(document.body.innerText)), '…and the TV says to listen to the whole question');
   await tv.evaluate(() => Host.onAction(Host.players.find(p => p.name === 'Gran'), 'buzz'));
   check(await tv.evaluate(() => !Host.game.buzz.cur && !Host.game.buzz.queue.length), '…and a buzz sent anyway is ignored');
-  await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); });
-  check(await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')), 3000), 'once the question has been read, the buzzers come on');
+  check(await tv.evaluate(() => Host.game.buzz.locked), '(the buzzers are still off just before the voice finishes)');
+  await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); window.__openWait = Date.now(); });
+  check(await waitFor(() => tv.evaluate(() => !Host.game.buzz.locked), 1500), 'once the question has been read, the buzzers come on straight away');
+  check(await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')), 3000), '…on the phones too');
+  check(await tv.evaluate(() => {   // With the TV not reading questions: they come on after about the time it takes to read it.
+    const was = Speech.mode; Speech.mode = 'rules';
+    const b = new BuzzRound(Host.game, 'Paris', { onRight() {}, onWrong() {}, onAllOut() {}, update() {} });
+    b.lockUntilRead('Short question?');     // 1.5 s + 60 ms a letter: about 2.5 s
+    Speech.mode = was;
+    window.__lockTest = b;
+    return b.locked;
+  }), 'with the TV not reading the question, the buzzers start off…');
+  await sleep(1500);
+  check(await tv.evaluate(() => window.__lockTest.locked), '…stay off while it is being read…');
+  check(await waitFor(() => tv.evaluate(() => !window.__lockTest.locked), 2500), '…and come on after about as long as reading it takes');
+  await tv.evaluate(() => window.__lockTest.destroy());
   for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')));
   const halves = await gran.evaluate(() => [document.querySelector('.buzzer'), document.querySelector('.safe-btn')].map(el => Math.round(el.getBoundingClientRect().height)));
   check(halves[0] > 200 && Math.abs(halves[0] - halves[1]) < 10, `the phone is split into BUZZ and Play it safe, the same size (${halves.join(' / ')}px)`);

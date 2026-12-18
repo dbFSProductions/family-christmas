@@ -71,7 +71,8 @@ class BuzzRound {
   /* Nobody may buzz until the whole question has been heard (beta test: people buzzed
      halfway through). With the TV reading it, the buzzers open when the voice finishes;
      otherwise after about as long as it takes to read it. Never for good: if the voice
-     never says it has finished, they open anyway. "Read again" doesn't close them. */
+     never says it has finished, they open anyway. "Read again" doesn't close them.
+     Call it just BEFORE the question is read, so it can tell the question has started. */
   lockUntilRead(question) {
     this.unlock(false);
     this.locked = true;
@@ -81,11 +82,11 @@ class BuzzRound {
     // (or for as long as reading it would take), then for the voice to stop.
     const t0 = Date.now(), maxMs = readMs * 2 + 6000;
     this.lockTimer = setInterval(() => {
-      const t = Date.now() - t0, started = Speech.saidAt > t0 || t >= readMs;
+      const t = Date.now() - t0, started = Speech.saidAt >= t0 || t >= readMs;
       if (t >= maxMs || (t >= 1200 && started && !Speech.busy())) this.unlock();
     }, 200);
   }
-  /* Open the buzzers now (also the TV's way to skip the wait). */
+  /* Open the buzzers now. */
   unlock(redraw = true) {
     clearInterval(this.lockTimer);
     clearTimeout(this.lockTimer);

@@ -96,8 +96,8 @@ class MusicQuizGame {
         update: () => this.h.update(),
       });
     } else this.phase = 'question';
+    this.buzz?.lockUntilRead(`Question ${this.round + 1}. ${this.q.q}`);  // before it's read
     this.read();
-    this.buzz?.lockUntilRead(`Question ${this.round + 1}. ${this.q.q}`);
     this.h.update();
   }
 

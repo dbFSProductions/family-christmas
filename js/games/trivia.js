@@ -113,8 +113,8 @@ class TriviaGame {
         update: () => this.h.update(),
       });
     } else this.phase = 'question';
+    this.buzz?.lockUntilRead(`${this.cat(this.q.cat).name}. ${this.q.q}`);  // before it's read
     this.readQuestion();
-    this.buzz?.lockUntilRead(`${this.cat(this.q.cat).name}. ${this.q.q}`);
     this.h.update();
   }
 
