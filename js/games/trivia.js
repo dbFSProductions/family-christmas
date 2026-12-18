@@ -192,9 +192,10 @@ class TriviaGame {
       const prev = this.results[pid];
       this.results[pid] = { ...(prev || {}), correct, newWedge, picked: true, delta: n + (prev?.delta || 0) };
     }
-    // How the room did, for Catchup: most of those who answered got it right?
+    // How the room did, for Catchup: someone buzzed in right, or most of those who
+    // answered (wrong buzzes included) got it right.
     const answered = Object.values(this.results);
-    if (answered.length) Catchup.record(this, 'room', answered.filter(r => r.correct).length * 2 > answered.length);
+    if (answered.length) Catchup.record(this, 'room', !!winner || answered.filter(r => r.correct).length * 2 > answered.length);
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
     // If several finish together, the one with most points wins (ties share it).

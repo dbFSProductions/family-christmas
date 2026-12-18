@@ -370,6 +370,27 @@ const speechStub = () => {
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
   }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong make the next ones easier, two that most got right put them back');
+  // Buzz in: someone buzzing in right counts as the room getting it, even after a wrong buzz.
+  check(await tv.evaluate(() => {
+    Host.startGame('trivia-hard');
+    const g = Host.game, ps = Host.activePlayers().map(p => p.pid), out = [];
+    Host.player(g.chooser).easy = false;
+    const round = ({ wrongBuzz = [], winner = null, picks = {} }) => {
+      g.pick('geo');
+      for (const pid of wrongBuzz) g.results[pid] = { correct: false, blind: true, delta: -1 };
+      g.buzz.winner = winner;
+      for (const [pid, right] of Object.entries(picks)) g.answers[pid] = right ? g.q.correct : (g.q.correct + 1) % 4;
+      g.reveal();
+      g.phase = 'pick';
+    };
+    const [a, b] = ps;
+    round({ wrongBuzz: [a], winner: b }); round({ wrongBuzz: [a], winner: b }); out.push(!g.draw('geo').easy);  // a wrong buzz, then a right one: fine
+    round({ winner: a }); out.push(!g.draw('geo').easy);                                                       // a right buzz alone: fine
+    round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } });
+    out.push(g.draw('geo').easy);                                                                               // nobody got it, twice: easier
+    Host.endGame();
+    return out.every(Boolean) ? true : out.join();
+  }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one); nobody getting it twice makes it easier');
 
   /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));

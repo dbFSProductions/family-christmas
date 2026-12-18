@@ -299,7 +299,10 @@ class CakeGame {
   }
 
   ask(c, kind, intro = '') {
-    this.q = { ...this.draw(c, !!this.h.player(this.turnPid)?.easy || Catchup.easy(this, this.turnPid)), kind };
+    // Not the final question (the others chose its category to make it a challenge):
+    // only 🌱 young players get an easier one for the win.
+    const easy = !!this.h.player(this.turnPid)?.easy || (kind !== 'final' && Catchup.easy(this, this.turnPid));
+    this.q = { ...this.draw(c, easy), kind };
     this.phase = 'question';
     this.judging = null;
     const k = this.cat(c), who = this.name(this.turnPid);

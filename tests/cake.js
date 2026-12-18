@@ -152,12 +152,14 @@ const noWebGL = () => {
     const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.easy && TRIVIA_EASY[g.cat(0).id].some(x => x[0] === g.q.q); });
     Host.render();
     const marked = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '') && /🌱/.test(g.viewFor(ben).head);
+    g.ask(0, 'final');
+    const finalNormal = !g.q.easy;   // the final question stays a challenge
     g.form = {};
     g.ask(0, 'q');
-    const normal = !g.q.easy;
+    const normal = !g.q.easy && finalNormal;
     Object.assign(g, keep); Host.update();
     return easier && marked && normal;
-  }), 'catch-up: easier questions after two wrong in a row, marked 🌱 on the TV and the phone');
+  }), 'catch-up: easier questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question)');
 
   // Gran with 3 slices reaches the middle: Ben and Lily vote for her final category.
   await G(id => { const g = Host.game; g.won[id] = [0, 1, 2]; g.pos[id] = 'l2-4'; g.turnPid = id; g.phase = 'roll'; g.nextDice = [1]; Host.update(); }, granId);
