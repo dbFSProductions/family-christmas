@@ -283,10 +283,11 @@ class CakeGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering: easier for a 🌱 young player, or for
-     anyone who has just got two wrong in a row (Catchup). */
-  draw(i, easy = false) {
-    const { all, key, easy: fromEasy } = triviaBank(this.cat(i).id, easy);
+  /* The question bank follows the player answering (Catchup): two wrong in a row and it
+     goes down a level, two right and back up one. A 🌱 young player starts on the easier
+     questions and can climb as far as medium. */
+  draw(i, easy = false) {   // easy: true, false, or a level ('main', 'medium', 'easy')
+    const { all, key, level } = triviaBank(this.cat(i).id, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
     const ok = n => !Blind.needsChoices(all[n][0]);
@@ -295,14 +296,15 @@ class CakeGame {
     const n = pickRandom(avail);
     used.push(n);
     store.set(key, used);
-    return { cat: i, q: all[n][0], answer: all[n][1], easy: fromEasy };
+    return { cat: i, q: all[n][0], answer: all[n][1], level, easier: level !== 'main' };
   }
 
   ask(c, kind, intro = '') {
     // Not the final question (the others chose its category to make it a challenge):
-    // only 🌱 young players get an easier one for the win.
-    const easy = !!this.h.player(this.turnPid)?.easy || (kind !== 'final' && Catchup.easy(this, this.turnPid));
-    this.q = { ...this.draw(c, easy), kind };
+    // only 🌱 young players get an easier one for the win (at the level they've reached).
+    const young = !!this.h.player(this.turnPid)?.easy;
+    const level = young ? Catchup.level(this, this.turnPid, true) : kind === 'final' ? 'main' : Catchup.level(this, this.turnPid);
+    this.q = { ...this.draw(c, level), kind };
     this.phase = 'question';
     this.judging = null;
     const k = this.cat(c), who = this.name(this.turnPid);
@@ -319,7 +321,7 @@ class CakeGame {
   judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), q = this.q;
-    Catchup.record(this, pid, right);
+    Catchup.record(this, pid, right, !!this.h.player(pid)?.easy);
     q.result = right; q.by = by;
     Sfx.play(right ? 'right' : 'wrong');
     const said = by ? ` (said ${this.name(by)})` : '';
@@ -430,7 +432,7 @@ class CakeGame {
       btns = catBtns('vote');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}${this.q.easy ? ' · 🌱 easier' : ''}: answer out loud!`;
+      text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}${this.q.easier ? ' · 🌱 easier' : ''}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
       if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
@@ -531,7 +533,7 @@ class CakeGame {
       if (this.judging) return Judging.phoneView(this, p, this.q.kind === 'final' ? '⭐' : c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
-        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}${this.q.easy ? ' 🌱' : ''}!`, html: true,
+        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}${this.q.easier ? ' 🌱' : ''}!`, html: true,
           text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
             ? "Listen to the TV read the question, then say your answer out loud. The others will say if you're right."
             : "Listen: someone will read it out. Say your answer out loud, and they'll say if you're right."}` };

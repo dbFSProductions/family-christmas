@@ -80,13 +80,20 @@ class TriviaGame {
      Buzz-in games only use questions whose answer starts with a letter, and not ones
      that make no sense without the four answers ("Which of these…").
      Everyone answers the same question, so the chooser's level decides: when a
-     player with 🌱 easier questions picks the category, it comes from the easier bank.
-     So does the room's (Catchup): after two questions in a row that most people got
-     wrong, until two in a row that most got right. */
+     player with 🌱 easier questions picks the category, it comes from their own level:
+     the easier bank to start with, then medium once they've got two right in a row (and
+     back down after two wrong), never the main one. Otherwise the room's level does (Catchup): two questions in a row that most people
+     got wrong and it goes down a level (medium, then easier), two that most got right
+     and it goes back up one. */
   draw(catId) {
-    const easy = !!this.h.player(this.chooser)?.easy || Catchup.easy(this, 'room');
-    const { all, key, easy: fromEasy } = triviaBank(catId, easy);
-    const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
+    const young = !!this.h.player(this.chooser)?.easy;
+    let want = young ? Catchup.level(this, this.chooser, true) : Catchup.level(this, 'room');
+    const canAsk = row => !this.hard || Blind.canAsk(row[0], row[1]);
+    // Buzz in can't ask every medium question (years, "Which of these…"): with only a
+    // handful left in a category, it uses the easier ones instead of repeating them.
+    if (want === 'medium' && triviaBank(catId, 'medium').all.filter(canAsk).length < TriviaGame.MIN_MEDIUM) want = 'easy';
+    const { all, key, easy: fromEasy, level } = triviaBank(catId, want);
+    const ok = i => canAsk(all[i]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }
@@ -95,7 +102,7 @@ class TriviaGame {
     store.set(key, used);
     const [q, correct, ...wrong] = all[i];
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy, level, easier: level !== 'main', young: young ? this.chooser : null };
   }
 
   pick(catId) {
@@ -197,6 +204,9 @@ class TriviaGame {
     // answered (wrong buzzes included) got it right.
     const answered = Object.values(this.results);
     if (answered.length) Catchup.record(this, 'room', !!winner || answered.filter(r => r.correct).length * 2 > answered.length);
+    // A 🌱 young player's own level moves with their own answer to the questions they chose.
+    const mine = this.q.young && this.results[this.q.young];
+    if (mine) Catchup.record(this, this.q.young, !!mine.correct, true);
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
     // If several finish together, the one with most points wins (ties share it).
@@ -327,7 +337,7 @@ class TriviaGame {
         <div class="actions"><button class="btn" data-act="pickCat" data-val="random">🎁 Surprise us</button></div>`;
     }
     const c = this.cat(this.q.cat);
-    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easy ? ' · 🌱 easier' : ''}</span>`;
+    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easier ? ' · 🌱 easier' : ''}</span>`;
     if (this.phase === 'blind') {
       return `
         ${banner}
@@ -466,3 +476,4 @@ TriviaGame.RIGHT = 2;         // normal quiz: a right answer
 TriviaGame.BUZZ_RIGHT = 3;    // buzz-in: right first letter
 TriviaGame.BUZZ_WRONG = -1;   // buzz-in: wrong letter or too slow
 TriviaGame.OPTION_RIGHT = 1;  // buzz-in: right from the four answers
+TriviaGame.MIN_MEDIUM = 8;    // buzz-in: fewer medium questions it can ask in a category, and catch-up uses the easier ones
