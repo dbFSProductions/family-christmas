@@ -261,7 +261,7 @@ const TRIVIA_QUESTIONS = {
     ['Which singer is nicknamed "the Boss"?', 'Bruce Springsteen', 'Bob Dylan', 'Jon Bon Jovi', 'Tom Petty'],
     ['In which year did John Lennon release "Imagine"?', '1971', '1969', '1975', '1980'],
     ['Who had the 1988 Christmas No.1 with "Mistletoe and Wine"?', 'Cliff Richard', 'Shakin\' Stevens', 'Rick Astley', 'Jason Donovan'],
-    ['Which brothers had a 1997 hit with "MMMBop"?', 'Hanson', 'Five', 'Boyzone', 'Backstreet Boys'],
+    ['Which brothers had a 1997 hit with "Mmm bop"?', 'Hanson', 'Five', 'Boyzone', 'Backstreet Boys'],
     ['Who sang "Ebony and Ivory" with Paul McCartney in 1982?', 'Stevie Wonder', 'Michael Jackson', 'Lionel Richie', 'Marvin Gaye'],
     ["Which 2000 Coldplay album included 'Yellow'?", 'Parachutes', 'A Rush of Blood to the Head', 'X&Y', 'Viva la Vida'],
     ["Who produced much of Amy Winehouse's 'Back to Black' album, with Salaam Remi?", 'Mark Ronson', 'Paul Epworth', 'Danger Mouse', 'Timbaland'],
