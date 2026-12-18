@@ -431,3 +431,44 @@ function listNames(names) {
   if (names.length <= 1) return names.join('');
   return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 }
+
+/* The board games' ✅ Correct / ❌ Wrong (beta test: a mis-tap couldn't be taken back).
+   A press is held for a few seconds, with ↩ Undo on the TV and the other phones, and
+   only then counts. Undoing after it counted would mean taking back slices, slides and
+   turns. The game supplies judgeNow(right, by), name(pid), later(ms, fn), q and phase. */
+const Judging = {
+  HOLD_MS: 3000,
+  press(g, right, by) {
+    if (g.phase !== 'question' || g.judging) return;
+    g.judging = { right, by, q: g.q };
+    g.h.update();
+    g.later(this.HOLD_MS, () => this.apply(g));
+  },
+  apply(g) {
+    const pj = g.judging;
+    g.judging = null;
+    if (!pj || g.phase !== 'question' || g.q !== pj.q) return;
+    g.judgeNow(pj.right, pj.by);
+  },
+  undo(g) {
+    if (g.phase !== 'question' || !g.judging) return;
+    clearTimeout(g.timer);
+    g.judging = null;
+    g.h.update();
+  },
+  said(g) {
+    const pj = g.judging;
+    return `${pj.right ? '✅ Correct' : '❌ Wrong'}${pj.by ? ` (said ${g.name(pj.by)})` : ''}`;
+  },
+  /* Phone screen while a press is held: Undo for the others, the verdict for the answerer. */
+  phoneView(g, p, emoji) {
+    const qa = `<div class="sl-pq">${esc(g.q.q)}</div>`;
+    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}Answer: <b>${esc(g.q.answer)}</b>` };
+    return {
+      kind: 'message', emoji, head: this.said(g), html: true,
+      text: `${qa}<div class="sl-pa">Answer: <b>${esc(g.q.answer)}</b></div>Pressed by mistake? Undo it now.`,
+      buttons: [{ label: '↩ Undo', action: 'undoJudge', style: 'blue' }],
+    };
+  },
+  tvButton: '<button class="btn small" data-act="undoJudge" title="Pressed by mistake? Take it back">↩ Undo</button>',
+};

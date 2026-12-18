@@ -95,6 +95,8 @@ const noWebGL = () => {
   check(await G(id => Host.game.at(id) === 'r0' && Host.game.q.kind === 'cake', granId), 'Gran is on r0, going for a slice');
   check(await waitFor(() => ben.evaluate(() => /Read this out to Gran/.test(document.body.innerText))), "Ben's phone has the question and answer to read out");
   check(await gran.evaluate(() => !document.querySelector('.pbig.good')), "Gran's phone has no judging buttons");
+  check(await G(() => [Host.game.q.q, Host.game.q.answer]).then(([q, a]) => gran.evaluate(([q, a]) => document.body.innerText.includes(q) && !document.body.innerText.includes(a), [q, a])),
+    '…but it shows her the question (not the answer), even while someone reads it out');
   await sleep(1400);
   await shot(tv, 'cake-tv-question');
   await shot(ben, 'cake-phone-judge');
