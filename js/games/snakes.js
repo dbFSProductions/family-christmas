@@ -314,8 +314,9 @@ class SnakesGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering: easier for a 🌱 young player, or for
-     anyone who has just got two wrong in a row (Catchup). */
+  /* The question bank follows the player answering (Catchup): two wrong in a row and it
+     goes down a level, two right and back up one. A 🌱 young player starts on the easier
+     questions and can climb as far as medium. */
   draw(catId, easy = false) {   // easy: true, false, or a level ('main', 'medium', 'easy')
     const { all, key, level } = triviaBank(catId, easy);
     let used = store.get(key, []);
@@ -330,7 +331,7 @@ class SnakesGame {
   }
 
   ask(catId) {
-    this.q = this.draw(catId, this.h.player(this.turnPid)?.easy ? 'easy' : Catchup.level(this, this.turnPid));
+    this.q = this.draw(catId, Catchup.level(this, this.turnPid, !!this.h.player(this.turnPid)?.easy));
     this.phase = 'question';
     this.judging = null;
     const c = this.cat(catId), who = this.name(this.turnPid);
@@ -348,7 +349,7 @@ class SnakesGame {
   judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), m = this.move;
-    Catchup.record(this, pid, right);
+    Catchup.record(this, pid, right, !!this.h.player(pid)?.easy);
     this.q.result = right;
     this.q.by = by;
     Sfx.play(right ? 'right' : 'wrong');

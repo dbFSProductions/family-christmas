@@ -80,12 +80,14 @@ class TriviaGame {
      Buzz-in games only use questions whose answer starts with a letter, and not ones
      that make no sense without the four answers ("Which of these…").
      Everyone answers the same question, so the chooser's level decides: when a
-     player with 🌱 easier questions picks the category, it comes from the easier bank.
-     Otherwise the room's level does (Catchup): two questions in a row that most people
+     player with 🌱 easier questions picks the category, it comes from their own level:
+     the easier bank to start with, then medium once they've got two right in a row (and
+     back down after two wrong), never the main one. Otherwise the room's level does (Catchup): two questions in a row that most people
      got wrong and it goes down a level (medium, then easier), two that most got right
      and it goes back up one. */
   draw(catId) {
-    let want = this.h.player(this.chooser)?.easy ? 'easy' : Catchup.level(this, 'room');
+    const young = !!this.h.player(this.chooser)?.easy;
+    let want = young ? Catchup.level(this, this.chooser, true) : Catchup.level(this, 'room');
     const canAsk = row => !this.hard || Blind.canAsk(row[0], row[1]);
     // Buzz in can't ask every medium question (years, "Which of these…"): with only a
     // handful left in a category, it uses the easier ones instead of repeating them.
@@ -100,7 +102,7 @@ class TriviaGame {
     store.set(key, used);
     const [q, correct, ...wrong] = all[i];
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy, level, easier: level !== 'main' };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy, level, easier: level !== 'main', young: young ? this.chooser : null };
   }
 
   pick(catId) {
@@ -202,6 +204,9 @@ class TriviaGame {
     // answered (wrong buzzes included) got it right.
     const answered = Object.values(this.results);
     if (answered.length) Catchup.record(this, 'room', !!winner || answered.filter(r => r.correct).length * 2 > answered.length);
+    // A 🌱 young player's own level moves with their own answer to the questions they chose.
+    const mine = this.q.young && this.results[this.q.young];
+    if (mine) Catchup.record(this, this.q.young, !!mine.correct, true);
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
     // If several finish together, the one with most points wins (ties share it).

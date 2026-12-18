@@ -283,8 +283,9 @@ class CakeGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering: easier for a 🌱 young player, or for
-     anyone who has just got two wrong in a row (Catchup). */
+  /* The question bank follows the player answering (Catchup): two wrong in a row and it
+     goes down a level, two right and back up one. A 🌱 young player starts on the easier
+     questions and can climb as far as medium. */
   draw(i, easy = false) {   // easy: true, false, or a level ('main', 'medium', 'easy')
     const { all, key, level } = triviaBank(this.cat(i).id, easy);
     let used = store.get(key, []);
@@ -300,8 +301,9 @@ class CakeGame {
 
   ask(c, kind, intro = '') {
     // Not the final question (the others chose its category to make it a challenge):
-    // only 🌱 young players get an easier one for the win.
-    const level = this.h.player(this.turnPid)?.easy ? 'easy' : kind === 'final' ? 'main' : Catchup.level(this, this.turnPid);
+    // only 🌱 young players get an easier one for the win (at the level they've reached).
+    const young = !!this.h.player(this.turnPid)?.easy;
+    const level = young ? Catchup.level(this, this.turnPid, true) : kind === 'final' ? 'main' : Catchup.level(this, this.turnPid);
     this.q = { ...this.draw(c, level), kind };
     this.phase = 'question';
     this.judging = null;
@@ -319,7 +321,7 @@ class CakeGame {
   judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), q = this.q;
-    Catchup.record(this, pid, right);
+    Catchup.record(this, pid, right, !!this.h.player(pid)?.easy);
     q.result = right; q.by = by;
     Sfx.play(right ? 'right' : 'wrong');
     const said = by ? ` (said ${this.name(by)})` : '';

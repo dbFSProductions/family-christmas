@@ -160,6 +160,25 @@ const noWebGL = () => {
     Object.assign(g, keep); Host.update();
     return easier && marked && normal;
   }), 'catch-up: medium questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question)');
+  // A 🌱 young player: easier questions to start with, medium once they've climbed (the
+  // final question too), and their answers count towards it.
+  check(await G(() => {
+    const g = Host.game, ben = Host.players.find(p => p.name === 'Ben'), was = ben.easy, rec = Catchup.record;
+    const keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
+    g.turnPid = ben.pid; ben.easy = true; g.form = {};
+    g.ask(0, 'q'); const startEasy = g.q.level === 'easy';
+    g.ask(0, 'final'); const finalEasy = g.q.level === 'easy';
+    g.form = { [`young:${ben.pid}`]: { down: 1, wrong: 0, right: 0 } };
+    g.ask(0, 'q'); const climbed = g.q.level === 'medium';
+    g.ask(0, 'final'); const finalMedium = g.q.level === 'medium';
+    let got = null;
+    Catchup.record = (...a) => { got = a; throw 'stop'; };
+    try { g.judgeNow(false); } catch (e) { if (e !== 'stop') throw e; }
+    Catchup.record = rec;
+    const recorded = got && got[1] === ben.pid && got[2] === false && got[3] === true;
+    ben.easy = was; Object.assign(g, keep); Host.update();
+    return startEasy && finalEasy && climbed && finalMedium && recorded;
+  }), 'a 🌱 young player starts on easier questions and climbs to medium (the final question too), counting their own answers');
 
   // Gran with 3 slices reaches the middle: Ben and Lily vote for her final category.
   await G(id => { const g = Host.game; g.won[id] = [0, 1, 2]; g.pos[id] = 'l2-4'; g.turnPid = id; g.phase = 'roll'; g.nextDice = [1]; Host.update(); }, granId);

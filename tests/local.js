@@ -399,6 +399,31 @@ const speechStub = () => {
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
   }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down a level (medium, then easier), two that most got right back up one');
+  // A 🌱 chooser: their own answers to the questions they pick move their level, from
+  // easier up to medium (never the main questions), and back down.
+  check(await tv.evaluate(() => {
+    Host.startGame('trivia-quick');
+    const g = Host.game, young = g.chooser, me = Host.player(young), was = me.easy, out = [];
+    me.easy = true;
+    const round = right => {
+      g.chooser = young;
+      g.pick('geo');
+      g.answers[young] = right ? g.q.correct : (g.q.correct + 1) % 4;
+      g.reveal();
+      g.phase = 'pick';
+    };
+    const level = () => { g.chooser = young; return g.draw('geo').level; };
+    out.push(level() === 'easy');                          // starts easier
+    round(true); out.push(level() === 'easy');             // one right: still easier
+    round(true); out.push(level() === 'medium');           // two right: medium
+    round(true); round(true); out.push(level() === 'medium');  // never the main questions
+    round(false); round(false); out.push(level() === 'easy');  // two wrong: back down
+    me.easy = false;
+    out.push(g.draw('geo').level === Catchup.level(g, 'room'));  // anyone else's pick: the room's level
+    me.easy = was;
+    Host.endGame();
+    return out.every(Boolean) ? true : out.join();
+  }) === true, "Triv Purs: a 🌱 chooser's own answers move them from easier up to medium (never higher) and back");
   // Buzz in: someone buzzing in right counts as the room getting it, even after a wrong buzz.
   check(await tv.evaluate(() => {
     Host.startGame('trivia-hard');

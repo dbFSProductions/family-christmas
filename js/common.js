@@ -446,10 +446,19 @@ const Catchup = {
   LEVELS: ['main', 'medium', 'easy'],
   WRONG: 2,   // wrong answers in a row before the questions go down a level
   RIGHT: 2,   // right answers in a row before they go back up one
-  level(g, who) { return this.LEVELS[g.form?.[who]?.down || 0]; },
-  record(g, who, right) {
-    const f = ((g.form ||= {})[who] ||= { down: 0, wrong: 0, right: 0 });
-    if (right) { f.wrong = 0; if (f.down && ++f.right >= this.RIGHT) { f.down--; f.right = 0; } }
+  // A 🌱 young player (young = true) starts on the easier questions and can climb as far
+  // as medium, never to the main ones. Kept apart from their ordinary form, so ticking or
+  // unticking 🌱 mid-game starts afresh at that setting's own level.
+  YOUNG_TOP: 1,
+  form(g, who, young) { return g.form?.[young ? `young:${who}` : who]; },
+  level(g, who, young = false) {
+    const f = this.form(g, who, young);
+    return this.LEVELS[f ? f.down : young ? this.LEVELS.length - 1 : 0];
+  },
+  record(g, who, right, young = false) {
+    const top = young ? this.YOUNG_TOP : 0;
+    const f = ((g.form ||= {})[young ? `young:${who}` : who] ||= { down: young ? this.LEVELS.length - 1 : 0, wrong: 0, right: 0 });
+    if (right) { f.wrong = 0; if (f.down > top && ++f.right >= this.RIGHT) { f.down--; f.right = 0; } }
     else { f.right = 0; if (f.down < this.LEVELS.length - 1 && ++f.wrong >= this.WRONG) { f.down++; f.wrong = 0; } }
   },
 };

@@ -374,6 +374,37 @@ async function waitFor(fn, ms = 15000, step = 100) {
     ];
     return out.every(Boolean) ? true : out.join();
   }) === true, 'catch-up: two wrong in a row goes down a level (medium, then easy), two right in a row back up one');
+  // A 🌱 young player starts on the easier questions and can climb to medium, but no higher.
+  check(await tv.evaluate(() => {
+    const g = {}, L = { main: 'n', medium: 'm', easy: 'E' };
+    const run = answers => answers.map(right => { Catchup.record(g, 'x', right, true); return L[Catchup.level(g, 'x', true)]; }).join('');
+    const out = [
+      Catchup.level({}, 'x', true) === 'easy',  // starts on the easier questions
+      run([true, false, true]) === 'EEE',       // not two right in a row
+      run([true]) === 'm',                      // now two right: medium
+      run([true, true, true, true]) === 'mmmm', // and never the main questions
+      run([false, true, false]) === 'mmm',      // not two wrong in a row
+      run([false]) === 'E',                     // two wrong: back to easier
+      run([false, false]) === 'EE',             // and no lower
+      Catchup.level(g, 'x') === 'main',         // their ordinary level is kept apart
+    ];
+    return out.every(Boolean) ? true : out.join();
+  }) === true, 'catch-up for a 🌱 young player: starts easier, two right in a row moves up to medium (never higher), two wrong back down');
+  check(await tv.evaluate(() => {
+    const g = Host.game, me = Host.players[0], was = me.easy, turn = g.turnPid, q = g.q, ph = g.phase, form = g.form, rec = Catchup.record;
+    g.turnPid = me.pid; me.easy = true; g.form = {};
+    const easier = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'easy' && TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
+    g.form = { [`young:${me.pid}`]: { down: 1, wrong: 0, right: 0 } };
+    const medium = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'medium' && TRIVIA_MEDIUM.geo.some(x => x[0] === g.q.q); });
+    // Judging their answer moves their young level (stopped straight after, so nothing else changes).
+    let got = null;
+    Catchup.record = (...a) => { got = a; throw 'stop'; };
+    try { g.judgeNow(true); } catch (e) { if (e !== 'stop') throw e; }
+    Catchup.record = rec;
+    const recorded = got && got[1] === me.pid && got[2] === true && got[3] === true;
+    me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; g.form = form; Host.update();
+    return easier && medium && recorded;
+  }), 'a 🌱 young player gets easier questions to start with, medium once they climb, and their answers count towards it');
   check(await tv.evaluate(() => {
     const g = Host.game, me = Host.players[0], was = me.easy, turn = g.turnPid, q = g.q, ph = g.phase, form = g.form;
     g.turnPid = me.pid; me.easy = false;
