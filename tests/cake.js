@@ -126,7 +126,8 @@ const noWebGL = () => {
   check(await waitFor(() => G(() => Host.game.phase === 'question'), 8000), '…to a question square');
   await waitFor(() => lily.evaluate(() => !!document.querySelector('.pbig.bad')));
   await lily.click('.pbig.bad');
-  check(await waitFor(() => G(id => Host.game.phase === 'roll' && Host.game.turnPid === id, benId), 8000), "wrong: it's Ben's turn");
+  // (+3 seconds: a Correct / Wrong now waits that long, for an Undo, before it counts.)
+  check(await waitFor(() => G(id => Host.game.phase === 'roll' && Host.game.turnPid === id, benId), 8000 + 3000), "wrong: it's Ben's turn");
 
   // Ben reaches the market square without enough slices: he picks any category.
   await G(id => { Host.game.pos[id] = 'l0-4'; Host.game.nextDice = [1]; Host.update(); }, benId);
@@ -141,7 +142,7 @@ const noWebGL = () => {
   await ben.click('[data-opt="3"]');
   check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.cat === 3)), '…and asks a question in it');
   await G(() => Host.onAction(HOST_ACTOR, 'judge', 'wrong'));
-  await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid !== Host.players.find(p => p.name === 'Ben').pid), 8000);
+  await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid !== Host.players.find(p => p.name === 'Ben').pid), 8000 + 3000);  // + the Undo wait
 
   // Gran with 3 slices reaches the middle: Ben and Lily vote for her final category.
   await G(id => { const g = Host.game; g.won[id] = [0, 1, 2]; g.pos[id] = 'l2-4'; g.turnPid = id; g.phase = 'roll'; g.nextDice = [1]; Host.update(); }, granId);
@@ -160,7 +161,7 @@ const noWebGL = () => {
   check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.kind === 'final' && Host.game.q.cat === 5), 8000), 'the final question is in the category they voted for');
   await waitFor(() => ben.evaluate(() => !!document.querySelector('.pbig.good')));
   await ben.click('.pbig.good');
-  check(await waitFor(() => G(id => Host.game.over && Host.game.winners[0] === id, granId), 8000), 'right: Gran wins');
+  check(await waitFor(() => G(id => Host.game.over && Host.game.winners[0] === id, granId), 8000 + 3000), 'right: Gran wins');  // + the Undo wait
   await sleep(500);
   await shot(tv, 'cake-tv-over');
   check(await tv.evaluate(() => /Gran wins/.test(document.body.innerText)), 'the TV says Gran wins');

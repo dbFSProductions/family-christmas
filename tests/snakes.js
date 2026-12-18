@@ -172,6 +172,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await gran.click('[data-btn="1"]'); // Wrong
   check(await waitFor(() => gran.evaluate(() => /Wrong/.test(document.body.innerText) && /Undo/.test(document.querySelector('[data-btn="0"]')?.innerText || ''))), "after pressing Wrong, Gran's phone offers ↩ Undo");
   check(await tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')), '…and so does the TV');
+  check(await waitFor(() => lily.evaluate(([a, q]) => /Wrong/.test(document.body.innerText) && document.body.innerText.includes(q) && !document.body.innerText.includes(a), [ans, qtext])),
+    "…and Lily's phone shows the verdict and the question, but still not the answer (it might be undone)");
   check(await G(([lid, at]) => Host.game.phase === 'question' && Host.game.P(lid)[0] === at, [lid, at]), "…and nothing has happened yet: Lily's piece hasn't moved");
   await gran.click('[data-btn="0"]'); // ↩ Undo
   check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-btn]').length === 2 && /Correct/.test(document.body.innerText))), 'Undo: back to Correct / Wrong');
@@ -231,7 +233,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
     check(await waitFor(() => G(gid => Host.game.phase === 'question' && Host.game.P(gid)[0] === 18, gid), 8000), 'a ladder climbs to 18 and asks a question');
     await G(r => Host.onAction(HOST_ACTOR, 'judge', r ? 'right' : 'wrong'), right);
-    check(await waitFor(() => G(([gid, want]) => Host.game.phase === 'roll' && Host.game.P(gid)[0] === want, [gid, right ? 18 : 1]), 10000),
+    check(await waitFor(() => G(([gid, want]) => Host.game.phase === 'roll' && Host.game.P(gid)[0] === want, [gid, right ? 18 : 1]), 10000 + 3000),  // + the Undo wait
       right ? '…right: the piece stays at the top' : '…wrong: the piece goes back to square 1');
   }
 

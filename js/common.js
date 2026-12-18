@@ -463,7 +463,8 @@ const Judging = {
   /* Phone screen while a press is held: Undo for the others, the verdict for the answerer. */
   phoneView(g, p, emoji) {
     const qa = `<div class="sl-pq">${esc(g.q.q)}</div>`;
-    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}Answer: <b>${esc(g.q.answer)}</b>` };
+    // Not the answer for whoever's answering: if the press is undone, the question is still on.
+    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}Wait a moment: it might be undone.` };
     return {
       kind: 'message', emoji, head: this.said(g), html: true,
       text: `${qa}<div class="sl-pa">Answer: <b>${esc(g.q.answer)}</b></div>Pressed by mistake? Undo it now.`,
