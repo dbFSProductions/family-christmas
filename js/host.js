@@ -48,6 +48,12 @@ function lobbyIcon(name) {
 }
 
 const GAME_LIST = [
+  // Snakes & Questions first: the family's favourite (beta test), simple to pick up.
+  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "The first piece to the finish wins. Roll too many and you bounce back."],
+    make: h => new SnakesGame(h, 1),
+    card: { art: 'snakes', title: 'Snakes & Questions', desc: 'Race to the top with one piece or both.', btn: 'Quick', wide: true } },
+  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "Get both your pieces to the finish to win. Roll too many and you bounce back."],
+    make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
   { id: 'cake-quick',   title: '🍰 Trivial Pursuit Board Game — quick', desc: 'A snowy village in 3D on the TV, dice on your phone. Win 3 cake slices, then answer one in the middle. About 40 minutes.', rules: ["Roll the dice on your phone, then choose where to go.", "Answer the question right and you roll again.", "Answer right on a cake square to win its slice of cake.", "With 3 slices, head for the market square in the middle and answer the final question to win."],
     make: h => new CakeGame(h, 3),
     card: { art: 'village', title: 'Trivial Pursuit Board Game', desc: 'Win 3 or 6 cake slices, then face the final question.', btn: 'Quick', wide: true } },
@@ -73,11 +79,6 @@ const GAME_LIST = [
   { id: 'brothers',     title: '👬 Brothers… or not Brothers?',  desc: 'A quick one: 10 bands. Are they really related? Right +1. Highest score wins.', rules: ["10 bands. Are they really related?", "For each band, answer on your phone: related, not related, or only some of them.", "A right answer is +1. The highest score wins."],
     make: h => new BrothersGame(h, 10),
     card: { art: 'brothers', title: 'Brothers… or not Brothers?', desc: 'Are they really related?', btn: 'Start' } },
-  { id: 'snakes-quick', title: '🐍 Snakes & Questions — quick', desc: 'Board on the TV, dice on your phone. First piece to the top wins. About 20 minutes.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "The first piece to the finish wins. Roll too many and you bounce back."],
-    make: h => new SnakesGame(h, 1),
-    card: { art: 'snakes', title: 'Snakes & Questions', desc: 'Race to the top with one piece or both.', btn: 'Quick', wide: true } },
-  { id: 'snakes',       title: '🐍 Snakes & Questions — full',  desc: 'The same, but you need both pieces at the top. About an hour.', rules: ["Roll the dice on your phone and move one of your two pieces.", "On a question square, the others read you a question from their phones. Wrong, and you go back.", "Snakes slide you down. Ladders take you up, if you answer a question at the top.", "Land on someone's piece (not on a safe square) and it goes back to the start.", "Get both your pieces to the finish to win. Roll too many and you bounce back."],
-    make: h => new SnakesGame(h, 2), card: { btn: 'Full' } },
   { id: 'music',        title: '🎵 Name That Tune',          desc: 'Songs from your own music. Name it from the shortest clip. Highest score wins.', make: h => new MusicGame(h),
     card: { art: 'jukebox', title: 'Name That Tune', desc: 'Guess songs from your own music collection.', btn: 'Play', wide: true } },
 ];
