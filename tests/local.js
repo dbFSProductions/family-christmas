@@ -419,6 +419,20 @@ const speechStub = () => {
   check(await tv.evaluate(() => window.__said.length === 0 && Host.game.phase === 'blind'), 'the next question waits while the scores are still being read');
   await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); });
   check(await waitFor(() => tv.evaluate(() => window.__said.some(t => /Question 2/.test(t))), 3000), '…then reads as soon as they finish');
+  // The buzzers count from when the question itself is spoken, not from Next: here the
+  // question hasn't started (it's waiting for something else to be read) and the TV is
+  // quiet for a moment. They must stay off, even past the usual reading time.
+  check(await tv.evaluate(() => {
+    const b = new BuzzRound(Host.game, 'Paris', { onRight() {}, onWrong() {}, onAllOut() {}, update() {} });
+    b.lockUntilRead('Short question?');   // about 2.5 s to read
+    window.__lockTest = b;
+    return b.locked;
+  }), 'buzzers wait for the question to be spoken…');
+  await sleep(3500);
+  check(await tv.evaluate(() => window.__lockTest.locked), '…even in a quiet moment before it starts, past the usual reading time');
+  await tv.evaluate(() => Speech.say('Short question?'));
+  check(await waitFor(() => tv.evaluate(() => !window.__lockTest.locked), 3000), '…and come on once it has been read');
+  await tv.evaluate(() => window.__lockTest.destroy());
   // And it keeps working question after question (it used to stop after the first).
   for (const q of [3, 4, 5]) {
     await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'reveal'); });

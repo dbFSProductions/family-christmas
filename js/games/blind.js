@@ -78,12 +78,18 @@ class BuzzRound {
     this.locked = true;
     const readMs = Math.min(15000, 1500 + String(question).length * 60);
     if (!Speech.readsQuestions()) { this.lockTimer = setTimeout(() => this.unlock(), readMs); return; }
-    // The question may wait for the last scores to be read first, so wait for it to start
-    // (or for as long as reading it would take), then for the voice to stop.
-    const t0 = Date.now(), maxMs = readMs * 2 + 6000;
+    // The question may wait (up to 20 seconds) for the last scores to be read first, so
+    // count from when it starts being spoken, then wait for the voice to stop. If it never
+    // seems to start, give up waiting after that 20 seconds and the time to read it.
+    const t0 = Date.now();
+    let startAt = 0;
     this.lockTimer = setInterval(() => {
-      const t = Date.now() - t0, started = Speech.saidAt >= t0 || t >= readMs;
-      if (t >= maxMs || (t >= 1200 && started && !Speech.busy())) this.unlock();
+      const now = Date.now();
+      if (!startAt && Speech.saidAt >= t0) startAt = Speech.saidAt;
+      if (!startAt && now - t0 >= 20000 + readMs) startAt = now;
+      if (!startAt) return;
+      const t = now - startAt;
+      if (t >= readMs * 2 + 6000 || (t >= 300 && !Speech.busy())) this.unlock();
     }, 200);
   }
   /* Open the buzzers now. */
