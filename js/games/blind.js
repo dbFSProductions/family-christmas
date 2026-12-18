@@ -63,9 +63,37 @@ class BuzzRound {
     this.winner = null;
     this.winLetter = null;
     this.done = false;
+    this.locked = false;      // the question is still being read: no buzzing yet
   }
 
-  destroy() { clearTimeout(this.timer); clearInterval(this.ticker); this.done = true; }
+  destroy() { clearTimeout(this.timer); clearInterval(this.ticker); this.unlock(false); this.done = true; }
+
+  /* Nobody may buzz until the whole question has been heard (beta test: people buzzed
+     halfway through). With the TV reading it, the buzzers open when the voice finishes;
+     otherwise after about as long as it takes to read it. Never for good: if the voice
+     never says it has finished, they open anyway. "Read again" doesn't close them. */
+  lockUntilRead(question) {
+    this.unlock(false);
+    this.locked = true;
+    const readMs = Math.min(15000, 1500 + String(question).length * 60);
+    if (!Speech.readsQuestions()) { this.lockTimer = setTimeout(() => this.unlock(), readMs); return; }
+    // The question may wait for the last scores to be read first, so wait for it to start
+    // (or for as long as reading it would take), then for the voice to stop.
+    const t0 = Date.now(), maxMs = readMs * 2 + 6000;
+    this.lockTimer = setInterval(() => {
+      const t = Date.now() - t0, started = Speech.saidAt > t0 || t >= readMs;
+      if (t >= maxMs || (t >= 1200 && started && !Speech.busy())) this.unlock();
+    }, 200);
+  }
+  /* Open the buzzers now (also the TV's way to skip the wait). */
+  unlock(redraw = true) {
+    clearInterval(this.lockTimer);
+    clearTimeout(this.lockTimer);
+    this.lockTimer = null;
+    if (!this.locked) return;
+    this.locked = false;
+    if (redraw && !this.done) this.cb.update();
+  }
 
   players() { return this.g.h.activePlayers(); }
   name(pid) { return this.g.h.player(pid)?.name || 'Someone'; }
@@ -83,7 +111,7 @@ class BuzzRound {
   remaining() { return this.cur ? Math.max(0, Blind.SECONDS * 1000 - (Date.now() - this.curStart)) : 0; }
 
   buzz(pid) {
-    if (this.done || this.out(pid) || pid === this.cur || this.queue.includes(pid)) return;
+    if (this.done || this.locked || this.out(pid) || pid === this.cur || this.queue.includes(pid)) return;
     this.queue.push(pid);
     if (!this.cur) this.nextTurn();
     else this.cb.update();
@@ -154,7 +182,7 @@ class BuzzRound {
   }
 
   /* The TV moved on early. */
-  stop() { this.done = true; clearTimeout(this.timer); clearInterval(this.ticker); this.cur = null; }
+  stop() { this.done = true; clearTimeout(this.timer); clearInterval(this.ticker); this.unlock(false); this.cur = null; }
 
   /* ---------- Phone screens ---------- */
   phoneView(p, { title, prompt, prize }) {
@@ -181,6 +209,13 @@ class BuzzRound {
       return { kind: 'message', emoji: '⏳', head: place === 0 ? "You're next!" : `You're number ${place + 1} in line`, text: `${this.name(this.cur)} is answering…` };
     }
     if (this.passed.has(pid)) return { kind: 'message', emoji: '🤷', head: 'Playing it safe', text: 'The four answers will appear if nobody gets it.' };
+    if (this.locked) {
+      return {
+        kind: 'buzzer', title, prompt, action: 'buzz', locked: true,
+        buzzSub: 'Wait for the whole question…', sub: 'Listen to the whole question. The buzzer comes on when it has been read.',
+        buttons: [{ label: '🛡️ Play it safe', sub: 'Wait for the four answers: +1 if right. No risk of −1.', action: 'pass', style: 'blue' }],
+      };
+    }
     return {
       kind: 'buzzer', title, prompt, action: 'buzz',
       buzzSub: 'Right first letter: gain 3. Wrong or too slow: lose 1.',
@@ -193,7 +228,8 @@ class BuzzRound {
   tvHtml() {
     const ps = this.players();
     const bits = [];
-    if (this.cur) {
+    if (this.locked) bits.push('<div class="blind-hint">👂 Listen to the whole question…<br><span class="muted">The buzzers come on when it has been read.</span></div>');
+    else if (this.cur) {
       const secs = Math.ceil(this.remaining() / 1000);
       bits.push(`<div class="buzz-now">🔔 <b>${esc(this.name(this.cur))}</b> buzzed! <span class="countdown ${secs <= 3 ? 'low' : ''}">${secs}</span></div>`);
     } else bits.push('<div class="blind-hint">🔔 Know it? <b>Buzz</b> on your phone, then give the <b>first letter</b> of the answer within 10 seconds.<br><span class="muted">Wrong or too slow loses a point, and it goes to the next buzzer.</span></div>');
