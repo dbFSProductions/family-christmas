@@ -546,8 +546,32 @@ const speechStub = () => {
   await tv.click('[data-act=speech][data-val=all]');
   await tv.click('#hostHeader [data-act=settings]'); // ✓ Done: back to the games
   await tv.click('[data-act=startGame][data-val=bluff-5]');
-  for (const p of [gran, ben]) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]'))); await p.click('[data-helper="0"]'); }
-  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), 'bluff moves to voting');
+  // Beta test: everyone had the same three ready-made bluffs, and they were too long.
+  const helpers = p => p.evaluate(() => [...document.querySelectorAll('[data-helper] .lbl')].map(b => b.textContent.trim()));
+  for (const p of [gran, ben]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-helper="0"]')));
+  const [granH, benH] = [await helpers(gran), await helpers(ben)];
+  check(granH.length === 3 && benH.length === 3 && !granH.some(h => benH.includes(h)), `each phone has its own three ready-made bluffs, none shared (${granH.join(' / ')} | ${benH.join(' / ')})`);
+  check(await tv.evaluate(h => !h.includes(Host.game.word.real), [...granH, ...benH]), '…and none of them is the real meaning');
+  check(await tv.evaluate(() => {
+    const all = BLUFF_WORDS.flatMap(w => w.fakes);
+    return all.every(f => f.length <= 30) && BLUFF_WORDS.every(w => w.real.length <= 30) &&
+      new Set(all.map(f => f.toLowerCase())).size === all.length &&
+      BLUFF_WORDS.every(w => !w.fakes.some(f => f.toLowerCase() === w.real.toLowerCase()));
+  }), 'every real meaning and ready-made bluff is short (30 letters at most), different, and never the real meaning');
+  check(await tv.evaluate(() => { const g = Host.game; const later = g.deck.slice(1).flatMap(w => w.fakes); return Object.values(g.deal).flat().every(f => !later.includes(f)); }),
+    "…and none is borrowed from a word still to come in this game");
+  await gran.reload();
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-helper="0"]')));
+  check(JSON.stringify(await helpers(gran)) === JSON.stringify(granH), 'after a reload, the phone has the same three');
+  await tv.evaluate(() => Host.onAction(Host.players.find(p => p.name === 'Gran'), 'define', { house: 7 }));
+  check(await tv.evaluate(() => !Host.game.subs[Host.players.find(p => p.name === 'Gran').pid]), 'a ready-made bluff number the phone was never offered is ignored');
+  for (const p of [gran, ben]) await p.click('[data-helper="0"]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'vote')), '(both picked a ready-made bluff)');
+  check(await tv.evaluate(([g0, b0]) => { const o = Host.game.options.map(x => x.text); return o.includes(g0) && o.includes(b0); }, [granH[0], benH[0]]),
+    "the vote has each player's own pick");
+  check(await tv.evaluate(dealt => Host.game.options.filter(o => o.house && !o.authors.length).every(o => !dealt.includes(o.text)), [...granH, ...benH]),
+    '…and the extra ready-made ones added to it were never offered to anyone');
+  check(await tv.evaluate(() => Host.game.phase === 'vote'), 'bluff moves to voting');
   await sleep(400);
   const said = await tv.evaluate(() => window.__said.slice(-12));
   check(said.length >= 5 && said.every(s => s.length < 200), `Bluff options read as ${said.length} short pieces`);
