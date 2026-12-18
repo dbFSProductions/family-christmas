@@ -34,7 +34,9 @@ class BluffGame {
     used.push(this.word.w);
     store.set('bdg-used-bluff', used);
     this.phase = 'write';
-    this.subs = {};      // pid -> { text } or { house: i }
+    this.subs = {};      // pid -> { text }, or { house: i, text } for their i-th ready-made bluff
+    this.deal = {};      // pid -> the ready-made bluffs offered to that player (different for each)
+    this.pool = null;    // ready-made bluffs not offered to anyone yet
     this.votes = {};     // pid -> option index
     this.options = [];
     this.roundPoints = {};
@@ -47,6 +49,33 @@ class BluffGame {
     this.h.update();
   }
 
+  /* Ready-made bluffs: different for each player (beta test: everyone had the same three).
+     Each gets one of this word's own, while they last, and the rest borrowed from other
+     words (not ones still to come in this game). Dealt once a round, so a phone that
+     reloads sees the same ones. */
+  suggestionsFor(pid) {
+    if (this.deal[pid]) return this.deal[pid];
+    const { own, other } = this.spare();
+    const list = [];
+    if (own.length) list.push(own.shift());
+    while (list.length < 3 && other.length) list.push(other.shift());
+    while (list.length < 3 && own.length) list.push(own.shift());
+    this.deal[pid] = list;
+    return list;
+  }
+  spare() {
+    if (this.pool) return this.pool;
+    const norm = t => String(t).toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const real = norm(this.word.real), realWords = new Set(real.split(' ').filter(x => x.length > 3));
+    // Nothing that could pass for the real meaning.
+    const ok = f => norm(f) !== real && norm(f).split(' ').filter(x => realWords.has(x)).length < 2;
+    const later = new Set((this.deck || []).map(w => w.w));
+    const own = shuffle((this.word.fakes || []).filter(ok));
+    const other = shuffle(BLUFF_WORDS.filter(w => !later.has(w.w)).flatMap(w => w.fakes).filter(f => ok(f) && !own.includes(f)));
+    this.pool = { own, other };
+    return this.pool;
+  }
+
   onPlayersChanged() {
     if (this.phase === 'write') this.maybeAdvance();
     if (this.phase === 'vote') this.maybeReveal();
@@ -54,8 +83,8 @@ class BluffGame {
 
   onAction(p, action, value) {
     if (this.phase === 'write' && action === 'define' && !p.host) {
-      if (value && typeof value === 'object' && Number.isInteger(value.house) && value.house >= 0 && value.house < 3) {
-        this.subs[p.pid] = { house: value.house };
+      if (value && typeof value === 'object' && Number.isInteger(value.house) && value.house >= 0 && value.house < this.suggestionsFor(p.pid).length) {
+        this.subs[p.pid] = { house: value.house, text: this.suggestionsFor(p.pid)[value.house] };
       } else if (value && typeof value === 'object' && typeof value.text === 'string') {
         let t = value.text.replace(/\s+/g, ' ').trim().slice(0, 140);
         if (!t) return;
@@ -101,13 +130,15 @@ class BluffGame {
       opts.push({ text, real: false, authors: pid ? [pid] : [], house });
     };
     for (const [pid, s] of Object.entries(this.subs)) {
-      const text = s.house != null ? this.word.fakes[s.house] : s.text;
-      add(text, pid, s.house != null);
+      add(s.text, pid, s.house != null);
     }
     // If someone wrote the real meaning (!), they don't get to vote for themselves — leave it in.
     // Top up with ready-made bluffs so there are always plenty of choices.
     const want = Math.max(4, Math.min(this.h.players.length + 1, 6));
-    for (const f of shuffle(this.word.fakes)) {
+    // Only ones nobody was offered: a ready-made bluff someone saw on their phone would be
+    // easy to rule out. This word's own first.
+    const { own, other } = this.spare();
+    for (const f of [...own, ...other]) {
       if (opts.length >= want) break;
       if (!opts.find(o => norm(o.text) === norm(f))) opts.push({ text: f, real: false, authors: [], house: true });
     }
@@ -246,7 +277,7 @@ class BluffGame {
     if (this.phase === 'write') {
       const sub = this.subs[p.pid];
       if (sub) {
-        const text = sub.house != null ? this.word.fakes[sub.house] : sub.text;
+        const text = sub.text;
         return {
           kind: 'message', emoji: '🤫', head: 'Bluff saved!', text: `“${esc(text)}”<br><br>Waiting for everyone else…`, html: true,
           buttons: [{ label: '✏️ Change my bluff', action: 'define', value: 'undo', style: 'blue' }],
@@ -260,7 +291,7 @@ class BluffGame {
         placeholder: 'e.g. A small Cornish fishing boat',
         action: 'define',
         helpersTitle: 'Or just tap a ready-made bluff:',
-        helpers: this.word.fakes.map((f, i) => ({ value: { house: i }, label: f, style: i })),
+        helpers: this.suggestionsFor(p.pid).map((f, i) => ({ value: { house: i }, label: f, style: i })),
       };
     }
     if (this.phase === 'vote') {
