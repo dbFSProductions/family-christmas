@@ -131,6 +131,15 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => G(() => !document.getElementById('rulesOverlay'))), 'so does Escape');
   // Each phone has its own 📖, which only opens the rules on that phone.
   check(await waitFor(() => gran.evaluate(() => !!document.querySelector('.bar [data-rules]'))), "a 📖 button on Gran's phone");
+  // A narrow phone with a long name, trophies and a score: the 📖 still leaves room for the name.
+  await gran.setViewportSize({ width: 375, height: 760 });
+  await G(() => { const g = Host.players.find(p => p.name === 'Gran'); g.name = 'Bartholomew'; Host.trophies = { Bartholomew: 12 }; Host.game.scoreFor = () => 120; Host.update(); });
+  check(await waitFor(() => gran.evaluate(() => {
+    const bar = document.querySelector('.bar'), name = bar?.querySelector('.name');
+    return /Bartholomew/.test(name?.textContent) && !!bar.querySelector('[data-rules]') && name.getBoundingClientRect().width >= 40 && bar.scrollWidth <= bar.clientWidth + 1;
+  })), 'on a narrow phone the bar fits, with room for the name');
+  await G(() => { Host.players.find(p => p.name === 'Bartholomew').name = 'Gran'; Host.trophies = {}; delete Host.game.scoreFor; Host.update(); });
+  await gran.setViewportSize({ width: 390, height: 760 });
   await gran.click('.bar [data-rules]');
   check(await waitFor(() => gran.evaluate(() => (document.getElementById('rulesOverlay')?.innerText || '').includes('Snakes slide you down'))), "Gran's phone shows the rules");
   check(await gran.evaluate(() => { const b = document.querySelector('#rulesOverlay [data-close-rules]').getBoundingClientRect(); return b.bottom <= innerHeight; }), '…and they fit on the phone');

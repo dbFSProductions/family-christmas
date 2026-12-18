@@ -230,8 +230,11 @@ input { font: inherit; }
   display: flex; align-items: center; gap: .6em; padding: .5em 16px; background: rgba(0,0,0,.3);
   font-weight: 700;
 }
-.player .bar .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player .bar .name { flex: 1; min-width: 3em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player .bar .score { color: var(--gold); font-size: 1.2em; }
+/* A narrow phone with a long name, trophies, a score, 📖 and ↻: keep some of the name. */
+.player .bar > :not(.name) { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 420px) { .player .bar { gap: .35em; padding-inline: 10px; } .player .bar .btn.small { padding-inline: .55em; } .player .bar .score { font-size: 1.05em; } }
 .player .content { flex: 1; display: flex; flex-direction: column; padding: 16px; gap: 14px; max-width: 900px; width: 100%; margin: 0 auto; }
 .player .title { font-size: 1.1em; font-weight: 800; color: var(--gold); text-align: center; }
 .player .prompt { font-size: 1.25em; font-weight: 600; text-align: center; line-height: 1.3; }
