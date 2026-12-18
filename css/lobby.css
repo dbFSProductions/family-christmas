@@ -144,11 +144,12 @@
 }
 .game-heading::after { transform: scaleX(-1); }
 
-/* The first column reserves the illustration's width. Its height can cross
+/* Row 5 is taller: it holds the two compact cards side by side.
+   The first column reserves the illustration's width. Its height can cross
    the card border, but only into the gap between adjacent rows. */
 .games {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .73em .85em;
-  grid-template-rows: repeat(3, 1fr) 1.65fr repeat(2, 1fr); flex: 1;
+  grid-template-rows: repeat(4, 1fr) 1.65fr 1fr; flex: 1;
 }
 :is(.gamecard, .plobby-card) {
   --light: #ffcd56; --tint: #633409; --ink: #fff0ae; --button: #ffac00; --label: #311800;
