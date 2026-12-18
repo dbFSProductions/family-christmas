@@ -78,14 +78,14 @@ const Board3D = {
     return m;
   },
 
-  canvasTex(key, draw, size = 256, repeat = false) {
+  canvasTex(key, draw, size = 256, repeat = false, aniso = 1) {
     if (this.tex[key]) return this.tex[key];
     const c = document.createElement('canvas');
     c.width = c.height = size;
     draw(c.getContext('2d'), size);
     const t = new this.T.CanvasTexture(c);
     t.colorSpace = this.T.SRGBColorSpace;
-    t.anisotropy = 8;
+    t.anisotropy = aniso;
     if (repeat) { t.wrapS = t.wrapT = 1000; }   // 1000 = THREE.RepeatWrapping
     return (this.tex[key] = t);
   },
@@ -118,7 +118,7 @@ const Board3D = {
       g.strokeStyle = 'rgba(22,10,2,.38)';
       g.lineWidth = 3;
       [0.25, 0.5, 0.75].forEach(f => { g.beginPath(); g.moveTo(f * S, 0); g.lineTo(f * S, S); g.stroke(); });
-    }, 256, true);
+    }, 128, true);
   },
 
   /* Moonlit snow island ground with soft icy depth and gentle sparkle. */
@@ -134,19 +134,19 @@ const Board3D = {
       g.fillRect(0, 0, S, S);
       let s = 37;
       const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-      for (let i = 0; i < 70; i++) {
-        const x = rnd() * S, y = rnd() * S, r = 14 + rnd() * 34;
-        const p = g.createRadialGradient(x, y, 2, x, y, r);
+      for (let i = 0; i < 48; i++) {
+        const x = rnd() * S, y = rnd() * S, r = 8 + rnd() * 20;
+        const p = g.createRadialGradient(x, y, 1, x, y, r);
         p.addColorStop(0, i % 2 ? 'rgba(255,255,255,.32)' : 'rgba(170,198,230,.18)');
         p.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = p;
         g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       }
-      for (let i = 0; i < 240; i++) {
+      for (let i = 0; i < 140; i++) {
         g.fillStyle = `rgba(255,255,255,${0.35 + rnd() * 0.5})`;
-        g.fillRect(rnd() * S, rnd() * S, 2, 2);
+        g.fillRect(rnd() * S, rnd() * S, 1.5, 1.5);
       }
-    }, 512);
+    }, 256);
   },
 
   /* Organic snow-draped evergreen bough texture (top of canvas = cone apex, bottom = branch rim). */
@@ -185,7 +185,7 @@ const Board3D = {
       g.beginPath(); g.moveTo(0, 0);
       for (let x = 0; x <= S; x += 4) g.lineTo(x, edgeY(x));
       g.lineTo(S, 0); g.closePath(); g.fill();
-    }, 256, true);
+    }, 128, true);
   },
 
   /* Warm village cobblestone road texture, frosted softly along both curbs. */
@@ -222,20 +222,22 @@ const Board3D = {
       botFrost.addColorStop(0, 'rgba(232,243,255,.78)');
       botFrost.addColorStop(1, 'rgba(232,243,255,0)');
       g.fillStyle = botFrost; g.fillRect(0, S * 0.86, S, S * 0.14);
-    }, 256, true);
+    }, 256, true, 2);
   },
 
   /* Star-inlaid golden cobblestone Market Square plaza. */
   hubPlazaTex() {
     return this.canvasTex('hubPlaza', (g, S) => {
-      const h = S / 2;
+      g.save();
+      g.scale(S / 512, S / 512);
+      const h = 256;
       const bg = g.createRadialGradient(h, h, 18, h, h, h);
       bg.addColorStop(0, '#c8b698');
       bg.addColorStop(0.65, '#9d9386');
       bg.addColorStop(0.88, '#877d72');
       bg.addColorStop(1, '#c89b3c');
       g.fillStyle = bg;
-      g.fillRect(0, 0, S, S);
+      g.fillRect(0, 0, 512, 512);
       // Concentric cobble rings.
       g.strokeStyle = 'rgba(54,46,38,.38)';
       g.lineWidth = 3;
@@ -276,7 +278,8 @@ const Board3D = {
       g.beginPath(); g.arc(0, 0, 223, 0, 7); g.stroke();
       g.beginPath(); g.arc(0, 0, 241, 0, 7); g.stroke();
       g.restore();
-    }, 512);
+      g.restore();
+    }, 256);
   },
 
   /* Warm candlelit mullioned cottage window. */
@@ -317,17 +320,17 @@ const Board3D = {
     }, 128, true);
   },
 
-  /* Soft radial golden pool of light painted onto the snow under streetlamps and doorways. */
+  /* Soft radial golden pool of light painted onto the snow under streetlamps, doorways, and the centre tree. */
   warmGlowTex() {
     return this.canvasTex('warmGlow', (g, S) => {
       const h = S / 2;
       const rad = g.createRadialGradient(h, h, 4, h, h, h);
-      rad.addColorStop(0, 'rgba(255,214,112,.58)');
-      rad.addColorStop(0.42, 'rgba(255,186,74,.26)');
+      rad.addColorStop(0, 'rgba(255,214,112,.72)');
+      rad.addColorStop(0.45, 'rgba(255,186,74,.32)');
       rad.addColorStop(1, 'rgba(255,170,60,0)');
       g.fillStyle = rad;
       g.fillRect(0, 0, S, S);
-    }, 128);
+    }, 64);
   },
 
   /* Crisp painted die face for roll-again squares. */
@@ -380,7 +383,7 @@ const Board3D = {
       g.strokeStyle = '#eab338'; g.lineWidth = 24; g.strokeRect(12, 12, 232, 232);
       g.strokeStyle = c.color; g.lineWidth = 14; this.roundRectPath(g, 26, 26, 204, 204, 16); g.stroke();
       this.drawCake(g, c.color);
-    });
+    }, 256, false, 2);
     return this.canvasTex(s.kind + (s.cat ?? ''), g => {
       const base = s.kind === 'again' ? '#f5f1e6' : c.color;
       g.fillStyle = base; g.fillRect(0, 0, 256, 256);
@@ -407,7 +410,7 @@ const Board3D = {
         g.fillText(c.icon, 128, 138);
         g.restore();
       }
-    });
+    }, 256, false, 2);
   },
 
   /* Illustrated character portrait medallion for a player's 3D piece, with instant emoji fallback. */
@@ -448,7 +451,7 @@ const Board3D = {
     drawFrame(null);
     const t = new this.T.CanvasTexture(c);
     t.colorSpace = this.T.SRGBColorSpace;
-    t.anisotropy = 8;
+    t.anisotropy = 2;
     if (tokenIdx != null) {
       const img = new Image();
       img.onload = () => { drawFrame(img); t.needsUpdate = true; };
@@ -469,7 +472,7 @@ const Board3D = {
       g.font = `132px ${this.emojiFont}`;
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(c.icon, 128, 138);
-    });
+    }, 256, false, 2);
   },
 
   /* ------------------------- Static geometry batcher ------------------------- */
@@ -538,18 +541,16 @@ const Board3D = {
       root.remove(node);
     };
 
-    // Winter twilight lighting: cool moonlit sky paired with warm festive golden lights.
-    scene.add(new T.HemisphereLight('#b9d6ff', '#263850', 0.92));
-    const sun = new T.DirectionalLight('#fff1d8', 1.78);
+    // Winter twilight lighting: cool moonlit sky + warm directional sun (glowing windows,
+    // fairy lights and golden snow pools provide local warmth without costly PointLights).
+    scene.add(new T.HemisphereLight('#bfd9ff', '#283c56', 0.96));
+    const sun = new T.DirectionalLight('#fff2db', 1.84);
     sun.position.set(15, 30, 17);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, far: 95 });
-    sun.shadow.bias = -0.0005;
+    sun.shadow.bias = -0.0008;
     scene.add(sun);
-    const treeGlow = new T.PointLight('#ffbf58', 12, 12, 1.6);
-    treeGlow.position.set(0, 3.1, 0);
-    scene.add(treeGlow);
 
     // Shared village materials.
     const snowMat = this.std('#f1f7fe', { roughness: 0.9 });
@@ -564,11 +565,11 @@ const Board3D = {
     const berryMat = this.std('#d92638', { roughness: 0.35, emissive: '#7a0d18', emissiveIntensity: 0.25 });
     const ironMat = this.std('#242c36', { roughness: 0.45, metalness: 0.55 });
     const goldMat = this.std('#f5c44b', { roughness: 0.3, metalness: 0.45 });
-    const goldGlowMat = this.std('#ffe68a', { roughness: 0.25, emissive: '#ffae1a', emissiveIntensity: 1.35 });
-    const fairyMat = this.std('#fff4be', { roughness: 0.2, emissive: '#ffbe38', emissiveIntensity: 2.1 });
+    const goldGlowMat = new T.MeshBasicMaterial({ color: '#ffe57a' });
+    const fairyMat = new T.MeshBasicMaterial({ color: '#ffea94' });
     this.twinkleMats.push(fairyMat);
-    const lanternMat = this.std('#fff7cc', { roughness: 0.18, emissive: '#ffc44d', emissiveIntensity: 2.3 });
-    const winMat = new T.MeshStandardMaterial({ map: this.windowTex(), emissive: '#ffbe44', emissiveMap: this.windowTex(), emissiveIntensity: 1.15, roughness: 0.35 });
+    const lanternMat = new T.MeshBasicMaterial({ color: '#fff3b8' });
+    const winMat = new T.MeshBasicMaterial({ map: this.windowTex() });
     const brickTex = this.brickTex(); brickTex.repeat.set(1.2, 1.4);
     const brickMat = new T.MeshStandardMaterial({ map: brickTex, roughness: 0.88 });
     const plateMat = this.std('#f2eadc', { roughness: 0.3, metalness: 0.08 });
@@ -578,24 +579,24 @@ const Board3D = {
     const coalMat = this.std('#1d2229', { roughness: 0.5 });
     const scarfMat = this.std('#d62e39', { roughness: 0.72 });
     const carrotMat = this.std('#f2781c', { roughness: 0.65 });
-    const glowDecalMat = new T.MeshBasicMaterial({ map: this.warmGlowTex(), transparent: true, opacity: 0.78, depthWrite: false });
+    const glowDecalMat = new T.MeshBasicMaterial({ map: this.warmGlowTex(), transparent: true, opacity: 0.86, depthWrite: false });
 
     // Wooden tabletop rim & sculpted snow island.
     const woodSideTex = this.woodTex(); woodSideTex.repeat.set(10, 1);
     const woodRimMat = new T.MeshStandardMaterial({ map: woodSideTex, roughness: 0.62, metalness: 0.05 });
     const woodLipMat = this.std('#7d4b23', { roughness: 0.58 });
     const islandR = R + 6.35;
-    this.add(new T.CylinderGeometry(islandR + 0.52, islandR + 0.82, 1.25, 96), woodRimMat, [0, -0.68, 0], false);
-    const rimLip = this.add(new T.TorusGeometry(islandR + 0.35, 0.24, 12, 96), woodLipMat, [0, -0.06, 0], false);
+    this.add(new T.CylinderGeometry(islandR + 0.52, islandR + 0.82, 1.25, 64), woodRimMat, [0, -0.68, 0], false);
+    const rimLip = this.add(new T.TorusGeometry(islandR + 0.35, 0.24, 8, 64), woodLipMat, [0, -0.06, 0], false);
     rimLip.rotation.x = Math.PI / 2;
-    const snowDiscGeo = new T.CylinderGeometry(islandR, islandR + 0.16, 0.9, 96);
+    const snowDiscGeo = new T.CylinderGeometry(islandR, islandR + 0.16, 0.9, 64);
     const snowTopMat = new T.MeshStandardMaterial({ map: this.snowGroundTex(), roughness: 0.92 });
     const snowDisc = new T.Mesh(snowDiscGeo, [snowMat, snowTopMat, snowMat]);
     snowDisc.position.set(0, -0.45, 0);
     snowDisc.receiveShadow = true;
     scene.add(snowDisc);
     // Smooth continuous snow bank tucked cleanly inside the wooden tabletop rim.
-    const snowBank = this.add(new T.TorusGeometry(islandR - 0.08, 0.32, 12, 96), snowMat, [0, -0.02, 0], false);
+    const snowBank = this.add(new T.TorusGeometry(islandR - 0.08, 0.32, 8, 64), snowMat, [0, -0.02, 0], false);
     snowBank.rotation.x = Math.PI / 2;
     snowBank.scale.set(1, 1, 0.42);
 
@@ -607,7 +608,7 @@ const Board3D = {
     const curbMat = this.std('#c9d8e8', { roughness: 0.9 });
 
     const ringStrip = (r0, r1, mat, y, uRepeat) => {
-      const segs = 160, pos = [], norm = [], uv = [], idx = [];
+      const segs = 96, pos = [], norm = [], uv = [], idx = [];
       for (let i = 0; i <= segs; i++) {
         const a = (i / segs) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), u = (i / segs) * uRepeat;
         pos.push(ca * r0, y, sa * r0, ca * r1, y, sa * r1);
@@ -629,11 +630,11 @@ const Board3D = {
 
     const ribbon = (lane, w, mat, y, uScale) => {
       const curve = new T.CubicBezierCurve3(...lane.P.map(([x, z]) => new T.Vector3(x, 0, z)));
-      const pts = curve.getSpacedPoints(100), pos = [], norm = [], uv = [], idx = [];
+      const pts = curve.getSpacedPoints(48), pos = [], norm = [], uv = [], idx = [];
       let dist = 0;
       pts.forEach((p, i) => {
         if (i) dist += p.distanceTo(pts[i - 1]);
-        const t = curve.getTangentAt(i / 100), nx = -t.z, nz = t.x;
+        const t = curve.getTangentAt(i / 48), nx = -t.z, nz = t.x;
         pos.push(p.x + nx * w, y, p.z + nz * w, p.x - nx * w, y, p.z - nz * w);
         norm.push(0, 1, 0, 0, 1, 0);
         uv.push(dist * uScale, 0, dist * uScale, 1);
@@ -652,8 +653,9 @@ const Board3D = {
     for (const l of lanes) { ribbon(l, 1.26, curbMat, 0.007, 0.4); ribbon(l, 1.1, roadLaneMat, 0.016, 0.44); }
 
     // The 72 board squares: batched by material so every glossy rounded tile shares one draw call per type.
+    // Tiles sit flush on the road (receive shadows without casting thousands of extra shadow triangles).
     const tileGeos = {}, sides = {}, tops = {};
-    const tileGeo = size => tileGeos[size] || (tileGeos[size] = new T.RoundedBoxGeometry(size, 0.24, size, 3, 0.09));
+    const tileGeo = size => tileGeos[size] || (tileGeos[size] = new T.RoundedBoxGeometry(size, 0.24, size, 2, 0.09));
     const tileNode = new T.Object3D();
     for (const s of Object.values(sq)) {
       if (s.kind === 'hub') { s.top = 0.34; continue; }
@@ -670,7 +672,7 @@ const Board3D = {
       tileNode.updateMatrixWorld(true);
       // Group 2 is the +y top face; groups 0,1,3,4,5 are the sides and underside.
       for (let gi = 0; gi < gr.length; gi++) {
-        batch.pushGeo(g, gi === 2 ? top : side, tileNode.matrixWorld, true, true, gr[gi]);
+        batch.pushGeo(g, gi === 2 ? top : side, tileNode.matrixWorld, false, true, gr[gi]);
       }
       s.top = 0.24;
     }
@@ -678,13 +680,13 @@ const Board3D = {
 
     // Reusable primitive geometries for cottages, trees, lamps, snowmen, and cake slices.
     const unitBox = new T.BoxGeometry(1, 1, 1);
-    const unitCyl = new T.CylinderGeometry(1, 1, 1, 16);
-    const unitCone = new T.ConeGeometry(1, 1, 16);
-    const pineCone = new T.ConeGeometry(1, 1, 9);
-    const unitSphere = new T.SphereGeometry(1, 12, 10);
+    const unitCyl = new T.CylinderGeometry(1, 1, 1, 12);
+    const unitCone = new T.ConeGeometry(1, 1, 12);
+    const pineCone = new T.ConeGeometry(1, 1, 8);
+    const unitSphere = new T.SphereGeometry(1, 10, 8);
     const unitPlane = new T.PlaneGeometry(1, 1);
-    const wreathGeo = new T.TorusGeometry(0.2, 0.06, 8, 18);
-    const eaveBulbGeo = new T.SphereGeometry(0.055, 8, 6);
+    const wreathGeo = new T.TorusGeometry(0.2, 0.06, 6, 12);
+    const eaveBulbGeo = new T.SphereGeometry(0.055, 5, 4);
 
     // Cottage roof prism (overhanging snow-draped gable).
     const roofTri = new T.Shape([new T.Vector2(-1.62, 0), new T.Vector2(1.62, 0), new T.Vector2(0, 1.25)]);
@@ -712,7 +714,7 @@ const Board3D = {
       });
     };
 
-    // Build a Victorian dark-iron lamppost with glowing lantern & golden snow pool.
+    // Build a Victorian dark-iron lamppost with glowing lantern & warm golden snow pool.
     const addStreetLamp = (x, z) => {
       const root = new T.Object3D();
       root.position.set(x, 0, z);
@@ -722,11 +724,8 @@ const Board3D = {
       bakePart(root, unitCyl, ironMat, [0, 2.15, 0], [0, 0, 0], [0.18, 0.08, 0.18]);
       bakePart(root, unitCyl, lanternMat, [0, 2.38, 0], [0, 0, 0], [0.22, 0.4, 0.22], false, false);
       bakePart(root, unitCone, ironMat, [0, 2.68, 0], [0, Math.PI / 4, 0], [0.3, 0.24, 0.3]);
-      bakePart(root, unitSphere, ironMat, [0, 2.83, 0], [0, 0, 0], [0.06, 0.06, 0.06]);
-      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 0], [0, 0, 0], [1.35, 1, 1.35], false, false);
-      const l = new T.PointLight('#ffbc52', 8.5, 9, 1.7);
-      l.position.set(x, 2.45, z);
-      scene.add(l);
+      bakePart(root, unitSphere, ironMat, [0, 2.83, 0], [0, 0, 0], [0.06, 0.06, 0.06], false, false);
+      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 0], [0, 0, 0], [1.65, 1, 1.65], false, false);
     };
 
     // Build a cheerful little snowman with top hat, red scarf, and carrot nose.
@@ -738,18 +737,18 @@ const Board3D = {
       bakePart(root, unitSphere, snowRoofMat, [0, 0.84, 0], [0, 0, 0], [0.33, 0.31, 0.33]);
       bakePart(root, unitSphere, snowRoofMat, [0, 1.24, 0], [0, 0, 0], [0.24, 0.23, 0.24]);
       // Scarf & dangling tail.
-      bakePart(root, unitCyl, scarfMat, [0, 1.04, 0], [0, 0, 0], [0.26, 0.11, 0.26]);
-      bakePart(root, unitBox, scarfMat, [0.16, 0.88, 0.18], [0.1, 0, -0.2], [0.1, 0.28, 0.06]);
+      bakePart(root, unitCyl, scarfMat, [0, 1.04, 0], [0, 0, 0], [0.26, 0.11, 0.26], false, true);
+      bakePart(root, unitBox, scarfMat, [0.16, 0.88, 0.18], [0.1, 0, -0.2], [0.1, 0.28, 0.06], false, true);
       // Top hat.
       bakePart(root, unitCyl, coalMat, [0, 1.44, 0], [0, 0, 0], [0.29, 0.05, 0.29]);
-      bakePart(root, unitCyl, scarfMat, [0, 1.5, 0], [0, 0, 0], [0.2, 0.07, 0.2]);
+      bakePart(root, unitCyl, scarfMat, [0, 1.5, 0], [0, 0, 0], [0.2, 0.07, 0.2], false, true);
       bakePart(root, unitCyl, coalMat, [0, 1.65, 0], [0, 0, 0], [0.19, 0.26, 0.19]);
       // Carrot nose, coal eyes, buttons, and stick arms.
-      bakePart(root, unitCone, carrotMat, [0, 1.24, 0.3], [Math.PI / 2, 0, 0], [0.055, 0.24, 0.055]);
+      bakePart(root, unitCone, carrotMat, [0, 1.24, 0.3], [Math.PI / 2, 0, 0], [0.055, 0.24, 0.055], false, false);
       [-0.08, 0.08].forEach(ex => bakePart(root, unitSphere, coalMat, [ex, 1.31, 0.21], [0, 0, 0], [0.032, 0.032, 0.032], false, false));
       [0.74, 0.9].forEach(by => bakePart(root, unitSphere, coalMat, [0, by, 0.32], [0, 0, 0], [0.035, 0.035, 0.035], false, false));
-      bakePart(root, unitCyl, trunkMat, [-0.42, 0.92, 0], [0, 0, 0.85], [0.025, 0.55, 0.025]);
-      bakePart(root, unitCyl, trunkMat, [0.42, 0.92, 0], [0, 0, -0.85], [0.025, 0.55, 0.025]);
+      bakePart(root, unitCyl, trunkMat, [-0.42, 0.92, 0], [0, 0, 0.85], [0.025, 0.55, 0.025], false, false);
+      bakePart(root, unitCyl, trunkMat, [0.42, 0.92, 0], [0, 0, -0.85], [0.025, 0.55, 0.025], false, false);
     };
 
     // Solid watertight 3D cake slice (ExtrudeGeometry pie wedge) sitting on a gold-rimmed porcelain plate.
@@ -758,7 +757,7 @@ const Board3D = {
       sh.moveTo(0, 0);
       sh.absarc(0, 0, r, -Math.PI / 4.2, Math.PI / 4.2, false);
       sh.closePath();
-      const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 16 });
+      const g = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 });
       g.rotateX(-Math.PI / 2);
       return g;
     };
@@ -766,7 +765,7 @@ const Board3D = {
     const wJam = cakeWedgeGeo(0.11, 1.01);
     const wTop = cakeWedgeGeo(0.28, 1.0);
     const wIcing = cakeWedgeGeo(0.15, 1.035);
-    const plateRimGeo = new T.TorusGeometry(1.06, 0.048, 8, 28);
+    const plateRimGeo = new T.TorusGeometry(1.06, 0.048, 6, 20);
     plateRimGeo.rotateX(Math.PI / 2);
 
     const addPlatedCake = (x, z, rot, color) => {
@@ -774,19 +773,19 @@ const Board3D = {
       root.position.set(x, 0, z);
       root.rotation.y = rot;
       // Proportionate porcelain saucer with metallic gold trim.
-      bakePart(root, unitCyl, plateMat, [0, 0.06, 0], [0, 0, 0], [1.1, 0.12, 1.1]);
+      bakePart(root, unitCyl, plateMat, [0, 0.06, 0], [0, 0, 0], [1.1, 0.12, 1.1], false, true);
       bakePart(root, plateRimGeo, goldMat, [0, 0.12, 0], [0, 0, 0], [1, 1, 1], false, true);
       const s = 1.24, ox = -0.56 * s;
       bakePart(root, wBottom, spongeMat, [ox, 0.12, 0], [0, 0, 0], [s, s, s]);
-      bakePart(root, wJam, jamMat, [ox, 0.12 + 0.32 * s, 0], [0, 0, 0], [s, s, s]);
+      bakePart(root, wJam, jamMat, [ox, 0.12 + 0.32 * s, 0], [0, 0, 0], [s, s, s], false, true);
       bakePart(root, wTop, spongeMat, [ox, 0.12 + 0.43 * s, 0], [0, 0, 0], [s, s, s]);
       bakePart(root, wIcing, icingMat, [ox, 0.12 + 0.71 * s, 0], [0, 0, 0], [s, s, s]);
       // Whipped cream dollop + glossy category cherry + curved green stem.
       const cx = ox + 0.68 * s;
-      bakePart(root, unitSphere, icingMat, [cx, 0.12 + 0.88 * s, 0], [0, 0, 0], [0.22 * s, 0.11 * s, 0.22 * s]);
+      bakePart(root, unitSphere, icingMat, [cx, 0.12 + 0.88 * s, 0], [0, 0, 0], [0.22 * s, 0.11 * s, 0.22 * s], false, true);
       const chMat = this.std(color, { roughness: 0.16, metalness: 0.12, emissive: color, emissiveIntensity: 0.2 });
       bakePart(root, unitSphere, chMat, [cx, 0.12 + 1.05 * s, 0], [0, 0, 0], [0.19 * s, 0.19 * s, 0.19 * s]);
-      bakePart(root, unitCyl, wreathMat, [cx + 0.04 * s, 0.12 + 1.27 * s, 0], [0, 0, -0.35], [0.032 * s, 0.28 * s, 0.032 * s]);
+      bakePart(root, unitCyl, wreathMat, [cx + 0.04 * s, 0.12 + 1.27 * s, 0], [0, 0, -0.35], [0.032 * s, 0.28 * s, 0.032 * s], false, false);
     };
 
     // Six cosy colour-coded cottages + plated cake slices around the outer ring.
@@ -804,18 +803,18 @@ const Board3D = {
       const wallMat = this.std(wallCol, { roughness: 0.72 });
 
       // Stone foundation + doorstep + warm doorway light pool.
-      bakePart(root, unitBox, stoneMat, [0, 0.13, 0], [0, 0, 0], [2.98, 0.26, 2.48]);
-      bakePart(root, unitBox, stoneMat, [0, 0.08, 1.36], [0, 0, 0], [0.95, 0.16, 0.34]);
-      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 1.85], [0, 0, 0], [1.15, 1, 1.15], false, false);
+      bakePart(root, unitBox, stoneMat, [0, 0.13, 0], [0, 0, 0], [2.98, 0.26, 2.48], false, true);
+      bakePart(root, unitBox, stoneMat, [0, 0.08, 1.36], [0, 0, 0], [0.95, 0.16, 0.34], false, true);
+      bakePart(root, glowDiskGeo, glowDecalMat, [0, 0.025, 1.85], [0, 0, 0], [1.25, 1, 1.25], false, false);
 
       // Main walls + corner timber posts.
       bakePart(root, unitBox, wallMat, [0, 1.08, 0], [0, 0, 0], [2.74, 1.68, 2.24]);
       [[-1.36, -1.11], [1.36, -1.11], [-1.36, 1.11], [1.36, 1.11]].forEach(([cx, cz]) => {
-        bakePart(root, unitBox, woodTrimMat, [cx, 1.08, cz], [0, 0, 0], [0.16, 1.74, 0.16]);
+        bakePart(root, unitBox, woodTrimMat, [cx, 1.08, cz], [0, 0, 0], [0.16, 1.74, 0.16], false, true);
       });
 
       // Overhanging snow-draped gable roof with timber eaves + plush rounded snow ridge & lips.
-      bakePart(root, roofTrimGeo, woodTrimMat, [0, 1.91, 0]);
+      bakePart(root, roofTrimGeo, woodTrimMat, [0, 1.91, 0], [0, 0, 0], [1, 1, 1], false, true);
       bakePart(root, roofBaseGeo, snowRoofMat, [0, 1.96, 0]);
       bakePart(root, unitCyl, snowRoofMat, [0, 3.18, 0], [Math.PI / 2, 0, 0], [0.18, 2.9, 0.18], false, true);
       [-1.56, 1.56].forEach(ex => {
@@ -824,13 +823,13 @@ const Board3D = {
 
       // Brick chimney with snow cap on the roof slope.
       bakePart(root, unitBox, brickMat, [0.82, 2.88, -0.35], [0, 0, 0], [0.54, 1.05, 0.54]);
-      bakePart(root, unitBox, stoneMat, [0.82, 3.4, -0.35], [0, 0, 0], [0.64, 0.12, 0.64]);
+      bakePart(root, unitBox, stoneMat, [0.82, 3.4, -0.35], [0, 0, 0], [0.64, 0.12, 0.64], false, true);
       bakePart(root, unitBox, snowRoofMat, [0.82, 3.49, -0.35], [0, 0, 0], [0.66, 0.12, 0.66], false, true);
 
       // Front door with wreath, brass knob, and snow-dusted porch lintel (+Z faces inward).
-      bakePart(root, unitBox, woodTrimMat, [0, 0.7, 1.14], [0, 0, 0], [0.74, 1.02, 0.08]);
-      bakePart(root, unitBox, doorMat, [0, 0.68, 1.17], [0, 0, 0], [0.6, 0.92, 0.08]);
-      bakePart(root, unitBox, snowRoofMat, [0, 1.23, 1.21], [0, 0, 0], [0.86, 0.09, 0.2]);
+      bakePart(root, unitBox, woodTrimMat, [0, 0.7, 1.14], [0, 0, 0], [0.74, 1.02, 0.08], false, true);
+      bakePart(root, unitBox, doorMat, [0, 0.68, 1.17], [0, 0, 0], [0.6, 0.92, 0.08], false, true);
+      bakePart(root, unitBox, snowRoofMat, [0, 1.23, 1.21], [0, 0, 0], [0.86, 0.09, 0.2], false, true);
       bakePart(root, wreathGeo, wreathMat, [0, 0.83, 1.24], [0, 0, 0], [1, 1, 1], false, false);
       bakePart(root, unitSphere, berryMat, [0, 0.65, 1.29], [0, 0, 0], [0.055, 0.055, 0.055], false, false);
       bakePart(root, unitSphere, goldMat, [0.21, 0.66, 1.23], [0, 0, 0], [0.04, 0.04, 0.04], false, false);
@@ -876,15 +875,16 @@ const Board3D = {
 
     // The Market Square: gold-rimmed star-inlaid cobblestone plaza & festive centrepiece tree.
     const hubTopMat = new T.MeshStandardMaterial({ map: this.hubPlazaTex(), roughness: 0.5 });
-    const hubCyl = new T.Mesh(new T.CylinderGeometry(HUB, HUB + 0.14, 0.34, 64), [goldMat, hubTopMat, stoneMat]);
+    const hubCyl = new T.Mesh(new T.CylinderGeometry(HUB, HUB + 0.14, 0.34, 48), [goldMat, hubTopMat, stoneMat]);
     hubCyl.position.set(0, 0.17, 0);
     hubCyl.castShadow = hubCyl.receiveShadow = true;
     scene.add(hubCyl);
-    const hubRim = this.add(new T.TorusGeometry(HUB - 0.04, 0.08, 10, 64), goldMat, [0, 0.34, 0], false);
+    const hubRim = this.add(new T.TorusGeometry(HUB - 0.04, 0.08, 8, 48), goldMat, [0, 0.34, 0], false);
     hubRim.rotation.x = Math.PI / 2;
 
     // Centre Christmas tree: trunk, 4 lush snow-dusted tiers, spiral golden lights, glossy ornaments, star, presents.
     const centerRoot = new T.Object3D();
+    bakePart(centerRoot, glowDiskGeo, glowDecalMat, [0, 0.355, 0], [0, 0, 0], [1.45, 1, 1.45], false, false);
     bakePart(centerRoot, unitCyl, trunkMat, [0, 0.62, 0], [0, 0, 0], [0.24, 0.62, 0.24]);
     const bigTiers = [
       { r: 1.38, h: 1.35, y: 1.3 },
@@ -896,8 +896,8 @@ const Board3D = {
       bakePart(centerRoot, unitCone, idx % 2 ? pineDarkMat : pineMat, [0, t.y, 0], [0, idx * 0.35, 0], [t.r, t.h, t.r]);
     });
     // Spiral golden fairy lights hugging the tree silhouette.
-    for (let i = 0; i < 36; i++) {
-      const t = i / 35;
+    for (let i = 0; i < 32; i++) {
+      const t = i / 31;
       const ang = t * Math.PI * 6.5;
       const y = 0.88 + t * 2.48;
       const rad = 1.28 * (1 - t * 0.78);
@@ -906,7 +906,6 @@ const Board3D = {
     // 12 shiny category-coloured baubles.
     for (let i = 0; i < 12; i++) {
       const c = TRIVIA_CATEGORIES[i % 6];
-      const t = (i + 0.5) / 12;
       const ang = i * 2.1;
       const y = 1.05 + (i % 3) * 0.68 + (i > 5 ? 0.22 : 0);
       const rad = Math.max(0.38, 1.25 - (y - 0.85) * 0.34);
@@ -919,7 +918,7 @@ const Board3D = {
       const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.22 : 0.52;
       starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
     }
-    const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 });
+    const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 });
     starGeo.translate(0, 0, -0.07);
     this.star = this.add(starGeo, goldGlowMat, [0, 3.84, 0], false);
     // Wrapped Christmas presents tucked cleanly around the tree trunk (radius <= 1.2, clear of pieces at 2.05).
@@ -933,7 +932,7 @@ const Board3D = {
       const pr = new T.Object3D();
       pr.position.set(Math.cos(a) * rr, 0.34, Math.sin(a) * rr);
       pr.rotation.y = a + 0.4;
-      bakePart(pr, unitBox, gMat, [0, h / 2, 0], [0, 0, 0], [w, h, d]);
+      bakePart(pr, unitBox, gMat, [0, h / 2, 0], [0, 0, 0], [w, h, d], false, true);
       bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [w + 0.025, h + 0.025, 0.07], false, false);
       bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [0.07, h + 0.025, d + 0.025], false, false);
     });
@@ -988,7 +987,7 @@ const Board3D = {
 
     // Background winter stars in the deep midnight sky.
     const starPos = [];
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 240; i++) {
       const a = rnd() * Math.PI * 2, r = 24 + rnd() * 52;
       starPos.push(Math.cos(a) * r, -16 + rnd() * 30, Math.sin(a) * r);
     }
@@ -998,7 +997,7 @@ const Board3D = {
 
     // Falling snow.
     const pos = [];
-    for (let i = 0; i < 850; i++) pos.push((rnd() - 0.5) * 56, rnd() * 26, (rnd() - 0.5) * 56);
+    for (let i = 0; i < 520; i++) pos.push((rnd() - 0.5) * 56, rnd() * 26, (rnd() - 0.5) * 56);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     this.snow = new T.Points(g, new T.PointsMaterial({ color: '#ffffff', size: 0.15, transparent: true, opacity: 0.82 }));
@@ -1010,24 +1009,24 @@ const Board3D = {
      and a shiny cherry for each cake slice they've won. */
   makePiece(p) {
     const T = this.T, g = new T.Group();
-    const base = new T.Mesh(new T.CylinderGeometry(0.62, 0.69, 0.34, 36), this.std(p.color, { roughness: 0.3, metalness: 0.1 }));
+    const base = new T.Mesh(new T.CylinderGeometry(0.62, 0.69, 0.34, 24), this.std(p.color, { roughness: 0.3, metalness: 0.1 }));
     base.position.y = 0.17; g.add(base);
-    const goldBand = new T.Mesh(new T.TorusGeometry(0.62, 0.038, 8, 36), this.std('#f5c44b', { roughness: 0.28, metalness: 0.5 }));
+    const goldBand = new T.Mesh(new T.TorusGeometry(0.62, 0.038, 6, 24), this.std('#f5c44b', { roughness: 0.28, metalness: 0.5 }));
     goldBand.rotation.x = Math.PI / 2; goldBand.position.y = 0.34; g.add(goldBand);
-    const top = new T.Mesh(new T.CylinderGeometry(0.54, 0.61, 0.08, 36), this.std('#fff9ee', { roughness: 0.38 }));
+    const top = new T.Mesh(new T.CylinderGeometry(0.54, 0.61, 0.08, 24), this.std('#fff9ee', { roughness: 0.38 }));
     top.position.y = 0.38; g.add(top);
     const cherries = TRIVIA_CATEGORIES.map((c, i) => {
       const a = i / 6 * Math.PI * 2 - Math.PI / 2;
-      const socket = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.025, 14), this.std('#dfd2bc', { roughness: 0.7 }));
+      const socket = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, 0.025, 10), this.std('#dfd2bc', { roughness: 0.7 }));
       socket.position.set(Math.cos(a) * 0.39, 0.43, Math.sin(a) * 0.39); g.add(socket);
-      const ch = new T.Mesh(new T.SphereGeometry(0.135, 16, 12), this.std(c.color, { roughness: 0.16, metalness: 0.15, emissive: c.color, emissiveIntensity: 0.25 }));
+      const ch = new T.Mesh(new T.SphereGeometry(0.135, 10, 8), this.std(c.color, { roughness: 0.16, metalness: 0.15, emissive: c.color, emissiveIntensity: 0.25 }));
       ch.position.set(Math.cos(a) * 0.39, 0.53, Math.sin(a) * 0.39);
       ch.visible = false; g.add(ch);
       return ch;
     });
     const token = new T.Sprite(new T.SpriteMaterial({ map: this.tokenTex(p.token, p.emoji, p.color) }));
     token.scale.setScalar(1.02); token.position.y = 1.02; g.add(token);
-    const glow = new T.Mesh(new T.TorusGeometry(0.88, 0.075, 10, 40), this.std('#ffd86b', { emissive: '#ffbe38', emissiveIntensity: 1.4 }));
+    const glow = new T.Mesh(new T.TorusGeometry(0.88, 0.075, 8, 28), new T.MeshBasicMaterial({ color: '#ffd86b' }));
     glow.rotation.x = Math.PI / 2; glow.position.y = 0.05; glow.visible = false; g.add(glow);
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     glow.castShadow = false;   // it pulses every frame: its shadow would need working out every frame too
@@ -1110,8 +1109,7 @@ const Board3D = {
       else if (pc.anim) pc.anim.to = to;
       pc.node = p.node;
       pc.glow.visible = !!p.turn;
-      pc.glow.material.color.set('#ffe07d');
-      pc.glow.material.emissive.set(p.color);
+      pc.glow.material.color.set(p.color).lerp(new T.Color('#ffe07d'), 0.45);
       pc.cherries.forEach((ch, i) => {
         const on = p.won.includes(i);
         if (on && !ch.visible) ch.pop = performance.now();
@@ -1128,10 +1126,11 @@ const Board3D = {
       this.markerKey = mk;
       this.clearMarkers();
       const color = st.turnColor, sq = CAKE_BOARD.sq;
+      const ringCol = new T.Color(color).lerp(new T.Color('#ffe382'), 0.42);
       st.markers.forEach((m, i) => {
         const s = sq[m.node];
-        const ring = new T.Mesh(new T.TorusGeometry(m.node === 'hub' ? CAKE.HUB - 0.12 : 1.18, 0.1, 12, 48),
-          this.std('#ffe382', { emissive: color, emissiveIntensity: 1.55 }));
+        const ring = new T.Mesh(new T.TorusGeometry(m.node === 'hub' ? CAKE.HUB - 0.12 : 1.18, 0.1, 8, 32),
+          new T.MeshBasicMaterial({ color: ringCol }));
         ring.rotation.x = Math.PI / 2;
         ring.position.set(s.x, s.top + 0.12, s.z);
         ring.userData.pulse = i;
@@ -1142,7 +1141,7 @@ const Board3D = {
         sp.renderOrder = 10;
         this.markers.add(sp);
         for (const id of m.path.slice(0, -1)) {
-          const d = new T.Mesh(new T.SphereGeometry(0.14, 10, 8), this.std('#fff4cc', { emissive: '#ffbe38', emissiveIntensity: 0.95 }));
+          const d = new T.Mesh(new T.SphereGeometry(0.14, 6, 5), new T.MeshBasicMaterial({ color: '#ffea9e' }));
           d.position.set(sq[id].x, sq[id].top + 0.22, sq[id].z);
           this.markers.add(d);
         }
@@ -1176,7 +1175,7 @@ const Board3D = {
       g.beginPath(); g.arc(128, 128, 114, 0, 7); g.stroke();
       g.fillStyle = '#182230'; g.font = '900 144px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(letter, 128, 138);
-    });
+    }, 256, false, 2);
   },
 
   /* ------------------------- The camera ------------------------- */
@@ -1255,7 +1254,8 @@ const Board3D = {
     }
     for (const m of this.markers.children) if (m.userData.pulse != null) m.scale.setScalar(1 + 0.08 * Math.sin(now / 220 + m.userData.pulse));
     if (!this.reduce) {
-      for (const fm of this.twinkleMats) fm.emissiveIntensity = 1.95 + 0.35 * Math.sin(now / 520);
+      const w = 0.5 + 0.5 * Math.sin(now / 520);
+      for (const fm of this.twinkleMats) fm.color.setRGB(1, 0.85 + 0.12 * w, 0.45 + 0.2 * w);
       if (this.star) this.star.rotation.y = Math.sin(now / 2400) * 0.16;
       const a = this.snow.geometry.attributes.position;
       for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 26; }
