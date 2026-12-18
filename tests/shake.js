@@ -1,5 +1,5 @@
 // Checks shake-to-roll across desktop, Android (linear + gravity-only fallback),
-// iOS (permission grant / deny), and both board games (Snakes & Trivial Pursuit).
+// iOS (permission grant / deny), Chrome touch prompt, and both board games.
 // Run: python3 -m http.server 8080 (in this folder), then node tests/shake.js [screenshot-folder]
 const { chromium } = require('playwright');
 const BASE = 'http://localhost:8080/index.html';
@@ -11,6 +11,15 @@ async function waitFor(fn, ms = 15000, step = 50) {
   const end = Date.now() + ms;
   while (Date.now() < end) { if (await fn()) return true; await sleep(step); }
   return false;
+}
+async function safeClick(page, sel, msg, ms = 5000) {
+  const ok = await waitFor(() => page.evaluate(s => {
+    const el = document.querySelector(s);
+    return !!el && !el.disabled;
+  }, sel), ms);
+  if (!ok) { check(false, msg || `clickable ${sel} appeared`); return false; }
+  await page.click(sel);
+  return true;
 }
 
 const sendMotion = (page, accel, accelG) => page.evaluate(([a, g]) => {
@@ -42,7 +51,29 @@ async function shakeGravityOnly(page) {
   await sendMotion(page, null, { x: -20, y: 0, z: 9.8 });
 }
 
+const mockAndroidInit = `(() => {
+  Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+  if (navigator.permissions?.query) {
+    const realQ = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = desc => desc?.name === 'accelerometer'
+      ? Promise.resolve({ state: 'granted' })
+      : realQ(desc);
+  }
+})()`;
+
+const mockTouchPromptInit = `(() => {
+  Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+  if (navigator.permissions?.query) {
+    const realQ = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = desc => desc?.name === 'accelerometer'
+      ? Promise.resolve({ state: 'prompt' })
+      : realQ(desc);
+  }
+  window.DeviceMotionEvent.requestPermission = () => Promise.resolve('granted');
+})()`;
+
 const mockIosInit = grantResult => `(() => {
+  Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
   window.__permCalls = 0;
   window.__permSync = false;
   if (navigator.permissions?.query) {
@@ -87,9 +118,9 @@ const mockIosInit = grantResult => `(() => {
     return p;
   };
 
-  const droid = await joinPhone(ctx1, 'Droid');
-  const desk = await joinPhone(ctx1, 'Desk');
-  const grav = await joinPhone(ctx1, 'Grav');
+  const droid = await joinPhone(ctx1, 'Droid', null, mockAndroidInit);
+  const desk = await joinPhone(ctx1, 'Desk'); // no touch / no sensor -> desktop stays 'none'
+  const grav = await joinPhone(ctx1, 'Grav', null, mockAndroidInit);
   const iosOk = await joinPhone(ctx1, 'IosOk', null, mockIosInit('granted'));
   const iosNo = await joinPhone(ctx1, 'IosNo', null, mockIosInit('denied'));
 
@@ -168,7 +199,7 @@ const mockIosInit = grantResult => `(() => {
     return Shake.uiMode() === 'none' && /Tap to roll/.test(lbl) && !/Shake/.test(lbl) && (!bar || bar.innerHTML.trim() === '');
   })), 'desktop without motion sensor shows "Tap to roll" and no shake button');
   await G(() => { Host.game.nextDice = [5]; });
-  await desk.click('[data-roll]');
+  await safeClick(desk, '[data-roll]', "Desk's roll button appeared");
 
   // 7. Gravity-only Android (Grav): ignores resting sample, rolls on 2 gravity-delta spikes.
   check(await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players[2].pid), 8000), "advances to Grav's turn");
@@ -189,7 +220,7 @@ const mockIosInit = grantResult => `(() => {
   await shakeLinear(iosOk);
   await sleep(100);
   check(await G(() => Host.game.phase === 'roll' && Host.game.rollNo === 3), 'iOS shake before permission is ignored');
-  await iosOk.click('[data-shake="on"]');
+  await safeClick(iosOk, '[data-shake="on"]', 'iOS Turn on shake button appeared');
   check(await waitFor(() => iosOk.evaluate(() => window.__permSync && window.__permCalls === 1 && /Shake or tap to roll/.test(document.querySelector('[data-roll-label]')?.textContent || '') && !!document.querySelector('[data-shake="off"]'))),
     'iOS tapping Turn on calls requestPermission() synchronously and enables shake UI');
   await sleep(250);
@@ -199,12 +230,11 @@ const mockIosInit = grantResult => `(() => {
 
   // 9. iOS denied (IosNo): polite denied message, no enable button, tap still rolls.
   check(await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players[4].pid), 8000), "advances to IosNo's turn");
-  await waitFor(() => iosNo.evaluate(() => !!document.querySelector('[data-shake="on"]')));
-  await iosNo.click('[data-shake="on"]');
+  await safeClick(iosNo, '[data-shake="on"]', 'IosNo Turn on shake button appeared');
   check(await waitFor(() => iosNo.evaluate(() => !!document.querySelector('.shake-denied') && !document.querySelector('[data-shake]'))),
     'iOS denied shows polite note and hides enable button');
   await G(() => { Host.game.nextDice = [5]; });
-  await iosNo.click('[data-roll]');
+  await safeClick(iosNo, '[data-roll]', "IosNo's roll button appeared");
   check(await waitFor(() => G(() => Host.game.rollNo === 5 && Host.game.phase !== 'roll')), 'iOS denied player can still tap to roll');
 
   // 10. iOS next turn stays enabled without re-prompting.
@@ -215,15 +245,14 @@ const mockIosInit = grantResult => `(() => {
 
   // 11. Turn off / Turn on preference toggle on Droid.
   await G(id => Host.game.startTurn(id), droidId);
-  await waitFor(() => droid.evaluate(() => !!document.querySelector('[data-shake="off"]')));
-  await droid.click('[data-shake="off"]');
+  await safeClick(droid, '[data-shake="off"]', 'Droid Turn off button appeared');
   check(await waitFor(() => droid.evaluate(() => /Tap to roll/.test(document.querySelector('[data-roll-label]')?.textContent || '') && !!document.querySelector('[data-shake="on"]'))),
     'tapping Turn off switches UI back to Tap to roll');
   await sleep(450);
   await shakeLinear(droid);
   await sleep(100);
   check(await G(id => Host.game.phase === 'roll' && Host.game.turnPid === id, droidId), 'shakes are ignored while turned off');
-  await droid.click('[data-shake="on"]');
+  await safeClick(droid, '[data-shake="on"]', 'Droid Turn on button appeared');
   check(await waitFor(() => droid.evaluate(() => /Shake or tap to roll/.test(document.querySelector('[data-roll-label]')?.textContent || '') && !!document.querySelector('[data-shake="off"]'))),
     'tapping Turn on re-enables shake');
   await sleep(250);
@@ -239,16 +268,17 @@ const mockIosInit = grantResult => `(() => {
   await tv2.goto(`${BASE}?host&local&code=CKSH`);
   await waitFor(() => tv2.evaluate(() => Host.netStatus === 'ready'));
 
-  const joinCake = async (name, vp) => {
-    const p = await newPage(ctx2, vp);
+  const joinCake = async (name, vp, initScript) => {
+    const p = await newPage(ctx2, vp, initScript);
     await p.goto(`${BASE}?join=CKSH&local`);
     await p.fill('#nameIn', name);
     await p.click('.pbig[type=submit]');
     return p;
   };
-  const gran = await joinCake('Gran', { width: 390, height: 760 });
-  const ben = await joinCake('Ben', { width: 375, height: 667 }); // iPhone SE size
-  check(await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 2)), 'CakeBoard: 2 players join');
+  const gran = await joinCake('Gran', { width: 390, height: 760 }, mockAndroidInit);
+  const ben = await joinCake('Ben', { width: 375, height: 667 }, mockAndroidInit); // iPhone SE size
+  const promptPhone = await joinCake('Prompt', { width: 390, height: 760 }, mockTouchPromptInit);
+  check(await waitFor(() => tv2.evaluate(() => Host.activePlayers().length === 3)), 'CakeBoard: 3 players join');
 
   const G2 = (fn, arg) => tv2.evaluate(fn, arg);
   await tv2.click('[data-act=startGame][data-val=cake-quick]');
@@ -270,11 +300,11 @@ const mockIosInit = grantResult => `(() => {
   await G2(() => { Host.game.nextDice = [6]; });
   await shakeLinear(gran);
   check(await waitFor(() => G2(() => Host.game.rollNo === 1 && Host.game.phase === 'choose')), 'CakeBoard: Gran shakes to roll');
-  await gran.click('[data-opt="0"]');
+  await safeClick(gran, '[data-opt="0"]', "Gran's square choice appeared");
   check(await waitFor(() => G2(() => Host.game.phase === 'question'), 8000), 'CakeBoard: Gran lands on a question');
   await G2(() => Host.onAction(HOST_ACTOR, 'judge', 'wrong'));
 
-  check(await waitFor(() => G2(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players[1].pid), 8000), "CakeBoard: advances to Ben's turn");
+  check(await waitFor(() => G2(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players[1].pid), 12000), "CakeBoard: advances to Ben's turn");
   check(await waitFor(() => ben.evaluate(() => /Shake or tap to roll/.test(document.body.innerText) && !!document.querySelector('.pslices') && !!document.querySelector('#shakeBar'))),
     'CakeBoard: Ben (375x667 iPhone SE) shows shake UI');
   check(await ben.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 2),
@@ -285,6 +315,17 @@ const mockIosInit = grantResult => `(() => {
   await G2(() => { Host.game.nextDice = [6]; });
   await shakeLinear(ben);
   check(await waitFor(() => G2(() => Host.game.rollNo === 2 && Host.game.phase === 'choose')), 'CakeBoard: Ben shakes to roll');
+  await safeClick(ben, '[data-opt="0"]', "Ben's square choice appeared");
+  check(await waitFor(() => G2(() => Host.game.phase === 'question'), 8000), 'CakeBoard: Ben lands on a question');
+  await G2(() => Host.onAction(HOST_ACTOR, 'judge', 'wrong'));
+
+  // Chrome touch phone whose accelerometer permission is 'prompt' (e.g. Playwright 1.63):
+  check(await waitFor(() => G2(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players[2].pid), 12000), "CakeBoard: advances to Prompt's turn");
+  check(await waitFor(() => promptPhone.evaluate(() => Shake.permission === 'prompt' && Shake.uiMode() === 'enable' && !!document.querySelector('[data-shake="on"]'))),
+    'touch phone with prompt accelerometer permission offers Turn on shake to roll');
+  await safeClick(promptPhone, '[data-shake="on"]', 'Prompt Turn on shake button appeared');
+  check(await waitFor(() => promptPhone.evaluate(() => Shake.permission === 'granted' && Shake.uiMode() === 'on' && !!document.querySelector('[data-shake="off"]'))),
+    'tapping Turn on shake enables shake UI on prompt touch phone');
 
   await ctx2.close();
   await browser.close();

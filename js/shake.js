@@ -273,7 +273,7 @@ const Shake = {
 
   onMotion(e) {
     if (!this.armed || document.visibilityState === 'hidden') return;
-    if (document.getElementById('installHelp') || document.getElementById('dialog')) return;
+    if (document.getElementById('installHelp') || document.getElementById('dialog') || document.getElementById('rulesOverlay')) return;
     if (!this.supported && this.hasRealReading(e)) {
       this.supported = true;
       this.stopProbe();
