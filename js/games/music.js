@@ -410,6 +410,10 @@ class MusicGame {
         const start = this.startAt === 'middle' ? Math.floor(d * 0.3) : this.ladder ? await this.soundStart(track.file) : 0;
         if (stale()) return done(false);
         this.clipStart = start;
+        // The song is ready: count everyone in before its first bit (beta test).
+        clearTimeout(giveUp);
+        await this.countIn(stale);
+        if (stale()) return done(false);
         if (this.ladder) this.startLadder();
         else this.playClip(true);
         done(true);
@@ -429,6 +433,22 @@ class MusicGame {
       a.src = this.url;
       a.load();
       giveUp = setTimeout(() => done(false), 15000);
+    });
+  }
+
+  /* "Get ready… 3, 2, 1" on the TV and the phones, with a bip each second, so nobody
+     misses the start of the first bit (1 second in Quickest wins). */
+  countIn(stale) {
+    return new Promise(resolve => {
+      let n = MusicGame.COUNT_IN;
+      const tick = () => {
+        if (stale() || n <= 0) { this.countdown = 0; return resolve(); }
+        this.countdown = n;
+        Sfx.play('step', n--);
+        this.h.update();
+        setTimeout(tick, 1000);
+      };
+      tick();
     });
   }
 
@@ -849,6 +869,10 @@ class MusicGame {
 
   renderHost() {
     if (this.phase === 'setup') return this.renderSetup();
+    if (this.phase === 'loading' && this.countdown) {
+      return `<div class="stage-sub" style="margin:0">Song ${this.round + 1} of ${this.rounds}</div>
+        <div class="stage-title">🎧 Get ready…</div><div class="countdown-big">${this.countdown}</div>`;
+    }
     if (this.phase === 'loading') {
       return `<div class="stage-title">🎵 Name That Tune</div><div class="eq paused"><span></span><span></span><span></span><span></span><span></span></div>
         <div class="stage-sub">Finding a song…</div>`;
@@ -928,6 +952,7 @@ class MusicGame {
   /* ------------------------- Phones ------------------------- */
   viewFor(p) {
     if (this.phase === 'setup') return { kind: 'message', emoji: '🎵', head: 'Name That Tune', text: 'Getting the music ready on the TV…' };
+    if (this.phase === 'loading' && this.countdown) return { kind: 'message', emoji: '🎧', head: `Get ready… ${this.countdown}`, text: `Song ${this.round + 1} of ${this.rounds}: listen!` };
     if (this.phase === 'loading') return { kind: 'message', emoji: '🎧', head: 'Get ready…', text: 'Finding a song' };
     if (this.phase === 'play' && this.ladder) {
       const has = p.pid in this.answers;
@@ -988,4 +1013,5 @@ MusicGame.LADDERS = {
   half: { steps: [0.5, 1, 2, 4, 8, 16], pts: [6, 5, 4, 3, 2, 1] },
   one:  { steps: [1, 2, 4, 8, 16],      pts: [5, 4, 3, 2, 1] },
 };
-MusicGame.WRONG = 2;                  // points lost for a wrong answer
+MusicGame.WRONG = 2;
+MusicGame.COUNT_IN = 3;                // seconds of "Get ready… 3, 2, 1" before each song                  // points lost for a wrong answer

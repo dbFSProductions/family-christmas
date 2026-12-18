@@ -426,7 +426,13 @@ const speechStub = () => {
   await sleep(100);
   await shot(tv, 'tv-music-setup');
   await tv.click('[data-act=begin]');
+  // Beta test: a countdown to get everyone ready before the first bit of each song.
+  check(await waitFor(() => tv.evaluate(() => Host.game.countdown === 3 && /Get ready/.test(document.body.innerText)), 15000, 50), 'before the song: "Get ready… 3" on the TV');
+  check(await waitFor(() => gran.evaluate(() => /Get ready… [123]/.test(document.body.innerText)), 3000, 50), '…and on the phones');
+  check(await tv.evaluate(() => document.getElementById('audio').paused && Host.game.phase === 'loading'), '…and the song waits for it (no answering yet)');
+  const counted = Date.now();
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'play'), 15000), 'a song starts');
+  check(Date.now() - counted > 1800, `…after the 3, 2, 1 (${((Date.now() - counted) / 1000).toFixed(1)}s)`);
   const start = await tv.evaluate(() => Host.game.clipStart);
   check(start > 1.3 && start < 1.6, `leading silence skipped: the clip starts at ${start.toFixed(2)}s`);
   check(await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20), 'the first clip stops by itself');
