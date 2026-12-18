@@ -216,6 +216,10 @@ const noWebGL = () => {
     await shot(tv2, `cake-tv-8-${w}`);
   }
 
+  // Close the two TVs (and their phones) finished with before timing a move: with them
+  // still open, a slow computer (like GitHub's) took over 8 seconds to move the piece.
+  await Promise.all([ctx.close(), ctx2.close()]);
+
   // Questions read aloud (the TV's usual setting).
   const ctx3 = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   await ctx3.addInitScript(() => { localStorage.setItem('bdg-speech', '"question"'); });
@@ -236,9 +240,9 @@ const noWebGL = () => {
   check(await waitFor(() => bob.evaluate(() => /The TV is reading it out/.test(document.body.innerText))), "…the other phone says the TV is reading it");
   check(await ann.evaluate(() => /Listen to the TV/.test(document.body.innerText)), "…and Ann's says to listen to the TV");
 
-  // Close the TVs and phones finished with, so a slow computer (like GitHub's) isn't also
-  // drawing their 3D boards while the next checks run.
-  await Promise.all([ctx.close(), ctx2.close(), ctx3.close()]);
+  // Close this TV and its phones too, so a slow computer (like GitHub's) isn't also
+  // running them while the next checks run.
+  await ctx3.close();
 
   // Restarting after a single roll: the new game's first roll still shows the dice on the TV.
   const ctx4 = await newCtx();

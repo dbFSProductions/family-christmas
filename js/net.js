@@ -46,7 +46,13 @@ const Net = (() => {
             // Point the player at the new connection first: closing the old one can fire its
             // 'close' straight away, and that must not look like the player leaving.
             byPid.set(pid, conn);
-            if (old && old !== conn) { try { old.close(); } catch { /* ignore */ } }
+            if (old && old !== conn) {
+              // Tell the old connection first: if it's another phone (one that answered
+              // "Are you Katie?" with Yes), it stops trying to take the player back. The
+              // same phone reconnecting has already stopped listening to it.
+              try { old.send({ type: 'replaced' }); } catch { /* ignore */ }
+              setTimeout(() => { try { old.close(); } catch { /* ignore */ } }, 500);
+            }
           }
           if (pid) onMessage(pid, msg);
         });
