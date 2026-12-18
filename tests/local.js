@@ -392,9 +392,14 @@ const speechStub = () => {
     round({ winner: a }); out.push(level() === 'main');                                                       // a right buzz alone: fine
     round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } });
     out.push(level() === 'medium');                                                                            // nobody got it, twice: down a level
+    // Worldwide, buzz-in can ask only a few medium History questions: the easier ones instead.
+    store.set('bdg-region', 'world');
+    const fewHist = triviaBank('hist', 'medium').all.filter(x => Blind.canAsk(x[0], x[1])).length < TriviaGame.MIN_MEDIUM;
+    out.push(fewHist && g.draw('hist').level === 'easy' && g.draw('music').level === 'medium');
+    store.set('bdg-region', 'uk');
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one); nobody getting it twice makes it easier');
+  }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one); nobody getting it twice takes it down a level; too few medium questions it can ask: the easier ones');
 
   /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));

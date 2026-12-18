@@ -85,9 +85,13 @@ class TriviaGame {
      got wrong and it goes down a level (medium, then easier), two that most got right
      and it goes back up one. */
   draw(catId) {
-    const want = this.h.player(this.chooser)?.easy ? 'easy' : Catchup.level(this, 'room');
+    let want = this.h.player(this.chooser)?.easy ? 'easy' : Catchup.level(this, 'room');
+    const canAsk = row => !this.hard || Blind.canAsk(row[0], row[1]);
+    // Buzz in can't ask every medium question (years, "Which of these…"): with only a
+    // handful left in a category, it uses the easier ones instead of repeating them.
+    if (want === 'medium' && triviaBank(catId, 'medium').all.filter(canAsk).length < TriviaGame.MIN_MEDIUM) want = 'easy';
     const { all, key, easy: fromEasy, level } = triviaBank(catId, want);
-    const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
+    const ok = i => canAsk(all[i]);
     let used = store.get(key, []);
     let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
     if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }
@@ -465,3 +469,4 @@ TriviaGame.RIGHT = 2;         // normal quiz: a right answer
 TriviaGame.BUZZ_RIGHT = 3;    // buzz-in: right first letter
 TriviaGame.BUZZ_WRONG = -1;   // buzz-in: wrong letter or too slow
 TriviaGame.OPTION_RIGHT = 1;  // buzz-in: right from the four answers
+TriviaGame.MIN_MEDIUM = 8;    // buzz-in: fewer medium questions it can ask in a category, and catch-up uses the easier ones
