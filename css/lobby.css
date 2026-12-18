@@ -658,6 +658,13 @@
   transform: translateY(4px);
   box-shadow: inset 0 2px 5px rgba(255, 255, 255, .32), 0 4px 0 #052113, 0 0 34px rgba(34, 197, 94, .45);
 }
+.player .rollbtn.shaking {
+  border-color: #ffe58b;
+  box-shadow: inset 0 2px 5px rgba(255, 255, 255, .45), inset 0 0 42px rgba(255, 229, 139, .24), 0 8px 0 #052113, 0 0 34px rgba(255, 211, 109, .5);
+}
+.player .shake-btn.is-on {
+  opacity: .8; font-size: .78em; padding: 6px 13px; color: #b8daf0;
+}
 
 /* Bluff text entry card & glowing word. */
 .player .bluff-word {
