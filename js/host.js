@@ -83,6 +83,8 @@ const GAME_LIST = [
     card: { art: 'jukebox', title: 'Name That Tune', desc: 'Guess songs from your own music collection.', btn: 'Play', wide: true } },
 ];
 
+function rulesListHtml(rules) { return `<ul class="rules-list">${rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`; }
+
 /* "How to play": shown before a game when the voice is off (Host.chooseGame).
    Ready, on the TV or any phone, starts the game itself. */
 class RulesCard {
@@ -98,7 +100,7 @@ class RulesCard {
     return `<div class="rules-card">
         <div class="winner">How to play</div>
         <div class="stage-sub rules-game">${esc(this.def.title)}</div>
-        <ul class="rules-list">${this.def.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+        ${rulesListHtml(this.def.rules)}
         <button class="btn primary rules-go" data-act="rulesReady" data-primary>Ready: start the game ▶</button>
         <div class="stage-sub muted">Or press Ready on any phone.</div>
       </div>`;
@@ -107,7 +109,7 @@ class RulesCard {
     return {
       kind: 'message', head: '📖 How to play',
       html: true,
-      text: `<ul class="rules-list">${this.def.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ul>`,
+      text: rulesListHtml(this.def.rules),
       buttons: [{ label: 'Ready: start the game', action: 'rulesReady', style: 'good' }],
     };
   }
@@ -371,6 +373,8 @@ const Host = {
       let view = !p.appVersion ? this.updateView() : this.game ? this.game.viewFor(p) : this.lobbyView(p);
       const t = TOKENS[p.token % TOKENS.length];
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
+      const def = this.rulesDef();
+      if (def && p.appVersion) view = { ...view, rules: { title: def.title, list: def.rules } };
       view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
       // A countdown's time left changes every moment: on its own it's no reason to send
       // the screen again (and redraw the phone), but whenever the screen is sent it goes
@@ -426,6 +430,7 @@ const Host = {
         case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
+        case 'rules': this.rulesOpen = !this.rulesOpen; this.drawRules(); return;
         // Reloading keeps the join code and the players (they're saved), so phones reconnect by themselves.
         case 'restart':
           if (await Dialog.confirm(this.game && !this.game.over
@@ -543,6 +548,8 @@ const Host = {
     document.addEventListener('keydown', e => {
       if (e.target.matches('input, textarea, select') || document.getElementById('dialog')) return;
       if (e.ctrlKey || e.metaKey || e.altKey || document.getElementById('installHelp')) return;
+      // The rules are open: Enter or Escape closes them (rather than pressing a game button).
+      if (this.rulesOpen && ['Enter', 'Escape', ' '].includes(e.key)) { e.preventDefault(); this.rulesOpen = false; this.drawRules(); return; }
       // A focused button or link presses itself: don't press the main button instead.
       if ((e.key === 'Enter' || e.key === ' ') && !e.target.closest('button, a, [role=button]')) {
         const btn = $('#app [data-primary]');
@@ -655,6 +662,40 @@ const Host = {
       </div>`;
     if (!this.game) this.drawQr();
     this.game?.afterRender?.();
+    this.drawRules();
+  },
+
+  /* "How to play" again, mid-game (beta test: some players still weren't sure).
+     The rules sit over the game, which carries on underneath, until closed. They're
+     outside #app, so the game's own redraws leave them alone. */
+  rulesDef() {
+    if (!this.game || this.game instanceof RulesCard) return null;
+    const def = GAME_LIST.find(g => g.id === this.game.listId);
+    return def?.rules ? def : null;
+  },
+
+  drawRules() {
+    const def = this.rulesDef();
+    if (!def) this.rulesOpen = false;
+    let el = document.getElementById('rulesOverlay');
+    if (!this.rulesOpen) { el?.remove(); this.rulesShown = null; return; }
+    if (el && this.rulesShown === def) return;
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rulesOverlay';
+      el.className = 'dialog-overlay rules-overlay';
+      el.addEventListener('click', e => {
+        if (e.target === el || e.target.closest('[data-close-rules]')) { this.rulesOpen = false; this.drawRules(); }
+      });
+      document.body.appendChild(el);
+    }
+    this.rulesShown = def;
+    el.innerHTML = `<div class="dialog-box rules-box" role="dialog" aria-label="How to play">
+        <div class="winner">📖 How to play</div>
+        <div class="stage-sub rules-game">${esc(def.title)}</div>
+        ${rulesListHtml(def.rules)}
+        <div class="dialog-btns"><button class="btn primary" data-close-rules>✓ Got it</button></div>
+      </div>`;
   },
 
   renderHeader() {
@@ -677,6 +718,7 @@ const Host = {
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
+        ${this.rulesDef() ? `<button class="btn small" data-act="rules" title="How to play this game">📖 Rules</button>` : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
         ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the Voice Voucher you were given, to use the natural voices">🎙️ Got a Voice Voucher?</button>` : ''}
         ${!this.game ? (this.settingsOpen
