@@ -76,7 +76,7 @@
 .join-txt strong { display: block; color: #fff; font-size: 1.55em; text-transform: uppercase; margin-bottom: .22em; }
 .join-txt .url { overflow-wrap: anywhere; }
 .join-txt .code {
-  font-size: min(3.25em, 22cqi); font-weight: 900; line-height: 1.12; color: #ffe897;
+  font-size: min(4.225em, 28.6cqi); font-weight: 900; line-height: 1.12; color: #ffe897;
   text-shadow: 0 .04em #ffa315, 0 .1em .08em #7d3800, 0 0 .32em #ffb421bb;
 }
 .playersbox { flex: 1; min-height: 6em; display: flex; flex-direction: column; gap: .65em; padding: .85em; }
