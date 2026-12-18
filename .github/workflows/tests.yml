@@ -65,7 +65,7 @@ jobs:
           echo "::group::merge-main"
           node tests/merge-main.js || failed="$failed merge-main"
           echo "::endgroup::"
-          for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
+          for t in local cake snakes shake brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
             echo "::group::$t"
             node tests/$t.js || failed="$failed $t"
             echo "::endgroup::"

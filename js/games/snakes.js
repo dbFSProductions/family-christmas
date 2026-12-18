@@ -555,7 +555,7 @@ class SnakesGame {
     const die = this.dice && this.phase !== 'roll' && this.phase !== 'rolling' ? `<span class="sl-mini">${dieSvg(this.dice)}</span>` : '';
     let text = '', btns = '';
     if (this.phase === 'roll') {
-      text = this.msg ? esc(this.msg) : 'tap 🎲 Roll on your phone';
+      text = this.msg ? esc(this.msg) : 'shake or tap 🎲 on your phone';
       btns = `<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>`;
     } else if (this.phase === 'rolling') text = 'rolling…';
     else if (this.phase === 'choose' && this.auto != null) text = `moving to square ${this.moves[this.auto].to}…`;
