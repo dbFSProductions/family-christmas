@@ -120,6 +120,7 @@ class TriviaGame {
         update: () => this.h.update(),
       });
     } else this.phase = 'question';
+    this.buzz?.lockUntilRead(`${this.cat(this.q.cat).name}. ${this.q.q}`);  // before it's read
     this.readQuestion();
     this.h.update();
   }
@@ -140,8 +141,8 @@ class TriviaGame {
     if (!this.pickers().length) return this.reveal(); // everyone buzzed wrong
     this.buzz.stop();
     this.phase = 'question';
-    if (Speech.mode === 'all') Speech.question('Nobody got it. Here are the answers.', this.q.opts);
-    else Speech.say('Nobody got it. Here are the answers.');
+    // The answers are on the TV and the phones: ask everyone to pick (rather than read them all out).
+    Speech.say('Over to you all: pick an answer on your phone!');
     this.h.update();
   }
 
@@ -211,7 +212,8 @@ class TriviaGame {
     const cheesy = Object.entries(this.results).filter(([, r]) => r.newWedge).map(([pid]) => name(pid));
     let s = `The answer is ${answer}.`;
     if (winner) s += ` ${name(winner)} knew it!`;
-    if (right.length) s += ` Well done ${listNames(right)}.`;
+    if (!winner && right.length > 1 && right.length === this.h.activePlayers().length) s += ' Everybody got that! Well done.';
+    else if (right.length) s += ` Well done ${listNames(right)}.`;
     if (!winner && !right.length) s += ' Nobody got that one!';
     if (cheesy.length) s += ` ${listNames(cheesy)} ${cheesy.length > 1 ? 'win' : 'wins'} the ${this.cat(this.q.cat).name} slice of cake!`;
     Speech.say(s, { finish: true });

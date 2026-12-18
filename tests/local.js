@@ -199,9 +199,33 @@ const speechStub = () => {
   const pts = () => tv.evaluate(() => Object.fromEntries(Host.players.map(p => [p.name, Host.game.points[p.pid] || 0])));
   const press = async (p, L) => { await sleep(450); await p.click(`[data-opt="${L.charCodeAt(0) - 65}"]`); };
   await tv.click('[data-act=startGame][data-val=trivia-hard]');
+  // Beta test: people buzzed before the question had been read. Hold the TV's voice mid-question.
+  await tv.evaluate(() => { window.__hold = true; window.__held = []; });
   await tv.click('[data-act=pickCat][data-val=hist]');
   check(await tv.evaluate(() => Host.game.phase === 'blind' && !document.querySelector('.answers')), 'buzz-in quiz: TV shows the question with no answers');
-  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]')));
+  await sleep(2500);
+  check(await gran.evaluate(() => !!document.querySelector('[data-buzz][disabled]') && /WAIT/.test(document.querySelector('[data-buzz]').innerText)),
+    'while the TV is still reading the question, the phones\' buzzers are off ("WAIT…")');
+  check(await tv.evaluate(() => /Listen to the whole question/.test(document.body.innerText)), '…and the TV says to listen to the whole question');
+  await tv.evaluate(() => Host.onAction(Host.players.find(p => p.name === 'Gran'), 'buzz'));
+  check(await tv.evaluate(() => !Host.game.buzz.cur && !Host.game.buzz.queue.length), '…and a buzz sent anyway is ignored');
+  check(await tv.evaluate(() => Host.game.buzz.locked), '(the buzzers are still off just before the voice finishes)');
+  await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); window.__openWait = Date.now(); });
+  check(await waitFor(() => tv.evaluate(() => !Host.game.buzz.locked), 1500), 'once the question has been read, the buzzers come on straight away');
+  check(await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')), 3000), '…on the phones too');
+  check(await tv.evaluate(() => {   // With the TV not reading questions: they come on after about the time it takes to read it.
+    const was = Speech.mode; Speech.mode = 'rules';
+    const b = new BuzzRound(Host.game, 'Paris', { onRight() {}, onWrong() {}, onAllOut() {}, update() {} });
+    b.lockUntilRead('Short question?');     // 1.5 s + 60 ms a letter: about 2.5 s
+    Speech.mode = was;
+    window.__lockTest = b;
+    return b.locked;
+  }), 'with the TV not reading the question, the buzzers start off…');
+  await sleep(1500);
+  check(await tv.evaluate(() => window.__lockTest.locked), '…stay off while it is being read…');
+  check(await waitFor(() => tv.evaluate(() => !window.__lockTest.locked), 2500), '…and come on after about as long as reading it takes');
+  await tv.evaluate(() => window.__lockTest.destroy());
+  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')));
   const halves = await gran.evaluate(() => [document.querySelector('.buzzer'), document.querySelector('.safe-btn')].map(el => Math.round(el.getBoundingClientRect().height)));
   check(halves[0] > 200 && Math.abs(halves[0] - halves[1]) < 10, `the phone is split into BUZZ and Play it safe, the same size (${halves.join(' / ')}px)`);
   await shot(gran, 'phone-buzzer');
@@ -225,6 +249,8 @@ const speechStub = () => {
   await bob.click('[data-btn="0"]'); // Play it safe
   await mia.click('[data-btn="0"]');
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'question')), 'when nobody is left to try, the four answers appear');
+  check(await waitFor(() => tv.evaluate(() => { const s = window.__said.slice(-3).join(' '); return /pick an answer on your phone/.test(s) && !/Nobody got it/.test(s); }), 3000),
+    '…and the TV asks everyone to pick (not "Nobody got it")');
   const correct = await tv.evaluate(() => Host.game.q.correct);
   for (const p of [bob, mia]) await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.grid [data-opt]').length === 4));
   check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('You sit this one out') && !document.querySelector('.pbtns.grid'))), 'a wrong buzzer sits out the four answers');
@@ -243,7 +269,7 @@ const speechStub = () => {
   // Gran already has 3 geography points, so a right buzz (+3) makes 6 and wins the slice of cake.
   await tv.evaluate(() => { const g = Host.game, id = Host.players.find(p => p.name === 'Gran').pid; g.catPts[id].geo = 3; g.points[id] += 3; });
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'geo'));
-  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]')));
+  await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')));
   const L2 = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
   await gran.keyboard.press(' '); // laptop players buzz with the space bar
   await waitFor(() => gran.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
@@ -273,7 +299,7 @@ const speechStub = () => {
   await waitFor(() => tv.evaluate(() => Host.game.phase === 'pick'));
   await tv.evaluate(() => Host.onAction(HOST_ACTOR, 'pickCat', 'sci'));
   const bad = await tv.evaluate(() => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find(L => !Blind.letters(Host.game.answerText()).includes(L)));
-  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]')));
+  for (const p of [gran, ben, bob, mia]) await waitFor(() => p.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')));
   for (const p of [gran, ben, bob, mia]) { await p.click('[data-buzz]'); await sleep(100); }
   for (const p of [gran, ben, bob, mia]) {
     await waitFor(() => p.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
@@ -405,7 +431,7 @@ const speechStub = () => {
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'blind'), 8000), 'buzz-in Music Quiz starts with the buzzer');
   const mqLetter = await tv.evaluate(() => Blind.letters(Host.game.answerText())[0]);
-  await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-buzz]')));
+  await waitFor(() => ben.evaluate(() => !!document.querySelector('[data-buzz]:not([disabled])')));
   await ben.click('[data-buzz]');
   await waitFor(() => ben.evaluate(() => document.querySelectorAll('.pbtns.letters [data-opt]').length === 26));
   await press(ben, mqLetter);
@@ -422,6 +448,16 @@ const speechStub = () => {
   await sleep(400);
   const mqSaid = await tv.evaluate(() => window.__said.join(' '));
   check(/Ben buzzed in for 3 points/.test(mqSaid) && /Ben leads with 3 points/.test(mqSaid), 'the scores are read out');
+  check(await tv.evaluate(() => {
+    const g = Host.game, saved = [g.results, g.buzz];
+    g.buzz = null;
+    g.results = Object.fromEntries(Host.activePlayers().map(p => [p.pid, { correct: true, picked: true }]));
+    const all = g.scoreSpeech();
+    g.results = { [Host.activePlayers()[0].pid]: { correct: true, picked: true } };
+    const one = g.scoreSpeech();
+    [g.results, g.buzz] = saved;
+    return /Everybody got that: a point each/.test(all) && !all.includes(listNames(Host.activePlayers().map(p => p.name))) && !/Everybody/.test(one);
+  }), 'when everyone gets it right, the TV says "Everybody got that", not every name');
   check(await waitFor(() => ben.evaluate(() => document.querySelector('.standing')?.innerText.replace(/\s+/g, ' ').trim() === 'You have 3 points 1st place')), "the phone says how you're doing");
   await shot(ben, 'phone-standing');
   await shot(tv, 'tv-music-board');
@@ -433,6 +469,20 @@ const speechStub = () => {
   check(await tv.evaluate(() => window.__said.length === 0 && Host.game.phase === 'blind'), 'the next question waits while the scores are still being read');
   await tv.evaluate(() => { window.__hold = false; window.__held.forEach(u => u.onend?.()); });
   check(await waitFor(() => tv.evaluate(() => window.__said.some(t => /Question 2/.test(t))), 3000), '…then reads as soon as they finish');
+  // The buzzers count from when the question itself is spoken, not from Next: here the
+  // question hasn't started (it's waiting for something else to be read) and the TV is
+  // quiet for a moment. They must stay off, even past the usual reading time.
+  check(await tv.evaluate(() => {
+    const b = new BuzzRound(Host.game, 'Paris', { onRight() {}, onWrong() {}, onAllOut() {}, update() {} });
+    b.lockUntilRead('Short question?');   // about 2.5 s to read
+    window.__lockTest = b;
+    return b.locked;
+  }), 'buzzers wait for the question to be spoken…');
+  await sleep(3500);
+  check(await tv.evaluate(() => window.__lockTest.locked), '…even in a quiet moment before it starts, past the usual reading time');
+  await tv.evaluate(() => Speech.say('Short question?'));
+  check(await waitFor(() => tv.evaluate(() => !window.__lockTest.locked), 3000), '…and come on once it has been read');
+  await tv.evaluate(() => window.__lockTest.destroy());
   // And it keeps working question after question (it used to stop after the first).
   for (const q of [3, 4, 5]) {
     await tv.evaluate(() => { Host.onAction(HOST_ACTOR, 'reveal'); });

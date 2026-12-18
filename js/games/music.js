@@ -912,7 +912,7 @@ class MusicGame {
         <div class="answers" style="margin-top:1em;font-size:.8em">${tiles}</div>
         ${this.ladder && right.length
           ? `<div class="blind-calls">${right.sort((x, y) => this.answerAt[x.pid] - this.answerAt[y.pid]).map(p => `<span class="blind-call ok">${tokenHtml(p)} ${esc(p.name)}: ${this.short(this.answerStage[p.pid])} · +${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡ fastest' : ''}</span>`).join('')}</div>`
-          : `<div class="stage-sub" style="margin-top:.8em;color:var(--text)">${right.length ? `✅ ${esc(listNames(right.map(p => p.name)))} got it!` : '😮 Nobody got that one!'}</div>`}
+          : `<div class="stage-sub" style="margin-top:.8em;color:var(--text)">${right.length > 1 && right.length === this.h.activePlayers().length ? '✅ Everybody got that!' : right.length ? `✅ ${esc(listNames(right.map(p => p.name)))} got it!` : '😮 Nobody got that one!'}</div>`}
         <div class="actions">
           <button class="btn primary" data-act="next" data-primary>${this.round + 1 >= this.rounds ? 'Final scores ▶' : 'Next song ▶'}</button>
           ${this.playing ? '<button class="btn" data-act="stop">⏸ Stop music</button>' : '<button class="btn" data-act="more">▶ Keep listening</button>'}
