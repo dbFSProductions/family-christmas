@@ -96,6 +96,7 @@ class MusicQuizGame {
         update: () => this.h.update(),
       });
     } else this.phase = 'question';
+    this.buzz?.lockUntilRead(`Question ${this.round + 1}. ${this.q.q}`);  // before it's read
     this.read();
     this.h.update();
   }
@@ -144,8 +145,8 @@ class MusicQuizGame {
     clearTimeout(this.timer);
     this.buzz.stop();
     this.phase = 'question';
-    if (Speech.mode === 'all') Speech.question('Nobody got it. Here are the answers.', this.q.opts);
-    else Speech.say('Nobody got it. Here are the answers.');
+    // The answers are on the TV and the phones: ask everyone to pick (rather than read them all out).
+    Speech.say('Over to you all: pick an answer on your phone!');
     this.h.update();
   }
 
@@ -186,7 +187,8 @@ class MusicQuizGame {
     const lost = this.h.players.filter(p => this.deltas?.[p.pid] < 0).map(p => p.name);
     let s = this.answerSpeech();
     if (winner) s += ` ${name(winner)} buzzed in for 3 points!`;
-    if (right.length) s += ` ${listNames(right)} ${right.length > 1 ? 'get a point each' : 'gets a point'}.`;
+    if (!winner && right.length > 1 && right.length === this.h.activePlayers().length) s += ' Everybody got that: a point each!';
+    else if (right.length) s += ` ${listNames(right)} ${right.length > 1 ? 'get a point each' : 'gets a point'}.`;
     if (!winner && !right.length) s += ' Nobody got that one!';
     if (lost.length) s += ` ${listNames(lost)} ${lost.length > 1 ? 'lose a point' : 'loses a point'}.`;
     if (this.round + 1 < this.length) {
