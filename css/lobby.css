@@ -413,6 +413,8 @@
   transition: transform .15s ease, filter .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 .landing #goJoin { --light: #3ae5ff; --tint: #004778; --ink: #9bf5ff; }
+.landing #voucherNo { --light: #3ae5ff; --tint: #004778; --ink: #9bf5ff; }
+.landing .voucher-ask { max-width: 40em; margin: 0; text-align: center; font-size: 1.2rem; line-height: 1.45; color: #e8f4ff; text-wrap: balance; }
 .landing .choice .big {
   display: inline-flex; align-items: center; justify-content: center;
   width: 1.8em; height: 1.8em; margin-bottom: 14px; border-radius: 50%;

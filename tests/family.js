@@ -130,6 +130,7 @@ function wav() {
   await tv.fill('#famPass', 'FAKE 1234');
   await tv.click('#familyForm [type=submit]');
   check(await waitFor(() => tv.evaluate(() => Family.on() && Family.kind === 'voucher')), 'the right voucher works (capitals and spaces don\'t matter)');
+  check(await tv.evaluate(() => store.get('bdg-voucher-asked', false) === true), 'a voucher that works counts as asked: the start screen won\'t ask again');
   check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV is still the Smith Family Games');
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'with a voucher: no "Got a Voice Voucher?" button');
@@ -336,6 +337,57 @@ function wav() {
   await tv.evaluate(async () => { window.__answer(); await window.__refreshed; await new Promise(r => setTimeout(r, 100)); });
   check(await tv.evaluate(() => !Family.on() && !Family.name && !localStorage.getItem('bdg-family')),
     'the old answer, arriving after removing it, doesn\'t bring the voucher back');
+
+  // Beta test: a first-time TV is asked about a Voice Voucher before anything else, on the
+  // start screen once "This is the TV screen" is chosen. (Tests that open ?host directly
+  // never see it, like a TV that has been set up before.)
+  await tv.close();
+  const lp = await ctx.newPage();
+  lp.on('pageerror', e => { console.log('PAGE ERROR', e.message); failures++; });
+  await lp.route(/elevenlabs\.io|speech\.microsoft\.com/, r => r.abort()); // the pretend own keys below go nowhere
+  const LANDING = `${BASE}?local&worker=${encodeURIComponent(WORKER)}`;
+  const fresh = async (saved = {}) => {
+    await lp.goto(LANDING);
+    await lp.evaluate(saved => {
+      ['bdg-voucher-asked', 'bdg-family', 'bdg-azure', 'bdg-eleven'].forEach(k => localStorage.removeItem(k));
+      for (const [k, v] of Object.entries(saved)) localStorage.setItem(k, JSON.stringify(v));
+    }, saved);
+    await lp.goto(LANDING);
+    await lp.click('#goHost');
+  };
+  await fresh();
+  check(await waitFor(() => lp.evaluate(() => !!document.querySelector('#voucherYes') && !!document.querySelector('#voucherNo') && document.body.textContent.includes('Got a Voice Voucher?'))),
+    'first time: "This is the TV screen" asks about a Voice Voucher first');
+  check(await lp.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.getElementById('voucherNo').getBoundingClientRect().bottom <= innerHeight),
+    '... and it fits the laptop screen');
+  if (SHOTS) await lp.screenshot({ path: `${SHOTS}/voucher-ask.png` });
+  await lp.click('#voucherYes');
+  check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && Host.settingsOpen && document.activeElement?.id === 'famPass')),
+    '"Yes, I have one": the TV opens with the cursor in the voucher box');
+  check(await lp.evaluate(() => !/voucher/.test(location.search) && /[?]host&local&worker=/.test(location.search)), '... and a restart won\'t open it again (the address is tidied)');
+  // Not typed in after all: asked again next time. "No voucher" is remembered.
+  await lp.goto(LANDING);
+  await lp.click('#goHost');
+  check(await waitFor(() => lp.evaluate(() => !!document.querySelector('#voucherNo'))), 'no voucher typed in: asked again next time');
+  await lp.click('#voucherNo');
+  check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && Host.netStatus && !Host.settingsOpen)), '"No voucher": straight to the TV\'s menu');
+  check(await lp.evaluate(() => store.get('bdg-voucher-asked', false) === true && !!document.querySelector('[data-act=passSignIn]')), '... remembered, with "Got a Voice Voucher?" still there for later');
+  await lp.goto(LANDING);
+  await lp.click('#goHost');
+  check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && !!Host.code)), 'next time: no question, straight to the TV');
+  // Not asked when it can't help.
+  for (const [what, setup] of [
+    ['a voucher already in', { 'bdg-family': { pass: 'fake1234' } }],
+    ['the TV\'s own Azure key', { 'bdg-azure': { key: 'k', region: 'uksouth' } }],
+    ['the TV\'s own ElevenLabs key', { 'bdg-eleven': { key: 'k' } }],
+  ]) {
+    await fresh(setup);
+    check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && !!Host.code && !document.querySelector('#voucherYes'))), `not asked with ${what}`);
+  }
+  await lp.goto(`${BASE}?local&worker=`);
+  await lp.evaluate(() => ['bdg-voucher-asked', 'bdg-family', 'bdg-azure', 'bdg-eleven'].forEach(k => localStorage.removeItem(k)));
+  await lp.click('#goHost');
+  check(await waitFor(() => lp.evaluate(() => typeof Host !== 'undefined' && !!Host.code)), 'not asked without a voice Worker');
 
   await browser.close();
   console.log(failures ? `\n${failures} FAILED` : '\nALL PASSED');
