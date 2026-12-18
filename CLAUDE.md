@@ -54,7 +54,7 @@ export FONTCONFIG_FILE=$PWD/tests/fonts.conf   # same font as on GitHub
 node tests/worker.mjs
 node tests/versions.js                 # the version stays 'dev'; stamping it works
 node tests/merge-main.js               # bringing main into a PR settles version clashes
-for t in local cake snakes brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
+for t in local cake snakes shake brothers azure eleven family hitartists songs quizsongs speechmodes rulescard regions; do
   node tests/$t.js || echo "FAILED: $t"
 done
 ```
