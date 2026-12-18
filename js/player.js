@@ -27,6 +27,12 @@ const Player = {
     this.name = idStore.get('bdg-name', '');
     this.code = (code || idStore.get('bdg-code', '') || '').toUpperCase();
     Awake.init();
+    Shake.init({
+      onRoll: () => this.triggerRoll(),
+      onMove: (x, y, z) => Dice3D.jostle(x, y, z),
+      onPeak: () => this.pulseRoll(),
+      onState: () => this.updateShakeUi(),
+    });
     this.bindUi();
     // Snakes: once Three.js has loaded (or the phone loses or gets back its 3D), redraw,
     // so the dice switches between 3D and flat.
@@ -79,6 +85,7 @@ const Player = {
   leave() {
     clearInterval(this.pinger);
     Dice3D.stop();
+    Shake.stop();
     this.net?.stop?.();
     this.net = null;
     this.connected = false;
@@ -168,6 +175,7 @@ const Player = {
       this.removed = true;
       this.view = null;
       Dice3D.stop();
+      Shake.stop();
       this.renderMessage({ emoji: '👋', head: 'You were removed from the game', text: '', buttons: [{ label: 'Join again', action: '__hello', style: 'gold' }] }, true);
     }
   },
@@ -234,6 +242,8 @@ const Player = {
     else this.renderMessage({ emoji: '🔄', head: 'Please reload this page', text: 'The TV is showing something this phone doesn’t know about yet.' });
     this.renderBanner();
     this.dice3d(v.dice3d);
+    if (v.kind === 'roll' && !v.rolling) { Shake.probe(); Shake.arm(); }
+    else { Shake.disarm(); if (v.dice3d) Shake.probe(); else Shake.stopProbe(); }
   },
 
   /* Snakes & Questions: the 3D dice rolls on every phone, as on the TV. Three.js is only
@@ -381,14 +391,61 @@ const Player = {
     this.currentButtons = v.buttons || [];
   },
 
-  /* Snakes & Questions: the whole screen is a dice to tap. */
+  shakeBarHtml() {
+    const mode = Shake.uiMode();
+    if (mode === 'enable') return '<button type="button" class="linkbtn shake-btn" data-shake="on">📳 Turn on shake to roll</button>';
+    if (mode === 'on') return '<button type="button" class="linkbtn shake-btn is-on" data-shake="off">📳 Shake is on · Turn off</button>';
+    if (mode === 'denied') return '<div class="note shake-denied">Shake permission was declined — tap the button to roll.</div>';
+    return '';
+  },
+
+  updateShakeUi() {
+    if (this.view?.kind !== 'roll' || this.view.rolling) return;
+    const roll = $('[data-roll]');
+    if (!roll || roll.disabled) return;
+    const lbl = $('[data-roll-label]', roll);
+    if (lbl) lbl.textContent = Shake.active() ? '🎲 Shake or tap to roll' : '🎲 Tap to roll';
+    const bar = $('#shakeBar');
+    if (bar) bar.innerHTML = this.shakeBarHtml();
+    Dice3D.kick();
+  },
+
+  pulseRoll() {
+    const roll = $('[data-roll]');
+    if (!roll || roll.disabled) return;
+    roll.classList.add('shaking');
+    clearTimeout(this.shakePulseTimer);
+    this.shakePulseTimer = setTimeout(() => $('[data-roll]')?.classList.remove('shaking'), 420);
+    if (navigator.vibrate) navigator.vibrate(20);
+  },
+
+  triggerRoll() {
+    const v = this.view;
+    const roll = $('[data-roll]');
+    if (!roll || roll.disabled || v?.kind !== 'roll' || v.rolling) return;
+    clearTimeout(this.shakePulseTimer);
+    roll.classList.remove('shaking');
+    roll.classList.add('rolling');
+    roll.disabled = true;
+    const lbl = $('[data-roll-label]', roll);
+    if (lbl) lbl.textContent = 'Rolling…';
+    Shake.disarm();
+    if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+    // No rattle here: the TV plays it, and both at once sounds like an echo.
+    this.send(v.action, 'roll');
+  },
+
+  /* Snakes & Questions & Trivial Pursuit: the whole screen is a dice to tap or shake. */
   renderRoll(v) {
+    if (!v.rolling && document.activeElement?.matches?.('input, textarea')) document.activeElement.blur();
     const flick = v.rolling && !Dice3D.ready;   // no 3D on this phone: flick through flat faces instead
+    const label = v.rolling ? 'Rolling…' : (Shake.active() ? '🎲 Shake or tap to roll' : '🎲 Tap to roll');
     $('#app').innerHTML = this.shell(`
       ${v.title ? `<div class="title" style="font-size:1.5em">${esc(v.title)}</div>` : ''}
       <button class="rollbtn ${v.rolling ? 'rolling' : ''}" data-roll ${v.rolling ? 'disabled' : ''}>
         <span class="pdie">${dieSvg(flick ? 1 + Math.floor(Math.random() * 6) : null)}</span>
-        <span>${v.rolling ? 'Rolling…' : '🎲 Tap to roll'}</span></button>
+        <span data-roll-label>${label}</span></button>
+      ${v.rolling ? '' : `<div class="shake-bar" id="shakeBar">${this.shakeBarHtml()}</div>`}
       ${v.prompt ? `<div class="note">${esc(v.prompt)}</div>` : ''}`);
     this.currentButtons = [];
     if (flick) {
@@ -452,13 +509,15 @@ const Player = {
         this.send(v.action, game.dataset.gameVal);
         return;
       }
+      const shakeBtn = e.target.closest('[data-shake]');
+      if (shakeBtn && v?.kind === 'roll' && !v.rolling) {
+        if (shakeBtn.dataset.shake === 'on') Shake.enable();
+        else Shake.disable();
+        return;
+      }
       const roll = e.target.closest('[data-roll]');
       if (roll && v?.kind === 'roll' && !v.rolling) {
-        roll.classList.add('rolling');
-        roll.disabled = true;
-        if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
-        // No rattle here: the TV plays it, and both at once sounds like an echo.
-        this.send(v.action, 'roll');
+        this.triggerRoll();
         return;
       }
       const opt = e.target.closest('[data-opt]');

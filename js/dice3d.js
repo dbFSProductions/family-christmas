@@ -273,6 +273,22 @@ const Dice3D = {
 
   kick() { if (!this.raf) this.tick(); },
 
+  /* Nudge the waiting dice in response to gentle phone motion before a roll triggers. */
+  jostle(x = 0, y = 0, z = 0) {
+    if (!this.ready || !this.roll_?.idle) return;
+    const mag = Math.hypot(x, y, z);
+    if (mag < 2) return;
+    const r = this.roll_, clamp = v => Math.max(-1, Math.min(1, v / 15));
+    const energy = Math.min(1.5, Math.max(r.j?.energy || 0, mag / 12));
+    r.j = {
+      x: clamp(x), y: clamp(y), z: clamp(z),
+      spin: r.j?.spin || 0,
+      energy,
+      prev: r.j && r.j.energy > 0.01 ? r.j.prev : performance.now(),
+    };
+    this.kick();
+  },
+
   /* Fade the dice out now (the game has moved on). */
   hide() {
     if (!this.showing() || this.roll_.hiding) return;
@@ -324,8 +340,26 @@ const Dice3D = {
     d.quaternion.setFromAxisAngle(r.axis, r.turns * (1 - e)).multiply(r.final);
     // The waiting dice turns slowly about the vertical, and bobs a little.
     if (r.idle) {
+      const T = this.T;
       const t = (now - r.born) / 1000;
-      d.quaternion.premultiply(new this.T.Quaternion().setFromAxisAngle(new this.T.Vector3(0, 1, 0), t * 0.6));
+      const j = r.j;
+      let spin = t * 0.6 + (j?.spin || 0);
+      if (j) {
+        const dt = Math.min(0.05, Math.max(0, (now - (j.prev || now)) / 1000));
+        j.prev = now;
+        if (j.energy > 0.01) {
+          j.spin += j.energy * dt * 10;
+          j.energy *= Math.exp(-dt * 5.5);
+          spin = t * 0.6 + j.spin;
+          const eJ = j.energy;
+          d.position.x += j.x * eJ * 0.25;
+          d.position.z += j.z * eJ * 0.2;
+          d.position.y += Math.abs(j.y) * eJ * 0.35;
+          d.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), j.y * eJ * 0.35));
+          d.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -j.x * eJ * 0.35));
+        }
+      }
+      d.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), spin));
       d.position.y += 0.08 * Math.sin(t * 2.2);
     }
     // A little squash when it lands, then a pop to show the result.
