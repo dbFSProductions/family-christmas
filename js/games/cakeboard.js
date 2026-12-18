@@ -405,7 +405,7 @@ class CakeGame {
     let text = '', btns = '';
     const catBtns = act => TRIVIA_CATEGORIES.map((c, i) => `<button class="btn small tight" data-act="${act}" data-val="${i}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     if (this.phase === 'roll') {
-      text = this.again ? 'roll again!' : 'tap 🎲 Roll on your phone';
+      text = this.again ? 'roll again!' : 'shake or tap 🎲 on your phone';
       btns = '<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>';
     } else if (this.phase === 'rolling') text = 'rolling…';
     else if (this.phase === 'choose' && this.auto) text = `going to ${esc(this.what(this.opts[0].node))}…`;
