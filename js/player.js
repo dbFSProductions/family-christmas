@@ -375,7 +375,7 @@ const Player = {
       ${v.prompt ? `<div class="prompt small">${esc(v.prompt)}</div>` : ''}
       ${v.sub ? `<div class="note">${esc(v.sub)}</div>` : ''}
       <div class="buzz-split">
-        <button class="buzzer" data-buzz>🔔<span>BUZZ!</span>${v.buzzSub ? `<small>${esc(v.buzzSub)}</small>` : ''}</button>
+        <button class="buzzer" data-buzz${v.locked ? ' disabled' : ''}>🔔<span>${v.locked ? 'WAIT…' : 'BUZZ!'}</span>${v.buzzSub ? `<small>${esc(v.buzzSub)}</small>` : ''}</button>
         ${(v.buttons || []).map((b, i) => `<button class="safe-btn" data-btn="${i}">${esc(b.label)}${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</button>`).join('')}
       </div>`);
     this.currentButtons = v.buttons || [];
@@ -435,7 +435,7 @@ const Player = {
     // Buzz on touch-down rather than on release: every millisecond counts.
     $('#app').addEventListener('pointerdown', e => {
       const b = e.target.closest('[data-buzz]');
-      if (!b || this.view?.kind !== 'buzzer') return;
+      if (!b || this.view?.kind !== 'buzzer' || this.view.locked) return;
       e.preventDefault();
       b.classList.add('pressed');
       if (navigator.vibrate) navigator.vibrate(60);
@@ -535,6 +535,7 @@ const Player = {
       const onButton = e.target.closest('button, a') && !e.target.closest('[data-buzz]');
       if (v.kind === 'buzzer' && (e.key.toLowerCase() === 'b' || ((e.key === ' ' || e.key === 'Enter') && !onButton))) {
         e.preventDefault();
+        if (v.locked) return;  // the question is still being read
         $('[data-buzz]')?.classList.add('pressed');
         this.send(v.action, 'buzz');
         return;
