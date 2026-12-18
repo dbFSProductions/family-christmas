@@ -80,9 +80,11 @@ class TriviaGame {
      Buzz-in games only use questions whose answer starts with a letter, and not ones
      that make no sense without the four answers ("Which of these…").
      Everyone answers the same question, so the chooser's level decides: when a
-     player with 🌱 easier questions picks the category, it comes from the easier bank. */
+     player with 🌱 easier questions picks the category, it comes from the easier bank.
+     So does the room's (Catchup): after two questions in a row that most people got
+     wrong, until two in a row that most got right. */
   draw(catId) {
-    const easy = !!this.h.player(this.chooser)?.easy;
+    const easy = !!this.h.player(this.chooser)?.easy || Catchup.easy(this, 'room');
     const { all, key, easy: fromEasy } = triviaBank(catId, easy);
     const ok = i => !this.hard || Blind.canAsk(all[i][0], all[i][1]);
     let used = store.get(key, []);
@@ -190,6 +192,9 @@ class TriviaGame {
       const prev = this.results[pid];
       this.results[pid] = { ...(prev || {}), correct, newWedge, picked: true, delta: n + (prev?.delta || 0) };
     }
+    // How the room did, for Catchup: most of those who answered got it right?
+    const answered = Object.values(this.results);
+    if (answered.length) Catchup.record(this, 'room', answered.filter(r => r.correct).length * 2 > answered.length);
     const all = this.h.players.map(p => p.pid);
     const done = all.filter(pid => this.W(pid).length >= this.target);
     // If several finish together, the one with most points wins (ties share it).

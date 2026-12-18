@@ -436,6 +436,22 @@ function listNames(names) {
    A press is held for a few seconds, with ↩ Undo on the TV and the other phones, and
    only then counts. Undoing after it counted would mean taking back slices, slides and
    turns. The game supplies judgeNow(right, by), name(pid), later(ms, fn), q and phase. */
+/* Catch-up (beta test: the harder questions were too hard for some). Two wrong in a row
+   and the next questions come from the easier bank (🌱), until two right in a row. 🌱
+   young players always get the easier ones. Kept for one game: g.form[who]. "who" is a
+   player, or 'room' in a quiz where everyone answers the same question. */
+const Catchup = {
+  WRONG: 2,   // wrong answers in a row before the questions get easier
+  RIGHT: 2,   // right answers in a row (on the easier ones) before they go back to normal
+  easy(g, who) { return !!g.form?.[who]?.easy; },
+  record(g, who, right) {
+    const f = ((g.form ||= {})[who] ||= { easy: false, run: 0 });
+    // run: answers in a row that point the other way (wrong while normal, right while easier)
+    f.run = right === f.easy ? f.run + 1 : 0;
+    if (f.run >= (f.easy ? this.RIGHT : this.WRONG)) { f.easy = !f.easy; f.run = 0; }
+  },
+};
+
 const Judging = {
   HOLD_MS: 3000,
   press(g, right, by) {

@@ -179,8 +179,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-btn]').length === 2 && /Correct/.test(document.body.innerText))), 'Undo: back to Correct / Wrong');
   await sleep(3500);
   check(await G(([lid, at]) => Host.game.phase === 'question' && !Host.game.judging && Host.game.P(lid)[0] === at, [lid, at]), '…and the undone Wrong never counts');
+  check(await G(lid => !Host.game.form?.[lid]?.run, lid), '…not even towards easier questions (catch-up)');
   await gran.click('[data-btn="1"]'); // Wrong, for real
   check(await waitFor(() => G(lid => Host.game.P(lid)[0] === 1 && Host.game.phase === 'roll', lid), 10000), 'wrong answer (after a moment to undo): the piece goes back to where it was');
+  check(await G(lid => Host.game.form?.[lid]?.run === 1 && !Catchup.easy(Host.game, lid), lid), 'catch-up: one wrong answer counts, but the questions stay as they were');
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
@@ -353,6 +355,31 @@ async function waitFor(fn, ms = 15000, step = 100) {
     me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; Host.update();
     return inEasy && inMain;
   }), 'a player with easier questions gets the easy bank, and one without gets the main bank');
+
+  // Catch-up (beta test: the harder questions were too hard for some): two wrong in a row
+  // and the next questions are easier, until two right in a row.
+  check(await tv.evaluate(() => {
+    const g = {}, run = answers => answers.map(right => { Catchup.record(g, 'x', right); return Catchup.easy(g, 'x') ? 'E' : 'n'; }).join('');
+    return run([false, true, false]) === 'nnn'   // not two wrong in a row
+      && run([false]) === 'E'                    // now two in a row: easier
+      && run([true, false, true]) === 'EEE'      // not two right in a row
+      && run([true]) === 'n'                     // now two right: back to normal
+      && !Catchup.easy({}, 'x');                 // a new game starts normal
+  }), 'catch-up: two wrong in a row makes the questions easier, two right in a row puts them back');
+  check(await tv.evaluate(() => {
+    const g = Host.game, me = Host.players[0], was = me.easy, turn = g.turnPid, q = g.q, ph = g.phase, form = g.form;
+    g.turnPid = me.pid; me.easy = false;
+    g.form = { [me.pid]: { easy: true, run: 0 } };
+    const easier = [...Array(20)].every(() => { g.ask('geo'); return g.q.easy && TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
+    Host.render();
+    const tvSays = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '');
+    const phoneSays = /🌱/.test(g.viewFor(me).head);
+    g.form = {};
+    g.ask('geo');
+    const normal = !g.q.easy && TRIVIA_QUESTIONS.geo.some(x => x[0] === g.q.q);
+    me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; g.form = form; Host.update();
+    return easier && tvSays && phoneSays && normal;
+  }), 'catch-up: a player who keeps getting it wrong gets easier questions, marked 🌱 on the TV and their phone');
   check(await tv.evaluate(async () => {
     const p = Host.players[0], was = !!p.easy;
     const click = async () => {

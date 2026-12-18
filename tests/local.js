@@ -350,6 +350,26 @@ const speechStub = () => {
     }
     return out.every(Boolean) ? true : out.join();
   }) === true, "Triv Purs: a 🌱 chooser's pick is an easier question (marked on the TV), anyone else's is from the main bank, in both versions");
+  // Catch-up: everyone answers the same question, so it's the room's: after two questions
+  // in a row that most people got wrong, easier ones, until two in a row most got right.
+  check(await tv.evaluate(() => {
+    Host.startGame('trivia-quick');
+    const g = Host.game, ps = Host.activePlayers().map(p => p.pid), out = [];
+    Host.player(g.chooser).easy = false;
+    const round = rightCount => {
+      g.pick('geo');
+      ps.forEach((pid, k) => { g.answers[pid] = k < rightCount ? g.q.correct : (g.q.correct + 1) % 4; });
+      g.reveal();
+      g.phase = 'pick';
+    };
+    const most = Math.floor(ps.length / 2) + 1, few = Math.floor((ps.length - 1) / 2);
+    round(few); out.push(!g.draw('geo').easy);     // one bad question: still normal
+    round(few); out.push(g.draw('geo').easy);      // two in a row: easier, for everyone
+    round(most); out.push(g.draw('geo').easy);     // one good one: still easier
+    round(most); out.push(!g.draw('geo').easy);    // two good ones: back to normal
+    Host.endGame();
+    return out.every(Boolean) ? true : out.join();
+  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong make the next ones easier, two that most got right put them back');
 
   /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));
