@@ -209,6 +209,7 @@ const Player = {
            ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
            <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span>
+           ${this.view?.rules ? '<button class="btn small rules-btn" data-rules title="How to play" aria-label="How to play">📖</button>' : ''}
            <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button></div>`
       : '';
     return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
@@ -234,6 +235,31 @@ const Player = {
     else this.renderMessage({ emoji: '🔄', head: 'Please reload this page', text: 'The TV is showing something this phone doesn’t know about yet.' });
     this.renderBanner();
     this.dice3d(v.dice3d);
+    this.drawRules();
+  },
+
+  /* 📖 in the bar: this game's rules over the screen, on this phone only, until closed. */
+  drawRules() {
+    const r = this.view?.rules;
+    if (!r) this.rulesOpen = false;
+    let el = document.getElementById('rulesOverlay');
+    if (!this.rulesOpen) { el?.remove(); return; }
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'rulesOverlay';
+      el.className = 'dialog-overlay rules-overlay phone';
+      el.addEventListener('click', e => {
+        if (e.target === el || e.target.closest('[data-close-rules]')) { this.rulesOpen = false; this.drawRules(); }
+      });
+      document.body.appendChild(el);
+    }
+    const html = `<div class="dialog-box rules-box" role="dialog" aria-label="How to play">
+        <div class="dialog-msg">📖 How to play</div>
+        <div class="muted">${esc(r.title)}</div>
+        ${rulesListHtml(r.list)}
+        <div class="dialog-btns"><button class="pbig good" data-close-rules>✓ Got it</button></div>
+      </div>`;
+    if (el.innerHTML !== html) el.innerHTML = html;
   },
 
   /* Snakes & Questions: the 3D dice rolls on every phone, as on the TV. Three.js is only
@@ -445,6 +471,7 @@ const Player = {
     $('#app').addEventListener('click', e => {
       // ↻: a phone that seems stuck. Reloading keeps its player id, so it rejoins as itself.
       if (e.target.closest('[data-reload]')) { location.reload(); return; }
+      if (e.target.closest('[data-rules]')) { this.rulesOpen = !this.rulesOpen; this.drawRules(); return; }
       const v = this.view;
       const game = e.target.closest('[data-game-val]');
       if (game && v?.kind === 'lobby') {

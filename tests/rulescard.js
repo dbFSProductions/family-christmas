@@ -110,6 +110,44 @@ async function waitFor(fn, ms = 15000, step = 100) {
     check(await G(() => Host.game instanceof TriviaGame), `voice "${mode}": no card, the game starts straight away`);
   }
 
+  // Mid-game (beta test: some still weren't sure how to play): 📖 Rules on the TV and
+  // on each phone shows them again over the game, which carries on underneath.
+  await G(() => { Host.endGame(); Speech.mode = 'off'; Host.startGame('snakes-quick'); });
+  check(await waitFor(() => G(() => Host.game instanceof SnakesGame && !!document.querySelector('#hostHeader [data-act=rules]'))), 'mid-game: a 📖 Rules button on the TV');
+  await tv.click('#hostHeader [data-act=rules]');
+  check(await waitFor(() => G(() => {
+    const t = document.getElementById('rulesOverlay')?.innerText || '';
+    return t.includes('How to play') && t.includes('Snakes & Questions') && t.includes('Snakes slide you down');
+  })), 'the TV shows the rules of the game being played');
+  await shot(tv, 'rules-again-tv');
+  await G(() => Host.update());
+  await sleep(300);
+  check(await G(() => !!document.getElementById('rulesOverlay') && Host.game instanceof SnakesGame), 'they stay open while the game redraws, and the game carries on');
+  check(await G(() => { const b = document.querySelector('#rulesOverlay .rules-box').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'they fit on the TV');
+  await tv.click('#rulesOverlay [data-close-rules]');
+  check(await waitFor(() => G(() => !document.getElementById('rulesOverlay'))), '"Got it" closes them');
+  await tv.click('#hostHeader [data-act=rules]');
+  await tv.keyboard.press('Escape');
+  check(await waitFor(() => G(() => !document.getElementById('rulesOverlay'))), 'so does Escape');
+  // Each phone has its own 📖, which only opens the rules on that phone.
+  check(await waitFor(() => gran.evaluate(() => !!document.querySelector('.bar [data-rules]'))), "a 📖 button on Gran's phone");
+  await gran.click('.bar [data-rules]');
+  check(await waitFor(() => gran.evaluate(() => (document.getElementById('rulesOverlay')?.innerText || '').includes('Snakes slide you down'))), "Gran's phone shows the rules");
+  check(await gran.evaluate(() => { const b = document.querySelector('#rulesOverlay [data-close-rules]').getBoundingClientRect(); return b.bottom <= innerHeight; }), '…and they fit on the phone');
+  await shot(gran, 'rules-again-phone');
+  check(await ben.evaluate(() => !document.getElementById('rulesOverlay')) && await G(() => !document.getElementById('rulesOverlay')), "…but not on Ben's phone or the TV");
+  await G(() => Host.update());
+  await sleep(500);
+  check(await gran.evaluate(() => !!document.getElementById('rulesOverlay')), "…and stay open when the game sends Gran's phone a new screen");
+  await gran.click('#rulesOverlay [data-close-rules]');
+  check(await waitFor(() => gran.evaluate(() => !document.getElementById('rulesOverlay'))), '"Got it" closes them on the phone');
+  // Back to the menu: the rules close, and there's no 📖 on the menu.
+  await tv.click('#hostHeader [data-act=rules]');
+  await gran.click('.bar [data-rules]');
+  await G(() => Host.endGame());
+  check(await waitFor(() => G(() => !document.getElementById('rulesOverlay') && !document.querySelector('#hostHeader [data-act=rules]'))), 'back at the menu: the TV closes the rules, and has no 📖');
+  check(await waitFor(() => gran.evaluate(() => !document.getElementById('rulesOverlay') && !document.querySelector('.bar [data-rules]'))), '…and so does the phone');
+
   await browser.close();
   console.log(failures ? `${failures} failed` : 'All passed');
   process.exit(failures ? 1 : 0);

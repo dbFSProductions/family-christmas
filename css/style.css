@@ -746,6 +746,13 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .rules-list li { margin-bottom: .35em; }
 .rules-go { font-size: 1.4em; padding: .6em 1.4em; margin-bottom: .8em; }
 .bigmsg .rules-list { font-size: .95em; margin: .4em 0 0; color: var(--text); }
+/* 📖 Rules mid-game: over the game, on the TV or one phone. */
+.rules-overlay { z-index: 25; }
+.rules-box { max-width: 46em; max-height: 92vh; overflow: auto; text-align: center; }
+.rules-box .rules-list { margin: .6em auto 1em; }
+.rules-overlay.phone .rules-box { font-size: 16px; padding: 1.1em 1.2em; }
+.rules-overlay.phone .rules-list { font-size: 1.05em; }
+.rules-overlay.phone .pbig { width: 100%; flex: none; min-height: 0; padding: .75em; font-size: 1.15em; }
 
 /* Settings: "Questions for" UK / Worldwide / Catalunya (data/trivia-regions.js). */
 /* "Questions for" sits in the Settings title row, so it adds no height. */
