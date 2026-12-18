@@ -504,9 +504,10 @@ const speechStub = () => {
   check(await tv.evaluate(h => !h.includes(Host.game.word.real), [...granH, ...benH]), '…and none of them is the real meaning');
   check(await tv.evaluate(() => {
     const all = BLUFF_WORDS.flatMap(w => w.fakes);
-    return all.every(f => f.length <= 30) && new Set(all.map(f => f.toLowerCase())).size === all.length &&
+    return all.every(f => f.length <= 30) && BLUFF_WORDS.every(w => w.real.length <= 30) &&
+      new Set(all.map(f => f.toLowerCase())).size === all.length &&
       BLUFF_WORDS.every(w => !w.fakes.some(f => f.toLowerCase() === w.real.toLowerCase()));
-  }), 'every ready-made bluff is short (30 letters at most), different, and never the real meaning');
+  }), 'every real meaning and ready-made bluff is short (30 letters at most), different, and never the real meaning');
   check(await tv.evaluate(() => { const g = Host.game; const later = g.deck.slice(1).flatMap(w => w.fakes); return Object.values(g.deal).flat().every(f => !later.includes(f)); }),
     "…and none is borrowed from a word still to come in this game");
   await gran.reload();
