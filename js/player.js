@@ -68,6 +68,8 @@ const Player = {
       this.code = $('#codeIn').value.trim().toUpperCase();
       if (!this.name || this.code.length !== 4) return;
       idStore.set('bdg-name', this.name);
+      idStore.set('bdg-typed', this.name);  // kept even if the TV calls us "Katie 2"
+      this.fresh = false;
       idStore.set('bdg-code', this.code);
       this.join();
     });
@@ -87,6 +89,13 @@ const Player = {
     this.leave();
     this.removed = false;
     this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}` }, true);
+    // Still nothing after 12 seconds: offer a reload (a phone can get stuck here).
+    clearTimeout(this.stuckTimer);
+    this.stuckTimer = setTimeout(() => {
+      if (this.view || this.claim || this.removed || !this.net || this.status === 'nohost') return;
+      this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}. Taking a while? Try reloading.`,
+        buttons: [{ label: '↻ Reload', action: '__reload' }, { label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
+    }, 12000);
     this.net = Net.join(this.code, {
       onOpen: () => { this.connected = true; this.lastPong = Date.now(); if (!this.removed) this.hello(); this.renderBanner(); },
       onClose: () => { this.connected = false; this.renderBanner(); },
@@ -94,7 +103,7 @@ const Player = {
       onStatus: s => {
         this.status = s;
         if (s === 'nohost' && !this.view) {
-          this.renderMessage({ emoji: '🔎', head: "Can't find that game", text: `Is the TV showing code ${this.code}? Still trying…`, buttons: [{ label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
+          this.renderMessage({ emoji: '🔎', head: "Can't find that game", text: `Is the TV showing code ${this.code}? Still trying…`, buttons: [{ label: 'Change name or code', action: '__rejoin', style: 'blue' }, { label: '↻ Reload', action: '__reload' }] }, true);
         }
         this.renderBanner();
       },
@@ -111,7 +120,13 @@ const Player = {
     }, 5000);
   },
 
-  hello() { this.net.send({ type: 'hello', pid: this.pid, name: this.name, appVersion: APP_VERSION }); },
+  hello() {
+    this.net.send({
+      type: 'hello', pid: this.pid, name: this.name, wanted: idStore.get('bdg-typed', '') || this.name,
+      // canClaim: we can answer "Are you Katie?". fresh: we already said we're someone new.
+      appVersion: APP_VERSION, canClaim: true, fresh: !!this.fresh,
+    });
+  },
 
   onMessage(m) {
     this.lastPong = Date.now();
@@ -130,6 +145,25 @@ const Player = {
       this.render();
     }
     else if (m.type === 'who') this.hello();
+    else if (m.type === 'replaced') {
+      // Another phone has carried on as this player ("Are you Katie?" → Yes). Stop here,
+      // rather than the two phones taking the player back from each other for ever.
+      this.leave();
+      this.renderMessage({ emoji: '📱', head: 'Playing on another phone', text: `${this.name} is now playing on another phone.`,
+        buttons: [{ label: 'Play on this phone instead', action: '__takeBack', style: 'gold' }] }, true);
+    }
+    else if (m.type === 'claim' && m.pid && !this.view) {
+      if (this.claim?.pid === m.pid) return;  // already asking (each ping asks again)
+      // The TV has a player with our name whose phone isn't connected: probably us, on a
+      // restarted browser. If so, carry on as them (same piece, same points).
+      this.claim = m;
+      const name = esc(m.name);
+      this.renderMessage({
+        emoji: '🤔', head: `Are you ${m.name}?`, html: true,
+        text: `<span class="token" style="background:${esc(m.color || '')}">${esc(m.emoji || '')}</span> ${name} is in this game, but their phone isn't connected. If that's you, carry on where you left off.`,
+        buttons: [{ label: `Yes, I'm ${m.name}`, action: '__claimYes', style: 'gold' }, { label: "No, I'm someone new", action: '__claimNo', style: 'blue' }],
+      }, true);
+    }
     else if (m.type === 'removed') {
       this.removed = true;
       this.view = null;
@@ -174,7 +208,8 @@ const Player = {
            <span class="name">${esc(me.name)}</span>
            ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
-           <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span></div>`
+           <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span>
+           <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button></div>`
       : '';
     return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
   },
@@ -215,7 +250,8 @@ const Player = {
   renderBanner() {
     const el = $('#connBanner');
     if (!el) return;
-    el.innerHTML = this.connected || !this.view ? '' : '<div class="conn-banner">📡 Reconnecting to the TV…</div>';
+    el.innerHTML = this.connected || !this.view ? ''
+      : '<div class="conn-banner">📡 Reconnecting to the TV… <button class="btn small" data-reload>↻ Reload</button></div>';
   },
 
   buttonsHtml(buttons) {
@@ -407,6 +443,8 @@ const Player = {
       this.send(this.view.action, 'buzz');
     });
     $('#app').addEventListener('click', e => {
+      // ↻: a phone that seems stuck. Reloading keeps its player id, so it rejoins as itself.
+      if (e.target.closest('[data-reload]')) { location.reload(); return; }
       const v = this.view;
       const game = e.target.closest('[data-game-val]');
       if (game && v?.kind === 'lobby') {
@@ -448,6 +486,27 @@ const Player = {
         const b = this.currentButtons[+btn.dataset.btn];
         if (!b) return;
         if (b.action === '__rejoin') { this.leave(); this.renderJoin(); return; }
+        if (b.action === '__reload') { location.reload(); return; }
+        if (b.action === '__takeBack') { this.join(); return; }
+        if (b.action === '__claimYes' && this.claim) {
+          // Take on their player id, and connect again as them.
+          this.pid = String(this.claim.pid);
+          idStore.set('bdg-pid', this.pid);
+          // Keep their name exactly ("Ben", not the "ben" typed): trophies are kept by name.
+          this.name = cleanName(this.claim.name) || this.name;
+          idStore.set('bdg-name', this.name);
+          this.claim = null;
+          this.renderMessage({ emoji: '📡', head: 'Joining again…', text: '' }, true);
+          this.net?.reconnect();
+          return;
+        }
+        if (b.action === '__claimNo') {
+          this.fresh = true;
+          this.claim = null;
+          this.renderMessage({ emoji: '📡', head: 'Joining…', text: '' }, true);
+          this.hello();
+          return;
+        }
         if (b.action === '__hello') {
           this.removed = false;
           this.lastPong = Date.now();
