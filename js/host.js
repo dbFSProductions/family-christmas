@@ -167,7 +167,7 @@ const Host = {
   save() {
     store.set('bdg-host', {
       code: this.code,
-      players: this.players.map(({ pid, name, token, easy }) => ({ pid, name, token, easy: !!easy })),
+      players: this.players.map(({ pid, name, wanted, token, easy }) => ({ pid, name, wanted, token, easy: !!easy })),
       trophies: this.trophies,
     });
   },
@@ -196,11 +196,25 @@ const Host = {
     if (!/^[a-z0-9-]{1,40}$/i.test(pid) || pid in Object.prototype) return;
     let p = this.player(pid);
     if (msg.type === 'hello') {
+      // The name they typed (before any "Katie 2"): they get it back once it's free.
+      const wanted = cleanName(msg.wanted || msg.name) || 'Player';
+      // A phone we don't know, with the name of a player whose phone has gone quiet: most
+      // likely the same person on a restarted browser. Ask them, rather than make "Katie 2".
+      if (!p && msg.canClaim && !msg.fresh) {
+        const seat = this.players.find(q => !q.connected &&
+          [q.name, q.wanted].some(n => n && n.toLowerCase() === wanted.toLowerCase()));
+        if (seat) {
+          const t = TOKENS[seat.token % TOKENS.length];
+          this.net.send(pid, { type: 'claim', pid: seat.pid, name: seat.name, emoji: t.emoji, color: t.color });
+          return;
+        }
+      }
       const name = this.uniqueName(cleanName(msg.name) || 'Player', pid);
       if (!p) {
         p = { pid, name, token: this.freeToken(), connected: true, lastSeen: Date.now() };
         this.players.push(p);
       } else p.name = name;
+      p.wanted = wanted;
       p.connected = true;
       p.lastSeen = Date.now();
       p.appVersion = msg.appVersion || null; // phones from before v6 don't say
@@ -247,6 +261,12 @@ const Host = {
   removePlayer(pid) {
     this.players = this.players.filter(p => p.pid !== pid);
     this.lastViews.delete(pid);
+    // "Katie 2" goes back to being Katie once the first Katie has been removed.
+    for (const p of this.players) {
+      if (!p.wanted || p.name.toLowerCase() === p.wanted.toLowerCase()) continue;
+      const n = this.uniqueName(p.wanted, p.pid);
+      if (n !== p.name) p.name = n;
+    }
     this.net.send(pid, { type: 'removed' });
     this.save();
     this.game?.onPlayersChanged?.();
@@ -399,6 +419,12 @@ const Host = {
         case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
+        // Reloading keeps the join code and the players (they're saved), so phones reconnect by themselves.
+        case 'restart':
+          if (await Dialog.confirm(this.game && !this.game.over
+            ? 'Restart the app? Everyone stays joined, but this game ends.'
+            : 'Restart the app? Everyone stays joined.', 'Restart')) location.reload();
+          return;
         case 'menu':
           if (this.game && !this.game.over && !(this.game instanceof RulesCard) && !(await Dialog.confirm('Stop this game and go back to the menu?', 'Stop the game'))) return;
           this.endGame(); return;
@@ -649,6 +675,7 @@ const Host = {
           // While Settings is open, the same button closes it: "✓ Done".
           ? `<button class="btn small gold" data-act="settings" title="Close Settings: back to the games">✓ Done</button>`
           : `<button class="btn small" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>`) : ''}
+        <button class="btn small" data-act="restart" title="Restart the app (e.g. if the sound stops). Everyone stays joined." aria-label="Restart">↻</button>
         <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
       </div>`;
   },
