@@ -143,6 +143,23 @@ const noWebGL = () => {
   check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.cat === 3)), '…and asks a question in it');
   await G(() => Host.onAction(HOST_ACTOR, 'judge', 'wrong'));
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid !== Host.players.find(p => p.name === 'Ben').pid), 8000 + 3000);  // + the Undo wait
+  check(await G(() => Host.game.form?.[Host.players.find(p => p.name === 'Ben').pid]?.run >= 1), 'catch-up: the wrong answer counts towards easier questions for Ben');
+  // Catch-up: a player who's got two wrong in a row gets easier questions, marked 🌱.
+  check(await G(() => {
+    const g = Host.game, ben = Host.players.find(p => p.name === 'Ben'), keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
+    g.turnPid = ben.pid;
+    g.form = { [ben.pid]: { easy: true, run: 0 } };
+    const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.easy && TRIVIA_EASY[g.cat(0).id].some(x => x[0] === g.q.q); });
+    Host.render();
+    const marked = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '') && /🌱/.test(g.viewFor(ben).head);
+    g.ask(0, 'final');
+    const finalNormal = !g.q.easy;   // the final question stays a challenge
+    g.form = {};
+    g.ask(0, 'q');
+    const normal = !g.q.easy && finalNormal;
+    Object.assign(g, keep); Host.update();
+    return easier && marked && normal;
+  }), 'catch-up: easier questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question)');
 
   // Gran with 3 slices reaches the middle: Ben and Lily vote for her final category.
   await G(id => { const g = Host.game; g.won[id] = [0, 1, 2]; g.pos[id] = 'l2-4'; g.turnPid = id; g.phase = 'roll'; g.nextDice = [1]; Host.update(); }, granId);

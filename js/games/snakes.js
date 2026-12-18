@@ -314,9 +314,10 @@ class SnakesGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering (🌱 easier questions or not). */
+  /* The question bank follows the player answering: easier for a 🌱 young player, or for
+     anyone who has just got two wrong in a row (Catchup). */
   draw(catId, easy = false) {
-    const { all, key } = triviaBank(catId, easy);
+    const { all, key, easy: fromEasy } = triviaBank(catId, easy);
     let used = store.get(key, []);
     // Read out with no options, "Which of these…" questions can't be answered.
     const ok = i => !Blind.needsChoices(all[i][0]);
@@ -325,11 +326,11 @@ class SnakesGame {
     const i = pickRandom(avail);
     used.push(i);
     store.set(key, used);
-    return { cat: catId, q: all[i][0], answer: all[i][1] };
+    return { cat: catId, q: all[i][0], answer: all[i][1], easy: fromEasy };
   }
 
   ask(catId) {
-    this.q = this.draw(catId, !!this.h.player(this.turnPid)?.easy);
+    this.q = this.draw(catId, !!this.h.player(this.turnPid)?.easy || Catchup.easy(this, this.turnPid));
     this.phase = 'question';
     this.judging = null;
     const c = this.cat(catId), who = this.name(this.turnPid);
@@ -347,6 +348,7 @@ class SnakesGame {
   judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), m = this.move;
+    Catchup.record(this, pid, right);
     this.q.result = right;
     this.q.by = by;
     Sfx.play(right ? 'right' : 'wrong');
@@ -566,7 +568,7 @@ class SnakesGame {
       btns = this.pending.victims.map((v, k) => `<button class="btn small" data-act="bump" data-val="${k}">${esc(this.name(v.pid))}</button>`).join('');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${c.icon} ${esc(c.name)} question: answer out loud!`;
+      text = `${c.icon} ${esc(c.name)} question${this.q.easy ? ' · 🌱 easier' : ''}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
       if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
@@ -731,7 +733,7 @@ class SnakesGame {
       if (this.judging) return Judging.phoneView(this, p, c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
-        return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, html: true,
+        return { kind: 'message', emoji: c.icon, head: `${c.name} question${this.q.easy ? ' 🌱' : ''}!`, html: true,
           text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
             ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
             : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.'}` };
