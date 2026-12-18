@@ -426,13 +426,29 @@ const speechStub = () => {
   await sleep(100);
   await shot(tv, 'tv-music-setup');
   await tv.click('[data-act=begin]');
-  // Beta test: a countdown to get everyone ready before the first bit of each song.
-  check(await waitFor(() => tv.evaluate(() => Host.game.countdown === 3 && /Get ready/.test(document.body.innerText)), 15000, 50), 'before the song: "Get ready… 3" on the TV');
-  check(await waitFor(() => gran.evaluate(() => /Get ready… [123]/.test(document.body.innerText)), 3000, 50), '…and on the phones');
+  // Beta test: everyone presses Ready on their phone, then a big countdown before the first song.
+  const tunePlayers = await tv.evaluate(() => Host.activePlayers().map(p => p.name));
+  const tunePhones = [gran, ben, phones[6], phones[7]];
+  check(tunePlayers.length === 4, `four players for Name That Tune (${tunePlayers})`);
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'ready' && /Press Ready/.test(document.body.innerText) && !!document.querySelector('[data-act=startAnyway]'))),
+    'Name That Tune asks everyone to press Ready, with a "Start anyway" on the TV');
+  check(await waitFor(() => gran.evaluate(() => /ready/i.test(document.querySelector('[data-btn="0"]')?.innerText || ''))), '…and each phone has a Ready button');
+  await shot(tv, 'tv-tune-ready');
+  await shot(ben, 'phone-tune-ready');
+  await gran.click('[data-btn="0"]');
+  check(await waitFor(() => gran.evaluate(() => /You're ready/.test(document.body.innerText))), 'Gran is ready');
+  await sleep(500);
+  check(await tv.evaluate(() => Host.game.phase === 'ready' && /Waiting for/.test(document.body.innerText) && !/Waiting for[^\n]*Gran/.test(document.body.innerText)),
+    '…but the game waits for the others, and the TV says who it is waiting for');
+  for (const p of tunePhones.slice(1)) { await waitFor(() => p.evaluate(() => !!document.querySelector('[data-btn="0"]'))); await p.click('[data-btn="0"]'); }
+  check(await waitFor(() => tv.evaluate(() => Host.game.countdown === 5 && /first song/.test(document.body.innerText) && !!document.querySelector('.countdown-big.first')), 15000, 50),
+    'once everyone is ready: a big "5" countdown on the TV');
+  await shot(tv, 'tv-tune-first-count');
+  check(await waitFor(() => gran.evaluate(() => /Get ready… [1-5]/.test(document.body.innerText)), 3000, 50), '…and on the phones');
   check(await tv.evaluate(() => document.getElementById('audio').paused && Host.game.phase === 'loading'), '…and the song waits for it (no answering yet)');
   const counted = Date.now();
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'play'), 15000), 'a song starts');
-  check(Date.now() - counted > 1800, `…after the 3, 2, 1 (${((Date.now() - counted) / 1000).toFixed(1)}s)`);
+  check(Date.now() - counted > 3800, `…after the 5, 4, 3, 2, 1 (${((Date.now() - counted) / 1000).toFixed(1)}s)`);
   const start = await tv.evaluate(() => Host.game.clipStart);
   check(start > 1.3 && start < 1.6, `leading silence skipped: the clip starts at ${start.toFixed(2)}s`);
   check(await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20), 'the first clip stops by itself');
@@ -460,12 +476,29 @@ const speechStub = () => {
   // The half-second start.
   await tv.evaluate(() => { store.set('bdg-music-first', 'half'); Host.startGame('music'); });
   await tv.click('[data-act=begin]');
+  await gran.click('[data-btn="0"]');
+  // Someone not ready leaves: the game goes ahead once everyone still here is ready.
+  await tv.evaluate(() => { Host.game.readyPids = new Set(Host.activePlayers().filter(p => p.name !== 'Ben').map(p => p.pid)); });
+  check(await tv.evaluate(() => Host.game.phase === 'ready'), 'waiting for Ben');
+  await tv.evaluate(() => { const b = Host.players.find(p => p.name === 'Ben'); b.connected = false; Host.game.onPlayersChanged(); });
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase !== 'ready')), "Ben's phone drops out: the others are all ready, so the game starts");
+  await tv.evaluate(() => { const b = Host.players.find(p => p.name === 'Ben'); b.connected = true; Host.update(); });
   check(await waitFor(() => tv.evaluate(() => Host.game.phase === 'play'), 15000), 'half-second game starts');
   await waitFor(() => tv.evaluate(() => !Host.game.stagePlaying), 5000, 20);
   const half = await tv.evaluate(() => document.getElementById('audio').currentTime - Host.game.clipStart);
   check(half > 0.4 && half < 0.7, `the first clip is half a second (${half.toFixed(2)}s)`);
   check(await tv.evaluate(() => document.querySelector('.rung.now')?.textContent.startsWith('½s')), 'the TV shows ½s, worth 6');
   await shot(tv, 'tv-half');
+  await tv.evaluate(() => Host.endGame());
+  // Nobody presses Ready: the TV can start anyway.
+  await tv.evaluate(() => Host.startGame('music'));
+  await tv.click('[data-act=begin]');
+  await waitFor(() => tv.evaluate(() => Host.game.phase === 'ready'));
+  await ben.evaluate(() => Player.send('startAnyway'));
+  await sleep(300);
+  check(await tv.evaluate(() => Host.game.phase === 'ready'), 'a phone can\'t press "Start anyway"');
+  await tv.click('[data-act=startAnyway]');
+  check(await waitFor(() => tv.evaluate(() => Host.game.phase !== 'ready')), '"Start anyway" on the TV starts without waiting');
   await tv.evaluate(() => Host.endGame());
 
   /* ---------- From tests/e2e.js (the parts that don't need PeerJS) ---------- */

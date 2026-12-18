@@ -437,12 +437,13 @@ class MusicGame {
   }
 
   /* "Get ready… 3, 2, 1" on the TV and the phones, with a bip each second, so nobody
-     misses the start of the first bit (1 second in Quickest wins). */
+     misses the start of the first bit (1 second in Quickest wins). The first song
+     gets a longer, bigger one, straight after everyone has pressed Ready. */
   countIn(stale) {
     return new Promise(resolve => {
-      let n = MusicGame.COUNT_IN;
+      let n = this.firstCount ? MusicGame.COUNT_IN_FIRST : MusicGame.COUNT_IN;
       const tick = () => {
-        if (stale() || n <= 0) { this.countdown = 0; return resolve(); }
+        if (stale() || n <= 0) { this.countdown = 0; this.firstCount = false; return resolve(); }
         this.countdown = n;
         Sfx.play('step', n--);
         this.h.update();
@@ -659,11 +660,17 @@ class MusicGame {
       else if (action === 'begin') {
         if (MusicLibrary.busy || MusicLibrary.eligible(this.mode, this.decades).length < 8) return;
         this.unlockAudio(); // must happen inside the click, or Safari blocks the first song
-        Speech.say("Name That Tune! Listen carefully, then answer on your device.", { force: false });
-        this.beginTimer = setTimeout(() => { if (!this.dead && this.h.game === this) this.newQuestion(); }, Speech.mode === 'off' ? 0 : 3500);
-        this.phase = 'loading';
+        // Beta test: everyone presses Ready on their phone first, then a big countdown.
+        Speech.say("Name That Tune! Press Ready on your phone when you're ready to listen.", { force: false });
+        this.readyPids = new Set();
+        this.phase = 'ready';
         this.h.update();
       }
+      return;
+    }
+    if (this.phase === 'ready') {
+      if (action === 'ready' && !p.host) { this.readyPids.add(p.pid); this.h.update(); this.checkReady(); }
+      else if (action === 'startAnyway' && p.host) this.go();
       return;
     }
     if (this.phase === 'play' && this.ladder) {
@@ -715,8 +722,31 @@ class MusicGame {
   }
 
   onPlayersChanged() {
+    if (this.phase === 'ready') return this.checkReady(); // someone left: maybe everyone else is ready
     if (this.phase !== 'play') return;
     if (this.ladder) this.checkStage(); else this.maybeReveal();
+  }
+
+  /* Everyone still here has pressed Ready: off we go. */
+  checkReady() {
+    const ps = this.h.activePlayers();
+    if (ps.length && ps.every(p => this.readyPids.has(p.pid))) this.go();
+  }
+
+  /* Leave the welcome to finish (up to 6 seconds), then find the first song,
+     which gets the big countdown. */
+  go() {
+    if (this.phase !== 'ready') return;
+    this.phase = 'loading';
+    this.firstCount = true;
+    this.h.update();
+    const t0 = Date.now();
+    const wait = () => {
+      if (this.dead || this.h.game !== this) return;
+      if (Speech.busy() && Date.now() - t0 < 6000) { this.beginTimer = setTimeout(wait, 200); return; }
+      this.newQuestion();
+    };
+    wait();
   }
 
   maybeReveal() {
@@ -774,8 +804,12 @@ class MusicGame {
   }
 
   /* ------------------------- TV ------------------------- */
-  chipWaiting(p) { return this.phase === 'play' && p.connected && !(p.pid in this.answers) && !this.more?.has(p.pid); }
+  chipWaiting(p) {
+    if (this.phase === 'ready') return p.connected && !this.readyPids.has(p.pid);
+    return this.phase === 'play' && p.connected && !(p.pid in this.answers) && !this.more?.has(p.pid);
+  }
   chipStatus(p) {
+    if (this.phase === 'ready' && this.readyPids.has(p.pid)) return '✓ Ready';
     if (this.phase === 'play' && p.pid in this.answers) return this.ladder ? `✓ ${this.short(this.answerStage[p.pid])}` : '✓';
     if (this.phase === 'play' && this.more?.has(p.pid)) return '🎧 more';
     if (this.phase === 'reveal' && this.results[p.pid]?.correct) return `+${this.results[p.pid].pts}${this.results[p.pid].fastest ? ' ⚡' : ''}`;
@@ -869,9 +903,17 @@ class MusicGame {
 
   renderHost() {
     if (this.phase === 'setup') return this.renderSetup();
+    if (this.phase === 'ready') {
+      const waiting = this.h.activePlayers().filter(p => !this.readyPids.has(p.pid)).map(p => p.name);
+      return `<div class="stage-title">🎵 Name That Tune</div>
+        <div class="stage-sub">Press <b>Ready</b> on your phone. The first song starts when everyone is ready.</div>
+        <div class="stage-sub">${waiting.length ? `Waiting for ${esc(listNames(waiting))}…` : 'Everyone is ready!'}</div>
+        <div class="actions"><button class="btn" data-act="startAnyway">▶ Start anyway</button></div>`;
+    }
     if (this.phase === 'loading' && this.countdown) {
       return `<div class="stage-sub" style="margin:0">Song ${this.round + 1} of ${this.rounds}</div>
-        <div class="stage-title">🎧 Get ready…</div><div class="countdown-big">${this.countdown}</div>`;
+        <div class="stage-title">🎧 ${this.firstCount ? 'Here comes the first song…' : 'Get ready…'}</div>
+        <div class="countdown-big${this.firstCount ? ' first' : ''}">${this.countdown}</div>`;
     }
     if (this.phase === 'loading') {
       return `<div class="stage-title">🎵 Name That Tune</div><div class="eq paused"><span></span><span></span><span></span><span></span><span></span></div>
@@ -952,6 +994,10 @@ class MusicGame {
   /* ------------------------- Phones ------------------------- */
   viewFor(p) {
     if (this.phase === 'setup') return { kind: 'message', emoji: '🎵', head: 'Name That Tune', text: 'Getting the music ready on the TV…' };
+    if (this.phase === 'ready') {
+      if (this.readyPids.has(p.pid)) return { kind: 'message', emoji: '✅', head: "You're ready!", text: 'The first song starts when everyone is ready.' };
+      return { kind: 'message', emoji: '🎧', head: 'Name That Tune', text: 'Turn up the TV and get comfy. Ready to listen?', buttons: [{ label: "✋ I'm ready!", action: 'ready' }] };
+    }
     if (this.phase === 'loading' && this.countdown) return { kind: 'message', emoji: '🎧', head: `Get ready… ${this.countdown}`, text: `Song ${this.round + 1} of ${this.rounds}: listen!` };
     if (this.phase === 'loading') return { kind: 'message', emoji: '🎧', head: 'Get ready…', text: 'Finding a song' };
     if (this.phase === 'play' && this.ladder) {
@@ -1013,5 +1059,6 @@ MusicGame.LADDERS = {
   half: { steps: [0.5, 1, 2, 4, 8, 16], pts: [6, 5, 4, 3, 2, 1] },
   one:  { steps: [1, 2, 4, 8, 16],      pts: [5, 4, 3, 2, 1] },
 };
-MusicGame.WRONG = 2;
-MusicGame.COUNT_IN = 3;                // seconds of "Get ready… 3, 2, 1" before each song                  // points lost for a wrong answer
+MusicGame.WRONG = 2;                   // points lost for a wrong answer
+MusicGame.COUNT_IN = 3;                // seconds of "Get ready… 3, 2, 1" before each song
+MusicGame.COUNT_IN_FIRST = 5;          // …and before the first song, once everyone is ready
