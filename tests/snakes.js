@@ -160,14 +160,27 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await gran.evaluate(() => /Read this out/.test(document.body.innerText)), "…and Gran's phone says to read it out");
   // With questions read aloud, it does.
   check(await tv.evaluate(() => { const g = Host.game, q = g.q; Speech.mode = 'question'; g.ask(q.cat); const ok = window.__said.some(t => t.includes(g.q.q)); Speech.mode = 'off'; g.q = q; Host.update(); return ok; }), 'speech on: the TV reads the question out');
-  check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
-    "Lily's phone says it's a Geography question, but shows neither the question nor the answer");
+  // Beta test: the question should be on every phone, even while someone reads it out.
+  check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
+    "Lily's phone says it's a Geography question and shows it, but not the answer");
   check(await tv.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q), [ans, qtext]), "the TV shows neither the question nor the answer");
   await shot(gran, 'snakes-phone-judge');
   await shot(lily, 'snakes-phone-answering');
   await shot(tv, 'snakes-tv-question');
+  // Beta test: a mis-tap of Correct / Wrong can be undone.
+  const at = await G(lid => Host.game.P(lid)[0], lid);
   await gran.click('[data-btn="1"]'); // Wrong
-  check(await waitFor(() => G(lid => Host.game.P(lid)[0] === 1 && Host.game.phase === 'roll', lid), 8000), 'wrong answer: the piece goes back to where it was');
+  check(await waitFor(() => gran.evaluate(() => /Wrong/.test(document.body.innerText) && /Undo/.test(document.querySelector('[data-btn="0"]')?.innerText || ''))), "after pressing Wrong, Gran's phone offers ↩ Undo");
+  check(await tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')), '…and so does the TV');
+  check(await waitFor(() => lily.evaluate(([a, q]) => /Wrong/.test(document.body.innerText) && document.body.innerText.includes(q) && !document.body.innerText.includes(a), [ans, qtext])),
+    "…and Lily's phone shows the verdict and the question, but still not the answer (it might be undone)");
+  check(await G(([lid, at]) => Host.game.phase === 'question' && Host.game.P(lid)[0] === at, [lid, at]), "…and nothing has happened yet: Lily's piece hasn't moved");
+  await gran.click('[data-btn="0"]'); // ↩ Undo
+  check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-btn]').length === 2 && /Correct/.test(document.body.innerText))), 'Undo: back to Correct / Wrong');
+  await sleep(3500);
+  check(await G(([lid, at]) => Host.game.phase === 'question' && !Host.game.judging && Host.game.P(lid)[0] === at, [lid, at]), '…and the undone Wrong never counts');
+  await gran.click('[data-btn="1"]'); // Wrong, for real
+  check(await waitFor(() => G(lid => Host.game.P(lid)[0] === 1 && Host.game.phase === 'roll', lid), 10000), 'wrong answer (after a moment to undo): the piece goes back to where it was');
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
@@ -220,7 +233,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
     check(await waitFor(() => G(gid => Host.game.phase === 'question' && Host.game.P(gid)[0] === 18, gid), 8000), 'a ladder climbs to 18 and asks a question');
     await G(r => Host.onAction(HOST_ACTOR, 'judge', r ? 'right' : 'wrong'), right);
-    check(await waitFor(() => G(([gid, want]) => Host.game.phase === 'roll' && Host.game.P(gid)[0] === want, [gid, right ? 18 : 1]), 10000),
+    check(await waitFor(() => G(([gid, want]) => Host.game.phase === 'roll' && Host.game.P(gid)[0] === want, [gid, right ? 18 : 1]), 10000 + 3000),  // + the Undo wait
       right ? '…right: the piece stays at the top' : '…wrong: the piece goes back to square 1');
   }
 

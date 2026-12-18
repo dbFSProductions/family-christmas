@@ -300,6 +300,7 @@ class CakeGame {
   ask(c, kind, intro = '') {
     this.q = { ...this.draw(c, !!this.h.player(this.turnPid)?.easy), kind };
     this.phase = 'question';
+    this.judging = null;
     const k = this.cat(c), who = this.name(this.turnPid);
     const lead = kind === 'final' ? `${intro} Final question for ${who}, for the win!`
       : kind === 'cake' ? `${who}, for the ${k.name} slice of cake!` : `${k.name} question for ${who}!`;
@@ -309,7 +310,9 @@ class CakeGame {
 
   judges() { return this.h.activePlayers().filter(p => p.pid !== this.turnPid); }
 
-  judge(right, by) {
+  /* A press of ✅ or ❌ is held for a moment, so it can be undone (see Judging). */
+  judge(right, by) { Judging.press(this, right, by); }
+  judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), q = this.q;
     q.result = right; q.by = by;
@@ -357,6 +360,7 @@ class CakeGame {
     else if (action === 'vote' && !p.host) this.vote(p.pid, value);
     else if (action === 'vote' && p.host) this.decideFinal(+value);
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
+    else if (action === 'undoJudge' && (p.host || p.pid !== this.turnPid)) Judging.undo(this);
     else if (action === 'skip' && p.host && ['roll', 'choose', 'pickcat'].includes(this.phase)) this.nextTurn();
     else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(this.q.q, { force: true });
   }
@@ -405,7 +409,7 @@ class CakeGame {
     let text = '', btns = '';
     const catBtns = act => TRIVIA_CATEGORIES.map((c, i) => `<button class="btn small tight" data-act="${act}" data-val="${i}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     if (this.phase === 'roll') {
-      text = this.again ? 'roll again!' : 'tap 🎲 Roll on your phone';
+      text = this.again ? 'roll again!' : 'shake or tap 🎲 on your phone';
       btns = '<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>';
     } else if (this.phase === 'rolling') text = 'rolling…';
     else if (this.phase === 'choose' && this.auto) text = `going to ${esc(this.what(this.opts[0].node))}…`;
@@ -423,6 +427,7 @@ class CakeGame {
       const c = this.cat(this.q.cat);
       text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
+      if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${esc(turn.name)}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
   }
@@ -518,10 +523,13 @@ class CakeGame {
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat), tvReads = Speech.readsQuestions();
       const what = this.q.kind === 'final' ? 'final question' : this.q.kind === 'cake' ? `question for the ${c.name} slice` : `${c.name} question`;
+      if (this.judging) return Judging.phoneView(this, p, this.q.kind === 'final' ? '⭐' : c.icon);
       if (me) {
-        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}!`, text: tvReads
-          ? "Listen to the TV read the question, then say your answer out loud. The others will say if you're right."
-          : "Listen: someone will read it out. Say your answer out loud, and they'll say if you're right." };
+        // The question is on every phone, even while someone reads it out (beta test).
+        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}!`, html: true,
+          text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
+            ? "Listen to the TV read the question, then say your answer out loud. The others will say if you're right."
+            : "Listen: someone will read it out. Say your answer out loud, and they'll say if you're right."}` };
       }
       return {
         kind: 'message', emoji: c.icon, head: tvReads ? `${who}'s ${what}:` : `Read this out to ${who}:`, html: true,

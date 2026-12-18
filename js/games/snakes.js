@@ -331,6 +331,7 @@ class SnakesGame {
   ask(catId) {
     this.q = this.draw(catId, !!this.h.player(this.turnPid)?.easy);
     this.phase = 'question';
+    this.judging = null;
     const c = this.cat(catId), who = this.name(this.turnPid);
     this.msg = '';
     // The TV reads the question; the others have it (and the answer) on their phones.
@@ -341,7 +342,9 @@ class SnakesGame {
   /* Everyone else who's here can read the question out and judge the answer. */
   judges() { return this.h.activePlayers().filter(p => p.pid !== this.turnPid); }
 
-  judge(right, by) {
+  /* A press of ✅ or ❌ is held for a moment, so it can be undone (see Judging). */
+  judge(right, by) { Judging.press(this, right, by); }
+  judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), m = this.move;
     this.q.result = right;
@@ -371,6 +374,7 @@ class SnakesGame {
     else if (action === 'piece' && mine) this.choose(value);
     else if (action === 'bump' && mine) this.pickBump(value);
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
+    else if (action === 'undoJudge' && (p.host || p.pid !== this.turnPid)) Judging.undo(this);
     else if (action === 'skip' && p.host && (this.phase === 'roll' || this.phase === 'choose')) this.nextTurn();
     else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(`${this.q.q}`, { force: true });
   }
@@ -549,7 +553,7 @@ class SnakesGame {
     const die = this.dice && this.phase !== 'roll' && this.phase !== 'rolling' ? `<span class="sl-mini">${dieSvg(this.dice)}</span>` : '';
     let text = '', btns = '';
     if (this.phase === 'roll') {
-      text = this.msg ? esc(this.msg) : 'tap 🎲 Roll on your phone';
+      text = this.msg ? esc(this.msg) : 'shake or tap 🎲 on your phone';
       btns = `<button class="btn small" data-act="roll" title="Roll for them">🎲</button><button class="btn small" data-act="skip">Skip</button>`;
     } else if (this.phase === 'rolling') text = 'rolling…';
     else if (this.phase === 'choose' && this.auto != null) text = `moving to square ${this.moves[this.auto].to}…`;
@@ -564,6 +568,7 @@ class SnakesGame {
       const c = this.cat(this.q.cat);
       text = `${c.icon} ${esc(c.name)} question: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
+      if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${who}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
   }
@@ -723,10 +728,13 @@ class SnakesGame {
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       const tvReads = Speech.readsQuestions();   // the TV reads the question out (see ask)
+      if (this.judging) return Judging.phoneView(this, p, c.icon);
       if (me) {
-        return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, text: tvReads
-          ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
-          : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.' };
+        // The question is on every phone, even while someone reads it out (beta test).
+        return { kind: 'message', emoji: c.icon, head: `${c.name} question!`, html: true,
+          text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
+            ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
+            : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.'}` };
       }
       return {
         kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read this out to ${who}:`, html: true,
