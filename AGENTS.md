@@ -45,7 +45,8 @@ An agent may merge a pull request only when **all** of these are true:
 
 **Finbar always merges these,** whatever the size of the change:
 - the voice Worker (`worker/`);
-- how points are scored or the rules of a game (`js/games/`);
+- how points are scored or how a game's rules work (changes only to how a
+  game looks don't count);
 - the GitHub workflows (`.github/`);
 - the instruction files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
 

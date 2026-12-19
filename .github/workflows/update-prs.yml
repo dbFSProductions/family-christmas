@@ -44,11 +44,11 @@ permissions:
   contents: read
 
 # One run at a time; a newer merge waits for this one to finish. GitHub keeps
-# only one waiting run per queue, so comments don't share the merges' queue (they
-# could push a waiting update for every PR out of it): a "/update" comment queues
-# per pull request, and every other comment (skipped straight away) on its own.
+# only one waiting run per queue, so runs for one pull request (by hand) queue
+# separately and can't push a waiting update for every PR out of the queue.
+# Comments only pass the request on, so each has a queue of its own.
 concurrency:
-  group: ${{ github.event_name != 'issue_comment' && 'update-prs' || (startsWith(github.event.comment.body, '/update') && format('update-prs-pr-{0}', github.event.issue.number)) || format('update-prs-skip-{0}', github.run_id) }}
+  group: ${{ github.event_name == 'issue_comment' && format('update-prs-comment-{0}', github.run_id) || (inputs.pr != '' && inputs.pr != null && format('update-prs-pr-{0}', inputs.pr)) || 'update-prs' }}
   cancel-in-progress: false
 
 env:
@@ -56,14 +56,36 @@ env:
   FOOTER: "_Posted automatically by the **Update pull requests** workflow after a merge to `main`._"
 
 jobs:
+  # "/update" on a pull request: react with 👀, then start this workflow for that
+  # pull request, as "Run workflow" on the Actions tab would. (The work itself
+  # doesn't run on the comment: the Claude step behaves differently there.)
+  relay:
+    name: Pass on the /update request
+    if: >-
+      github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/update') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write        # start this workflow
+      pull-requests: write  # react to the comment
+      issues: write
+    steps:
+      - name: Start "Update pull requests" for this pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID/reactions" -f content=eyes > /dev/null || true
+          gh workflow run update-prs.yml -R "$GITHUB_REPOSITORY" --ref main -f pr="$PR"
+
   find:
     name: Update pull requests that are behind main
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push') ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
-       startsWith(github.event.comment.body, '/update') &&
-       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -83,22 +105,15 @@ jobs:
         with:
           node-version: 22
 
-      # Show that a "/update" comment was heard.
-      - name: React to the /update comment
-        if: github.event_name == 'issue_comment'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/$GITHUB_REPOSITORY/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes > /dev/null || true
-
       - name: Look at each open pull request
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
-          ONLY_PR: ${{ inputs.pr || github.event.issue.number }}
+          ONLY_PR: ${{ inputs.pr }}
           DRY_RUN: ${{ inputs.dry_run || false }}
-          # Asked for by hand ("/update" or Run workflow): always report back, and no
-          # limit on Claude's tries.
-          BY_HAND: ${{ github.event_name != 'workflow_run' }}
+          # Asked for by hand for one pull request ("/update", or Run workflow with a
+          # number): always report back, and no limit on Claude's tries.
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && inputs.pr != '' }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
