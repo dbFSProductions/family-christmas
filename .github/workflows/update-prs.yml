@@ -1,6 +1,6 @@
-# After every merge to main, brings main into each open pull request from Claude,
-# Gemini or Codex (claude/, gemini/, codex/ branches) that is now behind it, so
-# GitHub never blocks a merge with "This branch is out-of-date":
+# After every merge to main, brings main into each open pull request from Claude
+# or Gemini (claude/ or gemini/ branches) that is now behind it, so GitHub never
+# blocks a merge with "This branch is out-of-date":
 #   - no clashes: merged and pushed straight away, quietly (like GitHub's "Update
 #     branch" button), and "Run tests" is started on it;
 #   - clashes that are only version numbers: settled by a script (tools/merge-main.js);
@@ -12,6 +12,11 @@
 # never force-pushes, and never pushes to main. After pushing, it starts the "Run
 # tests" check on the pull request (a push by this workflow doesn't start it by itself).
 #
+# To run it for one pull request by hand, comment "/update" on that pull request
+# (only people with write access to the repo), or use "Run workflow" on the Actions
+# tab. A run asked for by hand always reports back, and Claude tries again even if
+# it has already settled clashes there twice.
+#
 # Needs the CLAUDE_CODE_OAUTH_TOKEN secret (as the Claude workflow does).
 name: Update pull requests
 
@@ -22,6 +27,8 @@ on:
     workflows: [Tests]
     types: [completed]
     branches: [main]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       pr:
@@ -36,9 +43,12 @@ on:
 permissions:
   contents: read
 
-# One run at a time; a newer merge waits for this one to finish.
+# One run at a time; a newer merge waits for this one to finish. GitHub keeps
+# only one waiting run per queue, so comments don't share the merges' queue (they
+# could push a waiting update for every PR out of it): a "/update" comment queues
+# per pull request, and every other comment (skipped straight away) on its own.
 concurrency:
-  group: update-prs
+  group: ${{ github.event_name != 'issue_comment' && 'update-prs' || (startsWith(github.event.comment.body, '/update') && format('update-prs-pr-{0}', github.event.issue.number)) || format('update-prs-skip-{0}', github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -48,7 +58,12 @@ env:
 jobs:
   find:
     name: Update pull requests that are behind main
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push') ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       startsWith(github.event.comment.body, '/update') &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -68,12 +83,22 @@ jobs:
         with:
           node-version: 22
 
+      # Show that a "/update" comment was heard.
+      - name: React to the /update comment
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/comments/${{ github.event.comment.id }}/reactions" -f content=eyes > /dev/null || true
+
       - name: Look at each open pull request
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
-          ONLY_PR: ${{ inputs.pr }}
+          ONLY_PR: ${{ inputs.pr || github.event.issue.number }}
           DRY_RUN: ${{ inputs.dry_run || false }}
+          # Asked for by hand ("/update" or Run workflow): always report back, and no
+          # limit on Claude's tries.
+          BY_HAND: ${{ github.event_name != 'workflow_run' }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -89,13 +114,16 @@ jobs:
             gh pr comment "$1" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true
           }
           # Has this workflow already said something about this pull request since this merge?
-          told() { gh api "repos/$GITHUB_REPOSITORY/issues/$1/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$MARK\") and contains(\"main $MAIN_SHA\"))] | length" 2>/dev/null | grep -qv '^0$'; }
+          told() { [ "$BY_HAND" = "true" ] && return 1; gh api "repos/$GITHUB_REPOSITORY/issues/$1/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$MARK\") and contains(\"main $MAIN_SHA\"))] | length" 2>/dev/null | grep -qv '^0$'; }
           # How many times Claude has been asked to settle this pull request's clashes.
           tries() { gh api "repos/$GITHUB_REPOSITORY/issues/$1/comments?per_page=100" --jq "[.[] | select(.body | contains(\"$MARK\") and (contains(\"Claude settled\") or contains(\"Claude couldn't settle\")))] | length" 2>/dev/null || echo 0; }
 
           gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
-            --jq '.[] | select(.head.repo.full_name == "'"$GITHUB_REPOSITORY"'") | select(.head.ref | test("^(claude|gemini|codex)/")) | "\(.number) \(.head.ref)"' \
+            --jq '.[] | select(.head.repo.full_name == "'"$GITHUB_REPOSITORY"'") | select(.head.ref | test("^(claude|gemini)/")) | "\(.number) \(.head.ref)"' \
             > "$RUNNER_TEMP/prs.txt"
+          if [ -n "$ONLY_PR" ] && ! grep -q "^$ONLY_PR " "$RUNNER_TEMP/prs.txt"; then
+            comment "$ONLY_PR" "I only update open pull requests from \`claude/\` or \`gemini/\` branches of this repo, so I've left this one. Press **Update branch** on it if GitHub offers it." 
+          fi
 
           while read -r num ref; do
             [ -z "$num" ] && continue
@@ -108,15 +136,17 @@ jobs:
             echo "#$num: $status $files"
             case "$status" in
               up-to-date)
-                git merge --abort 2>/dev/null || true ;;
+                git merge --abort 2>/dev/null || true
+                [ "$BY_HAND" = "true" ] && comment "$num" "This pull request already has everything in \`main\` (main $MAIN_SHA): nothing to do." ;;
               clean)
                 # Behind main but no clashes: bring main in, as GitHub's "Update branch" does.
                 if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would bring main into #$num (no clashes)"; git merge --abort; echo "::endgroup::"; continue; fi
                 git commit -q -m "Bring in main ($MAIN_SHA): no clashes [update-prs]" || { echo "Couldn't commit the merge for #$num"; git merge --abort 2>/dev/null || true; echo "::endgroup::"; continue; }
                 if git push -q origin "HEAD:refs/heads/$ref"; then
                   gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$ref" || true
+                  [ "$BY_HAND" = "true" ] && comment "$num" "Brought in the latest \`main\` (main $MAIN_SHA). Nothing clashed. **Run tests** has been started on the new commit."
                 else
-                  told "$num" || comment "$num" "This pull request is behind \`main\` (main $MAIN_SHA). It doesn't clash, but I couldn't push the update (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: press **Update branch** on this pull request, or ask Claude to \"update PR $num from main\"."
+                  told "$num" || comment "$num" "This pull request is behind \`main\` (main $MAIN_SHA). It doesn't clash, but I couldn't push the update (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: press **Update branch** on this pull request."
                 fi ;;
               versions)
                 if [ "$DRY_RUN" = "true" ]; then echo "(dry run) would settle the version clash on #$num"; git merge --abort; echo "::endgroup::"; continue; fi
@@ -125,17 +155,17 @@ jobs:
                   gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$ref" || true
                   comment "$num" "Brought in the latest \`main\` (main $MAIN_SHA). The only clash was the version number ($files): I kept \`main\`'s, as the version is now added automatically when a change is merged. **Run tests** has been started on the new commit."
                 else
-                  told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA), only in the version number, but I couldn't push the fix (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude to \"update PR $num from main\"."
+                  told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA), only in the version number, but I couldn't push the fix (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude or Agy (in a session) to \"update PR $num from main\"."
                 fi ;;
               old-versions)
-                told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA) in $files, and \`main\` still has a version number typed by hand. Keeping \`main\`'s number would publish this change under an old number, so I've left it. Finbar: ask Claude to \"update PR $num from main\"." ;;
+                told "$num" || comment "$num" "This pull request clashes with \`main\` (main $MAIN_SHA) in $files, and \`main\` still has a version number typed by hand. Keeping \`main\`'s number would publish this change under an old number, so I've left it. Finbar: ask Claude or Agy (in a session) to \"update PR $num from main\"." ;;
               protected)
-                told "$num" || comment "$num" "This pull request now clashes with \`main\` (main $MAIN_SHA) in $files. Those are the workflows or the agents' instructions, so a person decides. Finbar: ask Claude to \"update PR $num from main\" and say which version to keep." ;;
+                told "$num" || comment "$num" "This pull request now clashes with \`main\` (main $MAIN_SHA) in $files. Those are the workflows or the agents' instructions, so a person decides. Finbar: ask Claude or Agy (in a session) to \"update PR $num from main\" and say which version to keep." ;;
               conflict)
                 git merge --abort
                 n=$(tries "$num")
-                if [ "${n:-0}" -ge 2 ]; then
-                  told "$num" || comment "$num" "This pull request clashes with \`main\` again (main $MAIN_SHA) in $files. Claude has already settled clashes here twice automatically, which is the limit. Finbar: ask Claude to \"update PR $num from main\"."
+                if [ "${n:-0}" -ge 2 ] && [ "$BY_HAND" != "true" ]; then
+                  told "$num" || comment "$num" "This pull request clashes with \`main\` again (main $MAIN_SHA) in $files. Claude has already settled clashes here twice automatically, which is the limit. Finbar: comment \`/update\` on this pull request to let Claude try again, or ask Claude or Agy (in a session) to \"update PR $num from main\"."
                 else
                   clashes=$(echo "$clashes" | jq -c --arg n "$num" --arg r "$ref" --argjson f "$(echo "$result" | jq -c .files)" '. + [{pr: $n, ref: $r, files: $f}]')
                 fi ;;
@@ -234,7 +264,7 @@ jobs:
           # count it as one of the two tries.
           if [ "$CLAUDE_RAN" != "success" ]; then
             git merge --abort 2>/dev/null || true
-            printf '%s\n\nThis pull request clashes with `main` (main %s) in `%s`, but the automatic fix didn'"'"'t start (Claude'"'"'s step: %s). Nothing was pushed. Finbar: ask Claude to "update PR %s from main".\n\n---\n%s\n' \
+            printf '%s\n\nThis pull request clashes with `main` (main %s) in `%s`, but the automatic fix didn'"'"'t start (Claude'"'"'s step: %s). Nothing was pushed. Finbar: comment `/update` on this pull request to try again, or ask Claude or Agy (in a session) to "update PR %s from main".\n\n---\n%s\n' \
               "$MARK" "$MAIN_SHA" "$FILES" "$CLAUDE_RAN" "$PR" "$FOOTER" > "$RUNNER_TEMP/body.md"
             gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true
             exit 0
@@ -269,13 +299,13 @@ jobs:
           body() { printf '%s\n\n%s\n\n%s\n\n---\n%s\n' "$MARK" "$1" "$details" "$FOOTER" > "$RUNNER_TEMP/body.md"; gh pr comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/body.md" || true; }
           if [ -n "$problem" ]; then
             git merge --abort 2>/dev/null || true
-            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`. $problem Nothing was pushed. Finbar: ask Claude to \"update PR $PR from main\"."
+            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`. $problem Nothing was pushed. Finbar: ask Claude or Agy (in a session) to \"update PR $PR from main\"."
             exit 0
           fi
           git commit -q -m "Bring in main ($MAIN_SHA): clash in $FILES settled by Claude [update-prs]"
           if git push -q origin "HEAD:refs/heads/$REF"; then
             gh workflow run tests.yml -R "$GITHUB_REPOSITORY" --ref "$REF" || true
-            body "**Claude settled** a clash with \`main\` (main $MAIN_SHA) in \`$FILES\` and pushed the merge. **Run tests** has been started on it. Nobody else has reviewed this fix: Finbar, comment \`/agy\` if you'd like Gemini to check it."
+            body "**Claude settled** a clash with \`main\` (main $MAIN_SHA) in \`$FILES\` and pushed the merge. **Run tests** has been started on it. Nobody else has reviewed this fix: Finbar, ask whichever of Claude or Agy didn't write this pull request to check it."
           else
-            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`: it was settled but couldn't be pushed (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude to \"update PR $PR from main\"."
+            body "**Claude couldn't settle** the clash with \`main\` (main $MAIN_SHA) in \`$FILES\`: it was settled but couldn't be pushed (probably because \`main\` changed a workflow file, which this workflow isn't allowed to push). Finbar: ask Claude or Agy (in a session) to \"update PR $PR from main\"."
           fi
