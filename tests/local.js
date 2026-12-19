@@ -122,6 +122,23 @@ const speechStub = () => {
           card.getBoundingClientRect().bottom <= innerHeight;
       });
     }), `${w}×${h}: all eight players fit and illustrations stay clear of game titles and controls`);
+    const codeCheck = await tv.evaluate(() => {
+      const jt = document.querySelector('.join-txt');
+      const codeEl = document.querySelector('.join-txt .code');
+      const jtSize = parseFloat(getComputedStyle(jt).fontSize);
+      const codeSize = parseFloat(getComputedStyle(codeEl).fontSize);
+      const orig = codeEl.textContent;
+      let fitsW = false;
+      try {
+        codeEl.textContent = 'WWWW';
+        fitsW = codeEl.scrollWidth <= jt.clientWidth + 1;
+      } finally {
+        codeEl.textContent = orig;
+      }
+      return { ratio: codeSize / jtSize, fitsW, codeSize, jtSize };
+    });
+    check(codeCheck.ratio >= 2.5 && codeCheck.fitsW,
+      `${w}×${h}: join code is large (${codeCheck.ratio.toFixed(2)}× text) and even WWWW fits inside the panel`);
   }
   await tv.setViewportSize({ width: 390, height: 844 });
   check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=settings]').getBoundingClientRect().right <= innerWidth),
