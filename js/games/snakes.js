@@ -353,7 +353,7 @@ class SnakesGame {
     this.phase = 'finalpick';
     this.q = null;
     const who = this.name(this.turnPid);
-    this.msg = `🏁 ${who} reached the finish! The others choose a final question.`;
+    this.msg = `🏁 ${who} reached the finish! Everyone else: choose a final question on your phone.`;
     Sfx.play('ladder');
     if (!this.judges().length) {   // nobody else here to choose: pick one at random
       Speech.say(`${who} reached the finish! Here's a final question to win.`, { finish: true });
@@ -603,7 +603,7 @@ class SnakesGame {
       text = 'who goes back to the start?';
       btns = this.pending.victims.map((v, k) => `<button class="btn small" data-act="bump" data-val="${k}">${esc(this.name(v.pid))}</button>`).join('');
     } else if (this.phase === 'finalpick') {
-      text = '🏁 at the finish! Others: choose a final question';
+      text = '🏁 pick:';
       btns = TRIVIA_CATEGORIES.map(c => `<button class="btn small" data-act="finalCat" data-val="${c.id}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
@@ -621,8 +621,8 @@ class SnakesGame {
         <div class="stage-sub">${this.need === 1 ? 'First to the finish.' : 'Both pieces at the finish.'}</div>
         ${this.h.overActionsHtml()}`;
     }
-    const callout = this.phase === 'slide' && this.msg
-      ? `<div class="sl-pop sl-callout-wrap"><div class="sl-callout ${this.sq(this.move?.to)?.t === 'snake' ? 'bad' : 'good'}">${esc(this.msg)}</div></div>`
+    const callout = ['slide', 'finalpick'].includes(this.phase) && this.msg
+      ? `<div class="sl-pop sl-callout-wrap"><div class="sl-callout ${this.phase === 'slide' && this.sq(this.move?.to)?.t === 'snake' ? 'bad' : 'good'}">${esc(this.msg)}</div></div>`
       : '';
     return `<div class="sl">
       <div class="sl-board"${this.cellPx ? ` style="--cell:${this.cellPx}px"` : ''}>
