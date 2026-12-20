@@ -368,7 +368,7 @@ class SnakesGame {
   pickFinal(catId, by) {
     if (this.phase !== 'finalpick' || !this.cat(catId)) return;
     clearTimeout(this.timer);
-    if (by) Speech.say(`${this.name(by)} chose ${this.cat(catId).name}.`);
+    if (by) Speech.say(`${this.name(by)} chose ${this.cat(catId).name}.`, { finish: true });
     this.ask(catId);
     this.q.final = true;
     this.q.chosenBy = by || null;
