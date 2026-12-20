@@ -214,7 +214,7 @@ const Host = {
           [q.name, q.wanted].some(n => n && n.toLowerCase() === wanted.toLowerCase()));
         if (seat) {
           const t = TOKENS[seat.token % TOKENS.length];
-          this.net.send(pid, { type: 'claim', pid: seat.pid, name: seat.name, emoji: t.emoji, color: t.color });
+          this.net.send(pid, { type: 'claim', pid: seat.pid, name: seat.name, token: seat.token % TOKENS.length, emoji: t.emoji, color: t.color });
           return;
         }
       }
@@ -375,7 +375,7 @@ const Host = {
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
       const def = this.rulesDef();
       if (def && p.appVersion) view = { ...view, rules: { title: def.title, list: def.rules } };
-      view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
+      view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, token: p.token % TOKENS.length, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
       // A countdown's time left changes every moment: on its own it's no reason to send
       // the screen again (and redraw the phone), but whenever the screen is sent it goes
       // with the time left at that moment.

@@ -211,8 +211,14 @@ const Player = {
   /* ------------------------- Rendering ------------------------- */
   shell(inner, cls = '') {
     const me = this.view?.me;
+    const tokIdx = Number.isInteger(me?.token) ? me.token % TOKENS.length : TOKENS.findIndex(t => t.emoji === me?.emoji);
+    const piece = me
+      ? (tokIdx >= 0
+        ? `<span class="token portrait" style="--c:${esc(me.color)}" title="${esc(me.emoji)}"><img src="icons/lobby/player-${tokIdx}.webp" alt="${esc(me.emoji)}"></span>`
+        : `<span class="token" style="background:${esc(me.color)}">${esc(me.emoji)}</span>`)
+      : '';
     const bar = me
-      ? `<div class="bar"><span class="token" style="background:${me.color}">${me.emoji}</span>
+      ? `<div class="bar">${piece}
            <span class="name">${esc(me.name)}</span>
            ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
@@ -296,16 +302,20 @@ const Player = {
   },
 
   renderMessage(v, standalone = false) {
+    const isQ = !!(v.html && typeof v.text === 'string' && v.text.includes('sl-pq'));
+    const header = isQ
+      ? ((v.emoji || v.head) ? `<div class="head qtag">${v.emoji ? `<span class="qic">${v.emoji}</span>` : ''}${v.head ? `<span>${esc(v.head)}</span>` : ''}</div>` : '')
+      : `${v.die ? `<div class="pdie huge">${dieSvg(v.die)}</div>` : v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}`;
     const inner = `
-      <div class="bigmsg ${v.mood || ''}">
-        ${v.die ? `<div class="pdie huge">${dieSvg(v.die)}</div>` : v.emoji ? `<div class="emoji">${v.emoji}</div>` : ''}
-        ${v.head ? `<div class="head">${esc(v.head)}</div>` : ''}
+      <div class="bigmsg ${isQ ? 'qcard ' : ''}${v.mood || ''}">
+        ${header}
         ${v.text ? `<div class="text ${v.html ? '' : 'pre'}">${v.html ? v.text : esc(v.text)}</div>` : ''}
         ${v.progress ? this.progressHtml(v.progress) : ''}
         ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
       ${this.buttonsHtml(v.buttons)}`;
-    $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner);
+    const cls = isQ ? (v.buttons?.length ? 'phone-q has-btns' : 'phone-q') : '';
+    $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner, cls);
     this.currentButtons = v.buttons || [];
   },
 
@@ -372,7 +382,7 @@ const Player = {
       <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'} ${v.compact ? 'many' : ''}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
-      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`);
+      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`, v.compact ? 'phone-compact' : '');
     this.currentButtons = v.buttons || [];
     if (v.countdown) this.startCountdown(v.countdown);
   },
