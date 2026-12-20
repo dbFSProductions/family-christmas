@@ -5,44 +5,23 @@ Explain anything they need to do in plain language, one step at a time.
 
 ## Pull request workflow
 
-The routine: Finbar asks for a change → Claude opens a PR and asks Gemini to
-review it → Finbar says "check the reviews" (or "check the Codex review") →
-Claude fixes → Finbar merges once the tests pass and the review is clean.
+**Read `AGENTS.md` first.** It has the routine you and Agy share: who does
+what, how you review each other's pull requests, who may merge, and how pull
+requests are kept up to date with `main`. Notes for Claude:
 
-### Who reviews (Claude asks; nothing reviews Claude's PRs by itself)
-- **Gemini, sparingly.** It isn't free: it spends the prepaid Gemini credit
-  the family language apps also run on. Comment `/agy` once on a PR when the
-  change is worth a second look, or when Finbar asks; not for small or
-  text-only changes, and not again after every push. The review is short:
-  "No bugs found" or a numbered list of fixes.
-- **Fixing Gemini's PRs on GitHub:** When reviewing a `gemini/` PR, if there's
-  a clear bug or failing test to fix, comment `/agy fix ...` with the exact
-  instruction and Gemini will edit the branch, run tests, and push the fix
-  (capped at 2 automatic fixes per PR).
-  - If the fix needs a decision Finbar would make (a look, a rule, a
-    trade-off), ask the advisor, not Finbar, then put its decision in the
-    `/agy fix` instruction and tell Finbar it was the advisor's call.
-  - Afterwards, Claude reviews Agy's fix: read the change and run the tests.
-    **Nobody reviews their own fix:** don't ask Gemini (`/agy`) to review
-    Agy's fix, and Claude's own fixes go to Gemini.
-- **Codex, only occasionally:** its tokens are scarce. Comment `@codex review`
-  only when Finbar asks, or for a big or risky change (the voice Worker, scoring
-  or game rules, the GitHub workflows), at most once per PR, and tell Finbar you
-  did.
-- Codex's own PRs (`codex/` branches) are still reviewed by Claude
-  automatically.
-
-### Branches and PRs
-- Always work on a feature branch. Never commit or push to `main`.
-- One focused change per pull request. If a request covers several unrelated
-  things, say so and suggest splitting it.
-- **Never merge.** Finbar always merges. Don't enable auto-merge either.
+- **Your area is the code:** how the games work, settings, voices, vouchers,
+  the voice Worker, the tests and the GitHub workflows. Agy does how it looks,
+  often at the same time as you.
+- Always work on a `claude/` branch. Never commit or push to `main`.
+- **Merge only as `AGENTS.md` allows** ("Who may merge"): Finbar asked in this
+  session, Agy reviewed it, "Run tests" is green, and every conversation is
+  resolved. Never for the Worker, game rules or scoring, `.github/` or the
+  instruction files: Finbar merges those. Never enable auto-merge.
 - **Never type a version number.** `APP_VERSION` stays `'dev'` and every `?v=`
-  stays `?v=dev`; GitHub numbers each version when it's merged (see `AGENTS.md`).
-- **Other agents work here too.** Follow "Working alongside other agents" in
-  `AGENTS.md`: your area is settings, voices, vouchers and the voice Worker;
-  check the open pull requests before you start; when Finbar says "update PR N
-  from main", merge `main` in (the version stays `dev`).
+  stays `?v=dev`; GitHub numbers each version when it's merged.
+- **No GitHub review bots.** Codex and the `/agy` bots are retired. Don't
+  comment `/agy` or `@codex review`, and don't write `@claude` in a comment
+  unless you mean to start the Claude bot.
 
 ### Tests before opening a PR
 Run the tests and report what passed and what failed (with the failing lines).
@@ -79,59 +58,44 @@ Here or on GitHub:
    disagreed with.
 6. Never skip, remove or weaken a test to get a green tick.
 
-### Keeping PRs up to date with `main` (the "Update pull requests" workflow)
-Before opening a PR, fetch `main`; if it has moved on since you branched, merge
-it in, then run the tests (on the merged code) and open the PR. Reviews happen
-after that, so they see the code as it will be merged.
+### Keeping PRs up to date with `main`
+See `AGENTS.md`. Before opening a PR, fetch `main` and merge it in if it has
+moved on, then run the tests on the merged code. After that the "Update pull
+requests" workflow keeps the PR up to date; `/update` on the PR runs it again.
+When Finbar says "update PR N from main", do it by hand as `AGENTS.md`
+describes, then ask Finbar to have Agy check the merge if anything real clashed.
 
-After every merge to `main`, `.github/workflows/update-prs.yml` brings `main`
-into each open `claude/`, `gemini/` and `codex/` PR that is now behind it. With
-no clashes it merges and pushes quietly (like GitHub's "Update branch" button)
-and starts "Run tests". A script settles version-number clashes; Claude settles
-real ones (at most twice per PR); clashes in `.github/` or the instruction files
-are left for Finbar. It comments on the PR whenever there was a clash. When Finbar says "update PR N from main", do it
-by hand: merge `main` in (no rebase, no force-push), keep both sides' changes,
-run the tests, push, and ask Gemini (`/agy`) to check the merge.
+### Reviewing Agy's pull requests ("review PR N")
+1. Read the PR description and the change, and run the tests.
+2. Follow "Review guidelines" in `AGENTS.md`. Verify each finding against the
+   code; don't post guesses.
+3. Fix small, obvious things yourself on Agy's branch and push (one agent
+   pushes at a time). If a fix needs a decision Finbar would make (a look, a
+   rule, a trade-off), ask the advisor, then say in the review that it was the
+   advisor's call.
+4. Post the review as a PR comment starting **"Claude review"**: what you
+   found, what you fixed, and what you've left for Agy.
 
-### "Check the reviews" (or "check the Codex review")
+### "Check the review" (on your own PR)
 When Finbar says this:
-1. Read all the reviewers' feedback on the PR (Gemini's, and Codex's if it was
-   asked), in all three places:
+1. Read Agy's review (a comment starting "Agy review") and any other feedback,
+   in all three places:
    - reviews: `gh api repos/{owner}/{repo}/pulls/{n}/reviews`
    - inline comments: `gh api repos/{owner}/{repo}/pulls/{n}/comments`
    - general comments: `gh api repos/{owner}/{repo}/issues/{n}/comments`
-   Codex posts as a bot account (usually `chatgpt-codex-connector[bot]`; check
-   the login rather than assuming). A 👍 reaction from it with no comments
-   usually means it found nothing.
-   Ignore the bot's "create an environment for this repo" notices: they aren't
-   reviews. A review whose summary starts "Gemini review" (asked for with
-   `/agy`, posted by `github-actions[bot]`) counts as a reviewer's too:
-   treat its findings exactly like Codex's. Comments headed "Codex Dot review" (posted under Finbar's own
-   account) come from an old setup that's now switched off: ignore them, but
-   tell Finbar if one appears.
-2. Verify each finding against the code. Don't take it on trust.
-3. Fix the real ones. Add a regression test where practical.
-4. Run the tests again, push, and report what passed and failed.
-5. Explain, in plain language, any finding you disagree with and why.
-6. Resolve the review threads you fixed. Leave the ones you disagree with open
-   (with your explanation as a reply) so Finbar can decide. `main` requires all
-   conversations to be resolved before merging.
+   Ignore bot notices that aren't reviews. Comments headed "Codex Dot review"
+   or "Gemini review" come from old setups that are now switched off: ignore
+   them, but tell Finbar if a new one appears.
+2. Check out what Agy pushed (it may have fixed small things itself).
+3. Verify each finding against the code. Don't take it on trust.
+4. Fix the real ones. Add a regression test where practical.
+5. Run the tests again, push, and report what passed and failed.
+6. Explain, in plain language, any finding you disagree with and why.
+7. Resolve the review threads you fixed. Leave the ones you disagree with open
+   (with your explanation as a reply) so Finbar can decide.
+8. If your fixes were more than small, tell Finbar to ask Agy to look again.
 
-### Follow-up reviews
-- Nothing re-reviews after new pushes by itself. Ask Gemini again (`/agy`)
-  only if the fixes were substantial; ask Codex again only on Finbar's say-so.
-- If Codex is asked, comment `@codex review` only if it hasn't already reviewed
-  the latest commit. Get the head commit with
-  `gh api repos/{owner}/{repo}/pulls/{n} --jq .head.sha`, then look for it in
-  either place:
-  - a review from Codex whose `commit_id` matches (Codex posts a formal review
-    only when it has findings), or
-  - a Codex comment saying `Reviewed commit:` with the start of that commit id
-    (posted when it finds nothing, alongside a 👍), or the
-    `codex-review-state` summary comment whose `commit_sha` matches.
-  If Codex is still running (👀 reaction), wait rather than asking again.
-- **Maximum 3 review rounds per PR.** After the third, stop and summarise the
-  open issues for Finbar instead of fixing further.
+At most 3 review rounds per PR (see `AGENTS.md`).
 
 ## When running on GitHub (the @claude workflow)
 `.github/workflows/claude.yml` runs Claude when someone writes `@claude` in an
@@ -141,6 +105,9 @@ issue or pull request. The rules above still apply, with these differences:
   file can take several minutes there: give each up to 10 minutes (a 600000 ms
   timeout) rather than giving up early.
 - There is no advisor on GitHub. Where the rules above say "ask the advisor",
-  write the evidence and your reasoning in your reply instead, so Finbar and
-  Codex can check it.
+  write the evidence and your reasoning in your reply instead, so Finbar can
+  check it.
 - Reply on the issue or pull request in plain language. Never merge.
+- You can't merge `main` into a branch from here. If asked to update a PR
+  from `main` or fix its merge clash, reply that a `/update` comment on the
+  pull request does that (it runs the "Update pull requests" workflow).
