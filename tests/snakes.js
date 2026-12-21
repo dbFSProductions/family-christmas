@@ -163,6 +163,42 @@ async function waitFor(fn, ms = 15000, step = 100) {
   // Beta test: the question should be on every phone, even while someone reads it out.
   check(await lily.evaluate(([a, q]) => !document.body.innerText.includes(a) && document.body.innerText.includes(q) && document.body.innerText.includes('Geography'), [ans, qtext]),
     "Lily's phone says it's a Geography question and shows it, but not the answer");
+  const lilyUi = await lily.evaluate(async () => {
+    const badge = document.querySelector('.bar .token.portrait');
+    const img = badge?.querySelector('img[src*="icons/lobby/player-"]');
+    if (img) await img.decode().catch(() => {});
+    const br = badge?.getBoundingClientRect();
+    const qtag = document.querySelector('.bigmsg.qcard .qtag');
+    const q = document.querySelector('.bigmsg.qcard .sl-pq');
+    const txt = document.querySelector('.bigmsg.qcard .text');
+    const card = document.querySelector('.bigmsg.qcard')?.getBoundingClientRect();
+    return {
+      hasImg: !!(img && img.naturalWidth > 0),
+      badgeW: br?.width || 0, badgeH: br?.height || 0,
+      qSize: parseFloat(getComputedStyle(q).fontSize),
+      tagSize: parseFloat(getComputedStyle(qtag).fontSize),
+      txtSize: parseFloat(getComputedStyle(txt).fontSize),
+      fits: !!(card && card.top >= 0 && card.bottom <= innerHeight),
+    };
+  });
+  check(lilyUi.hasImg && lilyUi.badgeW >= 40 && lilyUi.badgeH >= 40,
+    `phone top bar shows a clear piece portrait (${Math.round(lilyUi.badgeW)}×${Math.round(lilyUi.badgeH)}px)`);
+  check(lilyUi.qSize >= lilyUi.tagSize * 1.35 && lilyUi.qSize >= lilyUi.txtSize * 1.5 && lilyUi.fits,
+    `answering phone makes the question stand out (${lilyUi.qSize.toFixed(1)}px vs tag ${lilyUi.tagSize.toFixed(1)}px, help ${lilyUi.txtSize.toFixed(1)}px) and fits`);
+  const granUi = await gran.evaluate(() => {
+    const qtag = document.querySelector('.bigmsg.qcard .qtag');
+    const q = document.querySelector('.bigmsg.qcard .sl-pq');
+    const txt = document.querySelector('.bigmsg.qcard .text');
+    const b1 = document.querySelector('[data-btn="1"]')?.getBoundingClientRect();
+    return {
+      qSize: parseFloat(getComputedStyle(q).fontSize),
+      tagSize: parseFloat(getComputedStyle(qtag).fontSize),
+      txtSize: parseFloat(getComputedStyle(txt).fontSize),
+      fits: !!(b1 && b1.bottom <= innerHeight),
+    };
+  });
+  check(granUi.qSize >= granUi.tagSize * 1.35 && granUi.qSize >= granUi.txtSize * 1.5 && granUi.fits,
+    `judge phone makes the question stand out (${granUi.qSize.toFixed(1)}px vs tag ${granUi.tagSize.toFixed(1)}px, help ${granUi.txtSize.toFixed(1)}px) and buttons fit`);
   check(await tv.evaluate(([a, q]) => !document.body.innerText.includes(a) && !document.body.innerText.includes(q), [ans, qtext]), "the TV shows neither the question nor the answer");
   await shot(gran, 'snakes-phone-judge');
   await shot(lily, 'snakes-phone-answering');
