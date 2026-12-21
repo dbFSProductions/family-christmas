@@ -58,6 +58,11 @@ const Family = {
   available() { return !!this.url(); },
   on() { return !!(this.available() && this.pass); },
   allows(service) { return this.on() && this.usage[service]?.limit > 0; },
+  /* Does this voice have characters left to use? */
+  hasLeft(service) {
+    const u = this.usage[service];
+    return this.allows(service) && !this.limitReached(service) && (this.unlimited(service) || u.used < u.limit);
+  },
   headers() { return { 'X-Family-Pass': this.pass }; },
   today() { return new Date().toISOString().slice(0, 10); },
   tomorrow() { const d = new Date(); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); },

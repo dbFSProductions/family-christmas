@@ -61,6 +61,11 @@ function wav() {
   check(await tv.evaluate(() => [...document.querySelectorAll('#elevenVoicePick option')].map(o => o.value).join() === 'gb2,gb1,us1'), 'British voices are listed first');
   check(await tv.evaluate(() => JSON.parse(localStorage.getItem('bdg-eleven')).key === 'GOODKEY'), 'the key is saved on this laptop');
   check(await waitFor(() => Promise.resolve(ttsCalls(0).some(c => c.body.includes('I am your ElevenLabs voice')))), 'it says hello in the new voice');
+  // No Archer on this account: the first voice listed. The mood starts on "calmly".
+  check(await tv.evaluate(() => ElevenVoice.settings.voice === 'gb2'), 'with no Archer voice on the account, the first voice listed is chosen');
+  check(await tv.evaluate(() => ElevenVoice.settings.mood === 'calm' && document.querySelector('#elevenMoodPick').value === 'calm'), 'a new key starts on the "calmly" mood');
+  check(ttsCalls(0).some(c => JSON.parse(c.body).text.startsWith('[calmly] ')), '... so the hello is sent with the [calmly] tag');
+  await tv.selectOption('#elevenMoodPick', '');   // back to Normal for the checks below
   if (SHOTS) await tv.screenshot({ path: `${SHOTS}/tv-eleven.png` });
   // The lobby still fits the TV with three engine buttons.
   check(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'the TV menu still fits the screen');
@@ -89,7 +94,7 @@ function wav() {
   sent = ttsCalls(before);
   check(sent.length && JSON.parse(sent[0].body).text.startsWith('[shouting excitedly] Welcome to'), 'the [shouting excitedly] mood puts that tag before the line sent to ElevenLabs: ' + (sent[0] && JSON.parse(sent[0].body).text));
   check(sent.length && JSON.parse(sent[0].body).voice_settings.stability === 0.5, '... and the stability stays at 0.5');
-  check(await tv.evaluate(() => [...document.querySelectorAll('#elevenMoodPick option')].map(o => o.textContent).join('|') === 'Normal (no tag)|[calmly]|[excited]|[shouting excitedly]'), 'the moods are named after their tags');
+  check(await tv.evaluate(() => [...document.querySelectorAll('#elevenMoodPick option')].map(o => o.textContent).join('|') === 'Normal (no tag)|calmly|excited|shouting excitedly'), 'the moods are named after their tags, without the brackets');
   check(await tv.evaluate(() => { const b = [...document.querySelectorAll('[data-act=rate]')]; return b.length === 4 && b.every(x => x.disabled && x.getAttribute('aria-pressed') === 'false'); }),
     'with ElevenLabs the four speeds are greyed out');
   check(await tv.evaluate(() => document.body.innerText.includes('ElevenLabs always speaks at its own normal speed')), '...with a note saying why');

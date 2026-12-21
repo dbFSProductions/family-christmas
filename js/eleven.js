@@ -16,20 +16,26 @@ const ELEVEN_MODEL = 'eleven_v4_turbo';
 // "Mood" is an ElevenLabs audio tag: a stage direction in square brackets that the voice
 // acts out rather than reads. It's added only to what goes to ElevenLabs, never to the
 // Azure or laptop voices. (Eleven v4 hardly changes with "stability", so that stays at 0.5.)
-// The ids are the old ones, so a mood chosen before is kept.
+// The ids are the old ones, so a mood chosen before is kept. The list shows the tag
+// without its brackets. A TV that hasn't chosen one starts on "calmly".
 const ELEVEN_MOODS = [
   { id: '', label: 'Normal (no tag)', tag: '' },
-  { id: 'calm', label: '[calmly]', tag: '[calmly]' },
-  { id: 'lively', label: '[excited]', tag: '[excited]' },
-  { id: 'wild', label: '[shouting excitedly]', tag: '[shouting excitedly]' },
+  { id: 'calm', label: 'calmly', tag: '[calmly]' },
+  { id: 'lively', label: 'excited', tag: '[excited]' },
+  { id: 'wild', label: 'shouting excitedly', tag: '[shouting excitedly]' },
 ];
+const ELEVEN_DEFAULT_MOOD = 'calm';
+// The voice a TV starts with, if the account has it (otherwise the first British one).
+const ELEVEN_DEFAULT_VOICE = /\barcher\b/i;   // matched against the voice's name
 const ELEVEN_STABILITY = 0.5;
 
 const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
   storeKey: 'bdg-eleven', // settings: { key, voice, mood }; voices: [{ name (the voice id), label, preview }]
 
   configured() { return this.viaFamily() || !!this.settings?.key; },
-  ensure() { if (!this.settings) this.settings = { key: '', voice: '', mood: '' }; return this.settings; },
+  ensure() { if (!this.settings) this.settings = { key: '', voice: '', mood: ELEVEN_DEFAULT_MOOD }; return this.settings; },
+  /* Archer, if this account has that voice. */
+  preferred() { return this.voices.find(v => ELEVEN_DEFAULT_VOICE.test(v.label.split(' (')[0])) || this.voices[0]; },
 
   /* No "...": ElevenLabs reads it as a hesitation and can make an "err" or "aoah" noise.
      Plain punctuation instead, where a piece has no ending of its own: a comma if the
@@ -47,7 +53,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     key = String(key || '').trim();
     if (!key) { this.status = 'Enter the API key.'; return Promise.resolve(false); }
     const prev = this.ok ? { settings: this.settings, voices: this.voices } : null;
-    this.settings = { key, voice: this.settings?.voice || '', mood: this.settings?.mood || '' };
+    this.settings = { key, voice: this.settings?.voice || '', mood: this.settings ? this.settings.mood || '' : ELEVEN_DEFAULT_MOOD };
     store.set(this.storeKey, this.settings);
     return this.loadVoices().then(ok => {
       if (ok) this.clearCache();
@@ -116,7 +122,7 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
         const about = [l.accent, g, l.description || l.descriptive || l.use_case].filter(Boolean).join(', ');
         return { name: v.voice_id, label: about ? `${v.name} (${about})` : v.name, preview: v.preview_url || '', british: british(v) };
       }).sort((a, b) => b.british - a.british || a.label.localeCompare(b.label));
-      if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = this.voices[0]?.name || '';
+      if (!this.voices.some(v => v.name === this.settings.voice)) this.settings.voice = this.preferred()?.name || '';
       store.set(this.storeKey, this.settings);
       if (!this.voices.length) throw new Error('This ElevenLabs account has no voices.');
       this.ok = true;
