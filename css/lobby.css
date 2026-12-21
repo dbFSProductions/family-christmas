@@ -204,6 +204,7 @@
 
 /* Settings uses the same glass panels and illuminated selections. */
 .settings-open .settings-title { color: #ffe295; text-shadow: 0 0 .6em #ffbc3677; }
+.settings-title .ver-inline { margin-left: 0; font-size: .52em; white-space: nowrap; }
 .settings-open .settings-title .btn, .speechbox .btn[aria-pressed=true] {
   border-color: #ffe485; background: linear-gradient(#ffe785, #ffbe18);
   box-shadow: inset 0 1px .25em white, 0 0 .66em #ffae0077; color: #321d05;

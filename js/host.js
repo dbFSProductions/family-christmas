@@ -713,7 +713,7 @@ const Host = {
       ? `${this.game.headerHtml?.() || ''}<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">${this.game ? '🎄' : lobbyIcon('tree')} ${this.game?.headerHtml ? '' : esc(familyTitle()) + ' '}<span class="ver-inline">${APP_VERSION}</span></div>
+      <div class="brand">${this.game ? '🎄' : lobbyIcon('tree')}${this.game?.headerHtml ? '' : ' ' + esc(familyTitle())}</div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
@@ -843,7 +843,7 @@ const Host = {
       </button>`;
     return `
       <div class="settings-title">
-        <h2>${lobbyIcon('sliders')} Settings</h2>
+        <h2>${lobbyIcon('sliders')} Settings <span class="ver-inline">${APP_VERSION}</span></h2>
         ${this.regionHtml()}
       </div>
       ${this.familyHtml()}
