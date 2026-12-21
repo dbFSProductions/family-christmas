@@ -341,6 +341,7 @@ const Host = {
   endGame() {
     this.game?.destroy?.();
     this.game = null;
+    this.youngOpen = false;
     Speech.stop();
     this.update();
   },
@@ -427,6 +428,7 @@ const Host = {
         case 'region': if (TRIVIA_REGIONS.some(r => r.id === val)) store.set('bdg-region', val); this.update(); return;
         case 'speech': Speech.mode = val; store.set('bdg-speech', val); if (val !== 'off') Speech.say('Speech is on.', { force: true }); this.update(); return;
         case 'remove': this.removePlayer(val); return;
+        case 'youngPanel': this.youngOpen = !this.youngOpen; this.update(); return;
         case 'easy': { const p = this.player(val); if (p) { p.easy = !p.easy; this.save(); this.update(); } return; }
         case 'newcode': if (await Dialog.confirm('Make a new join code? Everyone will need to join again.', 'New code')) this.newCode(); return;
         case 'fullscreen': this.toggleFullscreen(); return;
@@ -719,6 +721,7 @@ const Host = {
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.rulesDef() ? `<button class="btn small" data-act="rules" title="How to play this game">📖 Rules</button>` : ''}
+        ${this.youngToggleShown() ? `<button class="btn small ${this.youngOpen ? 'gold' : ''}" data-act="youngPanel" aria-expanded="${!!this.youngOpen}" title="Young players: switch 🌱 easier questions on or off, without stopping the game">🌱 Young</button>` : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
         ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the Voice Voucher you were given, to use the natural voices">🎙️ Got a Voice Voucher?</button>` : ''}
         ${!this.game ? (this.settingsOpen
@@ -727,7 +730,23 @@ const Host = {
           : `<button class="btn small" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>`) : ''}
         <button class="btn small" data-act="restart" title="Restart the app (e.g. if the sound stops). Everyone stays joined." aria-label="Restart">↻</button>
         <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
-      </div>`;
+      </div>
+      ${this.youngToggleShown() && this.youngOpen ? this.youngPanelHtml() : ''}`;
+  },
+
+  /* 🌱 Young player can be switched during a game that has easier questions, from the
+     TV's header (the lobby has its own buttons). It counts from the next question. */
+  youngToggleShown() { return !!(this.game?.easyQuestions && !this.game.over && this.players.length); },
+  youngPanelHtml() {
+    return `<div class="young-panel players-list" role="group" aria-label="Young players">
+      <div class="young-title">🌱 Young player: easier questions, from the next one</div>
+      ${this.players.map(p => `
+        <div class="p ${p.connected ? '' : 'off'}">
+          <span class="name" title="${esc(p.name)}">${esc(p.name)}</span>
+          <button class="btn easy ${p.easy ? 'gold' : ''}" data-act="easy" data-val="${esc(p.pid)}" aria-pressed="${!!p.easy}" aria-label="Young player: ${esc(p.name)}" title="Young player: easier questions for this player">🌱</button>
+        </div>`).join('')}
+      <button class="btn small" data-act="youngPanel">✓ Done</button>
+    </div>`;
   },
 
   footerHtml() {

@@ -58,6 +58,30 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await G(() => Host.game.turnPid === Host.players.find(p => p.name === 'Gran').pid), "it's Gran's turn first");
   check(await waitFor(() => gran.evaluate(() => !!document.querySelector('[data-roll]'))), "Gran's phone shows the roll button");
   check(await ben.evaluate(() => document.body.innerText.includes("Gran's turn")), "Ben's phone says it's Gran's turn");
+
+  // 🌱 Young player can be switched during the game, from the TV's header.
+  check(await tv.evaluate(() => !document.querySelector('.young-panel') && !!document.querySelector('[data-act=youngPanel]')),
+    'during the game the TV header has a 🌱 Young button (its panel closed)');
+  await tv.click('[data-act=youngPanel]');
+  check(await waitFor(() => tv.evaluate(() => document.querySelectorAll('.young-panel [data-act=easy]').length === 3)),
+    '🌱 Young opens a panel with a switch for each player');
+  await shot(tv, 'snakes-tv-young-panel');
+  const lilyId = await id('Lily');
+  await tv.click(`.young-panel [data-act=easy][data-val="${lilyId}"]`);
+  check(await G(pid => Host.player(pid).easy === true && Host.game?.phase === 'roll' && !Host.game.over, lilyId),
+    "tapping Lily's 🌱 makes her a young player, and the game carries on");
+  check(await G(pid => {   // her next question comes from the easier questions
+    const g = Host.game, turn = g.turnPid, q = g.q, ph = g.phase, form = g.form;
+    g.turnPid = pid; g.form = {}; g.ask('geo');
+    const easy = g.q.level === 'easy';
+    g.turnPid = turn; g.q = q; g.phase = ph; g.form = form; Host.update();
+    return easy;
+  }, lilyId), "…and her next question is an easier one");
+  check(await tv.evaluate(() => document.querySelector('.young-panel [aria-pressed=true]') !== null), "…and the panel shows her 🌱 switched on");
+  await tv.click(`.young-panel [data-act=easy][data-val="${lilyId}"]`);
+  check(await G(pid => Host.player(pid).easy === false, lilyId), 'tapping it again switches it off');
+  await tv.click('.young-panel [data-act=youngPanel]');
+  check(await waitFor(() => tv.evaluate(() => !document.querySelector('.young-panel'))), '✓ Done closes the panel');
   await shot(tv, 'snakes-tv-start');
   await shot(gran, 'snakes-phone-roll');
 

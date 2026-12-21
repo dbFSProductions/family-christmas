@@ -79,6 +79,15 @@ input { font: inherit; }
 .host header .joininfo { font-size: .95em; color: var(--muted); text-align: right; }
 .host header .joininfo b { color: var(--text); letter-spacing: .12em; font-size: 1.25em; }
 .host header .tools { display: flex; gap: .5em; align-items: center; }
+/* 🌱 Young players during a game: drops down from the header, reusing the lobby's rows. */
+.host header { position: relative; }
+.host header .young-panel {
+  position: absolute; top: 100%; right: 1.2em; z-index: 40; width: min(22em, 90vw);
+  max-height: 70vh; padding: .7em; border-radius: .9em; background: var(--panel);
+  border: 1px solid #467797; box-shadow: 0 .6em 1.6em #0009;
+}
+.young-panel .young-title { font-weight: 700; color: #c9e6f4; font-size: .9em; }
+.young-panel > .btn { align-self: flex-end; }
 .host main { flex: 1; overflow: auto; padding: .8em 2em; display: flex; flex-direction: column; }
 .host footer {
   display: flex; gap: 1em; justify-content: center; flex-wrap: wrap;
