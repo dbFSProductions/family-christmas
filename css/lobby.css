@@ -258,21 +258,36 @@
 }
 .player :focus-visible { outline: 2.5px solid white; outline-offset: 2px; }
 .player .bar {
-  padding: .3em 14px;
+  padding: 8px 14px; gap: 12px;
   background: linear-gradient(90deg, #07192c, #14457280, #061326);
   border-bottom: 1px solid #61dfff;
   box-shadow: 0 0 12px #00bfffaa;
 }
 .player .bar .token.portrait {
-  width: 2.65em; height: 2.65em; padding: 3px;
+  width: min(4.85em, 96px); height: min(4.85em, 96px); padding: 4px;
   background: radial-gradient(circle at 35% 30%, #1c3f63, #071324);
-  border: 2.5px solid var(--c, #61dfff);
-  box-shadow: 0 0 10px var(--c, #00bfff88), inset 0 1px 2px rgba(255, 255, 255, .35);
+  border: 3px solid var(--c, #61dfff);
+  box-shadow: 0 0 14px var(--c, #00bfff88), inset 0 1px 3px rgba(255, 255, 255, .38);
 }
 .player .bar .token.portrait img {
   display: block; width: 100%; height: 100%; object-fit: contain;
 }
-.player .bar .name { font-size: 1.05em; }
+.player .bar .bar-info {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px;
+}
+.player .bar .bar-top {
+  display: flex; align-items: center; gap: .4em; min-width: 0;
+}
+.player .bar .bar-top .name {
+  flex: 1; min-width: 3em; font-size: 1.25em; line-height: 1.15;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.player .bar .bar-top > :not(.name) { flex-shrink: 0; white-space: nowrap; }
+.player .bar .bar-meta {
+  display: flex; align-items: center; gap: .55em; flex-wrap: nowrap;
+  font-size: .92em; color: #cde6fa;
+}
+.player .bar .bar-meta .score { font-size: 1.08em; }
 .player .bar .score {
   color: #ffe58b; text-shadow: 0 0 10px #ffae0066;
 }
@@ -281,9 +296,11 @@
   border: 1px solid #ffd36d; padding: 1px 6px; opacity: .8; box-shadow: 0 0 8px #ffbb384d;
 }
 @media (max-width: 420px) {
-  .player .bar { padding: .28em 10px; }
-  .player .bar .token.portrait { width: 2.45em; height: 2.45em; }
+  .player .bar { padding: 7px 12px; gap: 10px; }
+  .player .bar .token.portrait { width: 4.8em; height: 4.8em; }
 }
+.player.phone-compact .content { padding: 10px 14px; gap: 8px; }
+.player.phone-compact .pdie.huge.short { width: min(26vw, 10vh); height: min(26vw, 10vh); margin: 0 auto; }
 .player .pslices {
   background: rgba(7, 24, 46, .76); border-bottom: 1px solid #57c8ff44;
   color: #dff2ff; padding: .4em 16px;

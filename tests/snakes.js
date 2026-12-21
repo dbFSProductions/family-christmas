@@ -205,7 +205,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
       fits: !!(card && card.top >= 0 && card.bottom <= innerHeight),
     };
   });
-  check(lilyUi.hasImg && lilyUi.badgeW >= 40 && lilyUi.badgeH >= 40,
+  check(lilyUi.hasImg && lilyUi.badgeW >= 80 && lilyUi.badgeH >= 80,
     `phone top bar shows a clear piece portrait (${Math.round(lilyUi.badgeW)}×${Math.round(lilyUi.badgeH)}px)`);
   check(lilyUi.qSize >= lilyUi.tagSize * 1.35 && lilyUi.qSize >= lilyUi.txtSize * 1.5 && lilyUi.fits,
     `answering phone makes the question stand out (${lilyUi.qSize.toFixed(1)}px vs tag ${lilyUi.tagSize.toFixed(1)}px, help ${lilyUi.txtSize.toFixed(1)}px) and fits`);
