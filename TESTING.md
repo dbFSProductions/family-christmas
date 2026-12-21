@@ -64,7 +64,7 @@ browser and what was on screen.
 - [ ] On the TV menu, open the **Voice** list. It lists the laptop's English voices. Pick one, and it says "Hello! This is my voice." **▶ Test**, **🐢 Slower** and **Faster** all work. Reload the TV page: the choice is remembered.
 - [ ] Try the same in **Edge** if the TV laptop has it: the "(Natural)" voices should sound much better.
 - [ ] **☁️ Azure:** press **☁️ Azure**, paste your key and region, and press **Save**. It says "Connected" and lists English voices; pick one and press **▶ Test**. Play a few quiz questions: the Azure voice reads them. Reload the TV page: still connected. Unplug the internet briefly and press **🔊 Read again** during a question: the laptop voice reads it and the menu says Azure stopped working.
-- [ ] **🎙️ ElevenLabs:** press **🎙️ ElevenLabs**, paste your API key and press **Save**. It says "Connected" and lists voices; press **▶** a few times (each plays the voice's own sample) and **🔊 Test**. Try **Mood ▸ [calmly]** and **Mood ▸ [shouting excitedly]**: they should sound clearly different, and the voice should never say the words in brackets. Play a few quiz questions: the ElevenLabs voice reads them. Reload the TV page: still connected.
+- [ ] **🎙️ ElevenLabs:** press **🎙️ ElevenLabs**, paste your API key and press **Save**. It says "Connected" and lists voices; press **▶** a few times (each plays the voice's own sample) and **🔊 Test**. **Mood** starts on **calmly**. Try **Mood ▸ calmly** and **Mood ▸ shouting excitedly**: they should sound clearly different, and the voice should never say the mood words out loud. Play a few quiz questions: the ElevenLabs voice reads them. Reload the TV page: still connected.
 
 Set **🔊 Questions + answers** on the TV menu, then:
 

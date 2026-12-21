@@ -54,7 +54,8 @@ function wav() {
   const upstreamFetch = async url => {
     url = String(url);
     if (url.endsWith('/v1/user/subscription')) return Response.json({ character_count: planUsed, character_limit: 100000, next_character_count_reset_unix: Date.UTC(2027, 0, 5) / 1000 });
-    if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' }] });
+    if (url.endsWith('/v1/voices')) return Response.json({ voices: [{ voice_id: 'gb1', name: 'George', labels: { accent: 'british' }, preview_url: '' },
+      { voice_id: 'ar1', name: 'Calm Archer', labels: { accent: 'british' }, preview_url: '' }] });
     if (url.endsWith('/voices/list')) return Response.json([{ ShortName: 'en-GB-RyanNeural', Locale: 'en-GB', LocalName: 'Ryan', Gender: 'Male', StyleList: [] },
       { ShortName: 'en-GB-SoniaNeural', Locale: 'en-GB', LocalName: 'Sonia', Gender: 'Female', StyleList: [] },
       { ShortName: 'en-GB-Sonia:DragonHDLatestNeural', Locale: 'en-GB', LocalName: 'Sonia Dragon HD Latest', Gender: 'Female', StyleList: [] }]);
@@ -134,9 +135,11 @@ function wav() {
   check(await tv.evaluate(() => document.title === 'Smith Family Games — TV' && document.querySelector('.brand').textContent.includes('Smith Family Games') && theFamilyTitle() === 'the Smith Family Games'), 'the TV is still the Smith Family Games');
   check(await tv.evaluate(() => !document.querySelector('.speechbox') && !!document.querySelector('[data-act=settings]')), 'the settings are tucked away behind ⚙️');
   check(await tv.evaluate(() => !document.querySelector('[data-act=passSignIn]')), 'with a voucher: no "Got a Voice Voucher?" button');
-  check(await tv.evaluate(() => Speech.engine === 'azure'), 'the TV uses Azure first');
-  check(await waitFor(async () => said(mark, 'azure').some(c => c.body.includes('Welcome to the Smith Family Games'))), 'it welcomes the Smith family in the Azure voice');
-  check(said(mark, 'azure').some(c => c.body.includes('en-GB-Sonia:DragonHDLatestNeural')) && await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), '... with Sonia\'s HD voice');
+  check(await tv.evaluate(() => Speech.engine === 'eleven'), 'with ElevenLabs characters left on the voucher, the TV uses ElevenLabs first');
+  check(await waitFor(async () => said(mark, 'eleven').some(c => c.path === '/eleven/speak/ar1' && JSON.parse(c.body).text.startsWith('[calmly] Welcome to the Smith Family Games'))),
+    'it welcomes the Smith family in the Archer voice, calmly');
+  check(await tv.evaluate(() => ElevenVoice.settings.voice === 'ar1' && ElevenVoice.settings.mood === 'calm'), '... and keeps Archer and "calmly" as the TV\'s ElevenLabs voice');
+  check(await tv.evaluate(() => AzureVoice.settings.voice === 'en-GB-Sonia:DragonHDLatestNeural'), 'Azure, the stand-in, is ready with Sonia\'s HD voice');
   check(await tv.evaluate(() => AzureVoice.voices.length === 1 && AzureVoice.voices.every(v => AzureVoice.isHD(v.name))), 'on a voucher, Azure lists only the HD voices');
   check(!calls.some(c => c.path === '/eleven/speak/' || c.path === '/eleven/speak'), 'the welcome waits for the voice list (no request without a voice)');
   check(await tv.evaluate(() => !document.getElementById('notice')?.classList.contains('show')), 'signing in shows no "stopped working" message');
@@ -189,6 +192,9 @@ function wav() {
   await tv.click('#hostHeader [data-act=settings]');
   check(await tv.evaluate(() => document.body.innerText.includes('This voucher’s ElevenLabs characters are used up, so the Azure voice is reading instead.') && !document.body.innerText.includes('starts again')),
     'settings say the voucher\'s ElevenLabs characters are used up (and not that they start again)');
+  // Signing in again with no ElevenLabs characters left: Azure is the main voice.
+  check(await tv.evaluate(async () => { const was = Speech.engine, open = Host.settingsOpen; await Host.signedIn(); const ok = !Family.hasLeft('eleven') && Speech.engine === 'azure'; for (let i = 0; i < 100 && Speech.busy(); i++) await new Promise(r => setTimeout(r, 100)); Speech.setEngine(was); Host.settingsOpen = open; Host.update(); return ok; }),
+    'a voucher with no ElevenLabs characters left starts on Azure instead');
   check(await tv.evaluate(() => document.querySelector('.familybox')?.innerText.includes('A voucher is in use.') && !!document.querySelector('.familybox [data-act=familyOut]')),
     'the voucher box says a voucher is in use, with a Remove button');
   check(await tv.evaluate(() => /Azure: [\d,]+ of 100,000 characters\./.test(document.body.innerText)), '... while Azure still shows its count');

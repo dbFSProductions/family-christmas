@@ -561,14 +561,14 @@ const Host = {
     });
   },
 
-  /* A Voice Voucher was accepted: the shared voices on (Azure if it has it, otherwise
-     ElevenLabs), and the settings tucked away. */
+  /* A Voice Voucher was accepted: the shared voices on (ElevenLabs, Archer reading calmly,
+     if it has characters left; otherwise Azure), and the settings tucked away. */
   async signedIn() {
     store.set('bdg-voucher-asked', true);
     this.familyDraft = '';
     this.settingsOpen = false;
     this.azureEditing = this.elevenEditing = false;
-    Speech.setEngine(Family.allows('azure') ? 'azure' : Family.allows('eleven') ? 'eleven' : Speech.engine);
+    Speech.setEngine(Family.hasLeft('eleven') ? 'eleven' : Family.allows('azure') ? 'azure' : Family.allows('eleven') ? 'eleven' : Speech.engine);
     document.title = `${familyTitle()} — TV`;
     this.lastViews.clear();
     this.update();
