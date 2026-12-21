@@ -60,7 +60,6 @@ const Player = {
           </form>
           <button type="button" class="linkbtn" id="toStart">← Start screen</button>
           ${InstallHelp.buttonHtml()}
-          ${versionHtml()}
         </div>
       </div>`;
     // The Home Screen app always opens as a player and has no address bar: this is the way
@@ -217,16 +216,15 @@ const Player = {
         ? `<span class="token portrait" style="--c:${esc(me.color)}" title="${esc(me.emoji)}"><img src="icons/lobby/player-${tokIdx}.webp" alt="${esc(me.emoji)}"></span>`
         : `<span class="token" style="background:${esc(me.color)}">${esc(me.emoji)}</span>`)
       : '';
+    const meta = me
+      ? `${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}`
+      : '';
     const bar = me
       ? `<div class="bar">${piece}<div class="bar-info"><div class="bar-top">
            <span class="name">${esc(me.name)}</span>
            ${this.view?.rules ? '<button class="btn small rules-btn" data-rules title="How to play" aria-label="How to play">📖</button>' : ''}
            <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button>
-         </div><div class="bar-meta">
-           ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
-           ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
-           <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span>
-         </div></div></div>`
+         </div>${meta ? `<div class="bar-meta">${meta}</div>` : ''}</div></div>`
       : '';
     return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
   },
@@ -359,7 +357,7 @@ const Player = {
         ${v.prompt ? `<div class="plobby-sub">${esc(v.prompt)}</div>` : ''}
       </div>
       <div class="plobby-list">${cards}</div>
-      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`, 'phone-lobby');
+      ${v.install ? InstallHelp.buttonHtml() : ''}`, 'phone-lobby');
     this.currentButtons = [];
   },
 
@@ -384,7 +382,7 @@ const Player = {
       <div class="pbtns ${v.layout === 'list' ? 'list' : v.layout === 'letters' ? 'letters' : 'grid'} ${v.compact ? 'many' : ''}">${opts}</div>
       ${v.note && v.layout !== 'letters' ? `<div class="note">${esc(v.note)}</div>` : ''}
       ${this.buttonsHtml(v.buttons)}
-      ${v.install ? InstallHelp.buttonHtml() + versionHtml() : ''}`, v.compact ? 'phone-compact' : '');
+      ${v.install ? InstallHelp.buttonHtml() : ''}`, v.compact ? 'phone-compact' : '');
     this.currentButtons = v.buttons || [];
     if (v.countdown) this.startCountdown(v.countdown);
   },

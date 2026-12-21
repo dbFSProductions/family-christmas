@@ -48,8 +48,9 @@ const speechStub = () => {
   check(await landing.evaluate(() =>
     !!document.querySelector('#goHost') && !!document.querySelector('#goJoin') &&
     document.documentElement.scrollWidth <= window.innerWidth + 1 &&
-    document.querySelector('.ver').getBoundingClientRect().bottom <= window.innerHeight + 1
-  ), 'landing screen shows TV and player choices and fits a phone screen');
+    !document.querySelector('.ver, .ver-inline, .ver-pill') &&
+    document.querySelector('.landing').getBoundingClientRect().bottom <= window.innerHeight + 1
+  ), 'landing screen shows TV and player choices, no version label, and fits a phone screen');
   await shot(landing, 'phone-landing');
   // The Home Screen app opens as a player: its join form leads back to the start screen.
   await landing.goto(`${BASE}?join&local`);
@@ -143,9 +144,14 @@ const speechStub = () => {
   await tv.setViewportSize({ width: 390, height: 844 });
   check(await tv.evaluate(() => document.querySelector('#hostHeader [data-act=settings]').getBoundingClientRect().right <= innerWidth),
     'Settings stays reachable in a narrow TV window');
+  check(await tv.evaluate(() => !document.querySelector('.ver, .ver-inline, .ver-pill')) &&
+    await gran.evaluate(() => !document.querySelector('.ver, .ver-inline, .ver-pill')),
+    'neither the TV lobby nor the phone shows a version label');
   await tv.setViewportSize({ width: 1366, height: 768 });
   await tv.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   check(await tv.evaluate(() => document.querySelectorAll('#voicePick option').length === 11), 'voice list shows the laptop\'s English voices');
+  check(await tv.evaluate(() => document.querySelector('.settings-title .ver-inline')?.textContent.trim() === APP_VERSION),
+    'Settings shows the version number');
   for (const [width, height] of [[1280, 720], [1920, 1080], [1366, 768]]) {
     await tv.setViewportSize({ width, height });
     check(await tv.evaluate(() => {
@@ -157,6 +163,20 @@ const speechStub = () => {
         picker.width > panel.clientWidth / 3 && test.top === picker.top && speed.top > picker.bottom;
     }), `${width}×${height}: Settings fits with a wide voice picker, preview alongside it and speed below`);
   }
+  await tv.setViewportSize({ width: 1280, height: 720 });
+  check(await tv.evaluate(() => {
+    const ver = document.querySelector('.settings-title .ver-inline');
+    const title = document.querySelector('.settings-title');
+    const panel = document.querySelector('.lobby-right');
+    const orig = ver.textContent;
+    try {
+      ver.textContent = 'v123 · 15 Dec 2026';
+      return title.getBoundingClientRect().height < 80 &&
+        panel.scrollWidth <= panel.clientWidth + 1 && panel.scrollHeight <= panel.clientHeight + 1;
+    } finally {
+      ver.textContent = orig;
+    }
+  }), '1280×720: Settings title stays single-line even with a full stamped version');
   await shot(tv, 'tv-settings');
   await tv.selectOption('#voicePick', 'Google UK English Male');
   check(await tv.evaluate(() => Speech.voice?.name === 'Google UK English Male' && store.get('bdg-voice') === 'Google UK English Male'), 'choosing a voice uses it and remembers it');

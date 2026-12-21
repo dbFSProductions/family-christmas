@@ -15,7 +15,6 @@
           <small>Phones, iPad or laptops — one each</small></button>
       </div>
       ${InstallHelp.buttonHtml()}
-      ${versionHtml()}
     </div>`;
   $('#goHost').onclick = () => { if (!askVoucher()) location.search = '?host' + local; };
   $('#goJoin').onclick = () => { location.search = '?join' + local; };
@@ -47,7 +46,6 @@ function askVoucher() {
         <button class="choice" id="voucherNo"><span class="big">🔈</span>No voucher
           <small>Carry on with the laptop's voice. You can add one later in Settings.</small></button>
       </div>
-      ${versionHtml()}
     </div>`;
   $('#voucherYes').onclick = () => { location.search = '?host&voucher' + local; };
   $('#voucherNo').onclick = () => { store.set('bdg-voucher-asked', true); location.search = '?host' + local; };
