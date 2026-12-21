@@ -293,15 +293,50 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 34, gid), 8000), '…and the snake on 48 takes it to 34');
 
-  // Win: piece 2 already finished, piece 1 on 46 rolls a 4.
+  // Full game, the first piece home: no final question, it just waits at the finish.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
-  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.P(gid)[1] = 50; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid]);
+  await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.P(gid)[1] = 1; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
-  check(await G(() => !Host.game.moves[1].ok), "a finished piece can't move");
-  await shot(tv, 'snakes-tv-late');
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000), 'both pieces at the finish: Gran wins');
+  check(await waitFor(() => G(gid => Host.game.phase === 'roll' && Host.game.turnPid !== gid && Host.game.P(gid)[0] === 50, gid), 8000),
+    'full game: the first piece home needs no final question');
+
+  // Win: piece 2 already finished, piece 1 on 46 rolls a 4. The others choose a final
+  // question: wrong sends the piece back to 46, right wins.
+  for (const right of [false, true]) {
+    await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+    await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.P(gid)[1] = 50; g.nextDice = [4]; g.phase = 'roll'; Host.update(); }, [gid]);
+    await G(() => Host.onAction(HOST_ACTOR, 'roll'));
+    await waitFor(() => G(() => Host.game.phase === 'choose'));
+    if (!right) {
+      check(await G(() => !Host.game.moves[1].ok), "a finished piece can't move");
+      check(await G(() => /final question/.test(Host.game.moves[0].note)), 'the move says the finish needs a final question');
+      await shot(tv, 'snakes-tv-late');
+    }
+    await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
+    check(await waitFor(() => G(() => Host.game.phase === 'finalpick'), 8000) && !(await G(() => Host.game.over)),
+      'the winning move stops at the finish for the others to choose a final question');
+    check(await waitFor(() => ben.evaluate(() => document.querySelectorAll('.pbtn').length === 6 && document.body.innerText.includes('final question'))),
+      "Ben's phone offers the 6 categories");
+    check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('The others are choosing'))),
+      "Gran's phone says the others are choosing");
+    if (!right) { await shot(tv, 'snakes-tv-finalpick'); await shot(ben, 'snakes-phone-finalpick'); }
+    // Gran can't choose her own question.
+    await G(gid => Host.onAction(Host.player(gid), 'finalCat', 'geo'), gid);
+    check(await G(() => Host.game.phase === 'finalpick'), "the player who reached the finish can't choose the category");
+    await ben.click('.pbtn >> nth=3');   // Music
+    check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.final && Host.game.q.cat === 'music'), 6000),
+      "Ben chooses Music, and Gran gets a final Music question");
+    check(await waitFor(() => lily.evaluate(() => /Answer:/.test(document.body.innerText))), "Lily's phone has the question and its answer");
+    await G(r => Host.onAction(HOST_ACTOR, 'judge', r ? 'right' : 'wrong'), right);
+    if (right) {
+      check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000 + 3000), '…right: both pieces at the finish, Gran wins');
+    } else {
+      check(await waitFor(() => G(gid => Host.game.phase === 'roll' && Host.game.turnPid !== gid && Host.game.P(gid)[0] === 46 && !Host.game.over, gid), 10000 + 3000),
+        '…wrong: the piece goes back to 46 and the game carries on');
+    }
+  }
   check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('You won'))), "Gran's phone says she won");
 
   // Fit check at common TV sizes, with the board drawn mid-game.
@@ -330,7 +365,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     const spill = cell ? cell.querySelector('.sl-stack').getBoundingClientRect().height > cell.getBoundingClientRect().height + 2 : true;
     return m.scrollHeight <= m.clientHeight + 2 && hd.scrollWidth <= hd.clientWidth + 2 && !spill;
   });
-  for (const ph of ['choose', 'question']) {
+  for (const ph of ['choose', 'question', 'finalpick']) {
     for (const [w, h] of [[1366, 768], [1280, 720]]) {
       await tv.setViewportSize({ width: w, height: h });
       await G(ph => {
@@ -360,7 +395,19 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(() => { const g = Host.game; g.P(g.turnPid)[0] = 46; g.nextDice = [4]; Host.onAction(HOST_ACTOR, 'roll'); });
   await waitFor(() => G(() => Host.game.phase === 'choose'));
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000), 'quick game: one piece at the finish wins');
+  check(await waitFor(() => G(() => Host.game.phase === 'finalpick'), 8000), 'quick game: the first piece at the finish gets a final question');
+  await G(() => Host.onAction(HOST_ACTOR, 'finalCat', 'sport'));   // the TV's buttons choose too
+  check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.cat === 'sport')), "…the TV's buttons can choose it");
+  await G(() => Host.onAction(HOST_ACTOR, 'judge', 'right'));
+  check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000 + 3000), '…and a right answer wins');
+
+  // The player at the finish is removed while the others choose: the game moves on.
+  await tv.evaluate(() => Host.startGame('snakes-quick'));
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+  const gone = await G(() => { const g = Host.game; clearTimeout(g.timer); g.move = { i: 0, from: 46, to: 50, path: [47, 48, 49, 50] }; g.P(g.turnPid)[0] = 50; g.finalPick(); return g.turnPid; });
+  await G(pid => Host.removePlayer(pid), gone);
+  check(await waitFor(() => G(pid => Host.game.phase === 'roll' && Host.game.turnPid && Host.game.turnPid !== pid, gone), 6000),
+    'the player at the finish is removed while the others choose: the next player rolls');
 
   // A removed bump victim must not stay in the choice (and must not be bumpable).
   await tv.evaluate(() => Host.startGame('snakes-quick'));

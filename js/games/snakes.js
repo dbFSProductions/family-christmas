@@ -19,6 +19,9 @@
  * On a question square that only happens if you answer correctly.
  * Full game: the first player with both pieces at the finish wins.
  * Quick game: the first to get either piece to the finish wins.
+ * The winning move has a final question: the other players choose its category (the
+ * first to tap one decides). Right: you win. Wrong: the piece goes back where it came from.
+ * (In a full game, the first piece home needs no question: only the one that would win.)
  */
 const SNAKES_COLS = 10, SNAKES_ROWS = 5; // an odd number of rows puts the finish top right
 const SNAKES_END = SNAKES_COLS * SNAKES_ROWS; // 50
@@ -66,7 +69,7 @@ class SnakesGame {
     Dice3D.load();       // fetch Three.js for the TV's 3D dice (each phone loads its own)
     // If the TV loses (or gets back) its 3D, switch between it and the flat dice.
     Dice3D.onState = () => { if (this.h.game === this) this.h.update(); };
-    Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins.' : 'Get both pieces to the finish to win.'}`, { finish: true });
+    Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins' : 'Get both pieces to the finish to win'}, if you can answer a final question chosen by everyone else.`, { finish: true });
     // The first turn waits for the introduction to finish (see the board game).
     this.timer = Speech.afterSpeech(() => { if (this.h.game === this) this.startTurn(this.h.activePlayers()[0]?.pid); },
       { min: Speech.mode === 'off' ? 600 : 4000, max: 45000 });
@@ -187,7 +190,7 @@ class SnakesGame {
     else if (s.t === 'ladder') { const c = this.cat(this.sq(s.to).cat); bits.push(`🪜 Ladder up to ${s.to}, if you answer ${c ? `a ${c.icon} ${c.name} question` : 'a question'}`); }
     else if (s.t === 'again') bits.push('🎲 Roll again');
     else if (s.t === 'safe') bits.push('🛡️ Safe square');
-    else if (s.t === 'end') bits.push('🏁 Reaches the finish!');
+    else if (s.t === 'end') bits.push(this.wouldWin(pid, i) ? '🏁 Reaches the finish, if you answer a final question!' : '🏁 Reaches the finish!');
     if (bump.length) {
       const names = [...new Set(bump.map(b => this.name(b.pid)))];
       const who = names.length > 1 ? `${names.join(' or ')} (you choose)` : names[0];
@@ -195,6 +198,9 @@ class SnakesGame {
     }
     return { ...m, ok: true, to, rest, path, bump, note: bits.join(' · ') || `Square ${to}` };
   }
+
+  /* Would getting piece i to the finish win the game? */
+  wouldWin(pid, i) { return this.P(pid).filter((p, j) => j !== i && p === SNAKES_END).length + 1 >= this.need; }
 
   choose(i) {
     if (this.phase !== 'choose') return;
@@ -227,6 +233,7 @@ class SnakesGame {
   land() {
     const pid = this.turnPid, m = this.move, s = this.sq(m.to), who = this.name(pid);
     if (s.t === 'q') return this.ask(s.cat);
+    if (s.t === 'end' && this.wouldWin(pid, m.i)) return this.finalPick();
     if (s.t === 'snake' || s.t === 'ladder') {
       this.msg = s.t === 'snake' ? `🐍 ${who} slid down a snake to ${s.to}.` : `🪜 ${who} climbed a ladder to ${s.to}!`;
       this.phase = 'slide';
@@ -341,6 +348,33 @@ class SnakesGame {
     this.h.update();
   }
 
+  /* The winning move: the others choose the category of a final question. */
+  finalPick() {
+    this.phase = 'finalpick';
+    this.q = null;
+    const who = this.name(this.turnPid);
+    this.msg = `🏁 ${who} reached the finish! Everyone else: choose a final question on your phone.`;
+    Sfx.play('ladder');
+    if (!this.judges().length) {   // nobody else here to choose: pick one at random
+      Speech.say(`${who} reached the finish! Here's a final question to win.`, { finish: true });
+      this.h.update();
+      this.later(1500, () => this.pickFinal(pickRandom(TRIVIA_CATEGORIES).id));
+      return;
+    }
+    Speech.say(`${who} reached the finish! But to win, ${who} must answer one last question. Everyone else, choose the category on your phone.`);
+    this.h.update();
+  }
+
+  pickFinal(catId, by) {
+    if (this.phase !== 'finalpick' || !this.cat(catId)) return;
+    clearTimeout(this.timer);
+    if (by) Speech.say(`${this.name(by)} chose ${this.cat(catId).name}.`, { finish: true });
+    this.ask(catId);
+    this.q.final = true;
+    this.q.chosenBy = by || null;
+    this.h.update();
+  }
+
   /* Everyone else who's here can read the question out and judge the answer. */
   judges() { return this.h.activePlayers().filter(p => p.pid !== this.turnPid); }
 
@@ -355,7 +389,7 @@ class SnakesGame {
     Sfx.play(right ? 'right' : 'wrong');
     if (right) {
       this.msg = `✅ ${who} got it right${by ? ` (said ${this.name(by)})` : ''}: “${this.q.answer}”.`;
-      this.settle(`Correct! ${who} stays on square ${this.P(pid)[m.i]}.`);
+      this.settle(this.q.final ? 'Correct!' : `Correct! ${who} stays on square ${this.P(pid)[m.i]}.`);
       return;
     }
     this.msg = `❌ Not quite${by ? ` (said ${this.name(by)})` : ''}: it was “${this.q.answer}”. ${who} goes back.`;
@@ -376,6 +410,7 @@ class SnakesGame {
     if (action === 'roll' && mine) this.roll();
     else if (action === 'piece' && mine) this.choose(value);
     else if (action === 'bump' && mine) this.pickBump(value);
+    else if (action === 'finalCat' && this.phase === 'finalpick' && (p.host || p.pid !== this.turnPid)) this.pickFinal(value, p.host ? null : p.pid);
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
     else if (action === 'undoJudge' && (p.host || p.pid !== this.turnPid)) Judging.undo(this);
     else if (action === 'skip' && p.host && (this.phase === 'roll' || this.phase === 'choose')) this.nextTurn();
@@ -391,7 +426,7 @@ class SnakesGame {
     // Forget the pieces of anyone who has gone.
     const here = new Set(this.h.players.map(p => p.pid));
     for (const pid of Object.keys(this.pieces)) if (!here.has(pid)) delete this.pieces[pid];
-    if (this.turnPid && i < 0 && ['roll', 'rolling', 'choose', 'question', 'bump', 'moving', 'slide'].includes(this.phase)) {
+    if (this.turnPid && i < 0 && ['roll', 'rolling', 'choose', 'question', 'finalpick', 'bump', 'moving', 'slide'].includes(this.phase)) {
       clearTimeout(this.timer);
       this._anim = null;
       this.nextTurn();
@@ -567,9 +602,12 @@ class SnakesGame {
     } else if (this.phase === 'bump') {
       text = 'who goes back to the start?';
       btns = this.pending.victims.map((v, k) => `<button class="btn small" data-act="bump" data-val="${k}">${esc(this.name(v.pid))}</button>`).join('');
+    } else if (this.phase === 'finalpick') {
+      text = '🏁 pick:';
+      btns = TRIVIA_CATEGORIES.map(c => `<button class="btn small" data-act="finalCat" data-val="${c.id}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${c.icon} ${esc(c.name)} question${this.q.easier ? ' · 🌱 easier' : ''}: answer out loud!`;
+      text = `${this.q.final ? '🏁 Final ' : ''}${c.icon} ${esc(c.name)} question${this.q.easier ? ' · 🌱 easier' : ''}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
       if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
@@ -583,8 +621,8 @@ class SnakesGame {
         <div class="stage-sub">${this.need === 1 ? 'First to the finish.' : 'Both pieces at the finish.'}</div>
         ${this.h.overActionsHtml()}`;
     }
-    const callout = this.phase === 'slide' && this.msg
-      ? `<div class="sl-pop sl-callout-wrap"><div class="sl-callout ${this.sq(this.move?.to)?.t === 'snake' ? 'bad' : 'good'}">${esc(this.msg)}</div></div>`
+    const callout = ['slide', 'finalpick'].includes(this.phase) && this.msg
+      ? `<div class="sl-pop sl-callout-wrap"><div class="sl-callout ${this.phase === 'slide' && this.sq(this.move?.to)?.t === 'snake' ? 'bad' : 'good'}">${esc(this.msg)}</div></div>`
       : '';
     return `<div class="sl">
       <div class="sl-board"${this.cellPx ? ` style="--cell:${this.cellPx}px"` : ''}>
@@ -728,13 +766,20 @@ class SnakesGame {
     const where = this.whereText(p.pid);
     if (this.phase === 'intro') return { kind: 'message', emoji: '🐍', head: 'Snakes & Questions', text: 'Get ready to roll…' };
     if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First piece to the finish wins.' : 'Both pieces at the finish wins.');
+    if (this.phase === 'finalpick') {
+      if (me) return { kind: 'message', emoji: '🏁', head: 'You reached the finish!', text: 'To win, answer one last question. The others are choosing the category…' };
+      return {
+        kind: 'choice', title: `🏁 ${who} reached the finish!`, prompt: `Choose the category of ${who}'s final question. Right, and they win. Wrong, and they go back.`, layout: 'list', action: 'finalCat',
+        options: TRIVIA_CATEGORIES.map(c => ({ value: c.id, label: c.name, sym: c.icon, color: c.color, textColor: '#111' })),
+      };
+    }
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       const tvReads = Speech.readsQuestions();   // the TV reads the question out (see ask)
       if (this.judging) return Judging.phoneView(this, p, c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
-        return { kind: 'message', emoji: c.icon, head: `${c.name} question${this.q.easier ? ' 🌱' : ''}!`, html: true,
+        return { kind: 'message', emoji: c.icon, head: `${this.q.final ? 'Final ' : ''}${c.name} question${this.q.easier ? ' 🌱' : ''}!`, html: true,
           text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
             ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
             : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.'}` };
