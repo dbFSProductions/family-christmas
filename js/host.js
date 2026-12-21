@@ -320,6 +320,7 @@ const Host = {
     const def = GAME_LIST.find(g => g.id === id);
     if (!def) return;
     this.settingsOpen = false;
+    this.youngOpen = false;
     Speech.stop();
     this.game?.destroy?.();
     this.game = null;
@@ -721,7 +722,7 @@ const Host = {
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
         ${this.netStatus !== 'ready' && this.net?.idTakenTries() > 3 ? '<button class="btn small" data-act="newcode">New code</button>' : ''}
         ${this.rulesDef() ? `<button class="btn small" data-act="rules" title="How to play this game">📖 Rules</button>` : ''}
-        ${this.youngToggleShown() ? `<button class="btn small ${this.youngOpen ? 'gold' : ''}" data-act="youngPanel" aria-expanded="${!!this.youngOpen}" title="Young players: switch 🌱 easier questions on or off, without stopping the game">🌱 Young</button>` : ''}
+        ${this.youngToggleShown() ? `<button class="btn small ${this.youngOpen ? 'gold' : ''}" data-act="youngPanel" aria-expanded="${!!this.youngOpen}" aria-label="Young players" title="🌱 Young players: switch easier questions on or off, without stopping the game">🌱</button>` : ''}
         ${this.game ? '<button class="btn small" data-act="menu">☰ Menu</button>' : ''}
         ${!this.game && Family.available() && !Family.on() && !this.settingsOpen ? `<button class="btn small gold pass-hint" data-act="passSignIn" title="Type the Voice Voucher you were given, to use the natural voices">🎙️ Got a Voice Voucher?</button>` : ''}
         ${!this.game ? (this.settingsOpen

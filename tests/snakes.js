@@ -61,10 +61,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
 
   // 🌱 Young player can be switched during the game, from the TV's header.
   check(await tv.evaluate(() => !document.querySelector('.young-panel') && !!document.querySelector('[data-act=youngPanel]')),
-    'during the game the TV header has a 🌱 Young button (its panel closed)');
+    'during the game the TV header has a 🌱 button (its panel closed)');
   await tv.click('[data-act=youngPanel]');
   check(await waitFor(() => tv.evaluate(() => document.querySelectorAll('.young-panel [data-act=easy]').length === 3)),
-    '🌱 Young opens a panel with a switch for each player');
+    'the 🌱 button opens a panel with a switch for each player');
   await shot(tv, 'snakes-tv-young-panel');
   const lilyId = await id('Lily');
   await tv.click(`.young-panel [data-act=easy][data-val="${lilyId}"]`);
