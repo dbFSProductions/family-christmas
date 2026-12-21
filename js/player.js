@@ -218,13 +218,15 @@ const Player = {
         : `<span class="token" style="background:${esc(me.color)}">${esc(me.emoji)}</span>`)
       : '';
     const bar = me
-      ? `<div class="bar">${piece}
+      ? `<div class="bar">${piece}<div class="bar-info"><div class="bar-top">
            <span class="name">${esc(me.name)}</span>
+           ${this.view?.rules ? '<button class="btn small rules-btn" data-rules title="How to play" aria-label="How to play">📖</button>' : ''}
+           <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button>
+         </div><div class="bar-meta">
            ${me.trophies ? `<span title="Games won">🏆${me.trophies}</span>` : ''}
            ${me.score != null ? `<span class="score">${me.score} pts</span>` : ''}
            <span class="ver-pill">${APP_VERSION.split(' ')[0]}</span>
-           ${this.view?.rules ? '<button class="btn small rules-btn" data-rules title="How to play" aria-label="How to play">📖</button>' : ''}
-           <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button></div>`
+         </div></div></div>`
       : '';
     return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
   },
