@@ -75,6 +75,7 @@
 .join-txt { font-size: .82em; line-height: 1.25; color: #daedff; }
 .join-txt strong { display: block; color: #fff; font-size: 1.55em; text-transform: uppercase; margin-bottom: .22em; }
 .join-txt .url { overflow-wrap: anywhere; }
+.join-txt .join-wifi { margin-top: .45em; color: #c9e6f4; font-weight: 600; }
 .join-txt .code {
   font-size: 2.8em; font-weight: 900; line-height: 1.12; color: #ffe897;
   text-shadow: 0 .04em #ffa315, 0 .1em .08em #7d3800, 0 0 .32em #ffb421bb;
@@ -523,6 +524,7 @@
   color: #ffd0d0; background: #5a1720cc; border: 1px solid #ff6b6baa; text-align: center;
 }
 .phone-entry .joinform .pbig { margin-top: 4px; }
+.entry-wifi { font-size: .88em; font-weight: 600; color: #c9e6f4; text-align: center; }
 
 /* Phone in-game screens: headings, frosted message cards, glossy choice/action/buzzer/dice controls. */
 .player .title {

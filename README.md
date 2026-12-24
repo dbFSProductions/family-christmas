@@ -110,7 +110,7 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
 The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a name typed, the games are called **Christmas Family Games**. A phone's Home Screen icon stays *Christmas Games*, as that name is fixed in `manifest.webmanifest`.
 
 ## What it needs
-- **Wi-Fi with internet** on every device. The devices talk to each other directly, and the free PeerJS service is only used to introduce them.
+- **The same Wi-Fi, with internet, on every device:** the TV laptop and all the phones on one home network, not mobile data and not a guest network. The devices talk to each other directly, and the free PeerJS service is only used to introduce them. A phone on mobile data (or in another house) usually gets stuck on "Connecting…": the TV's join box, the phone's join screen and that message all say so.
 - Hosting for the files somewhere with an `https://` address (for example GitHub Pages), so that phones can open the link.
 
 ## Checking the site has updated
