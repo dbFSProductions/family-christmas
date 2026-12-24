@@ -56,6 +56,7 @@ const Player = {
             <label for="codeIn">Game code (on the TV)</label>
             <input id="codeIn" class="code" maxlength="4" value="${esc(this.code)}" placeholder="ABCD" autocapitalize="characters" required>
             ${error ? `<div class="entry-error">${esc(error)}</div>` : ''}
+            <div class="entry-wifi">📶 Use the same Wi-Fi as the TV laptop, not mobile data.</div>
             <button class="pbig" type="submit">Join the game ▶</button>
           </form>
           <button type="button" class="linkbtn" id="toStart">← Start screen</button>
@@ -99,7 +100,7 @@ const Player = {
     clearTimeout(this.stuckTimer);
     this.stuckTimer = setTimeout(() => {
       if (this.view || this.claim || this.removed || !this.net || this.status === 'nohost') return;
-      this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}. Taking a while? Try reloading.`,
+      this.renderMessage({ emoji: '📡', head: 'Connecting…', text: `Joining game ${this.code}. Taking a while? Check this phone is on the same Wi-Fi as the TV laptop (not mobile data), then reload.`,
         buttons: [{ label: '↻ Reload', action: '__reload' }, { label: 'Change name or code', action: '__rejoin', style: 'blue' }] }, true);
     }, 12000);
     this.net = Net.join(this.code, {

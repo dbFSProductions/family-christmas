@@ -803,6 +803,7 @@ const Host = {
               <div>or go to <span class="url">${esc(this.joinUrl().replace(/\?.*$/, '').replace(/^https:\/\//, '').replace(/\/$/, '')).replace(/\//g, '/<wbr>')}</span></div>
               <div>and enter the code</div>
               <div class="code">${esc(this.code)}</div>
+              <div class="join-wifi">📶 Phones and this laptop on the same Wi-Fi</div>
             </div>
           </div>
           <div class="playersbox">

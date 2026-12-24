@@ -70,6 +70,8 @@ const speechStub = () => {
         !!document.querySelector('.phone-entry #joinForm') &&
         document.documentElement.scrollWidth <= window.innerWidth + 1
       ), 'phone join screen uses entry layout and fits a phone width');
+      check(await p.evaluate(() => /same Wi-Fi as the TV laptop/.test(document.querySelector('#joinForm').innerText)),
+        'the phone join screen says to use the same Wi-Fi as the TV laptop');
       await shot(p, 'phone-join');
     }
     await p.fill('#nameIn', name);
@@ -107,12 +109,15 @@ const speechStub = () => {
   await shot(tv, 'tv-lobby');
   check(await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }),
     'TV menu fits with 8 players, 10 voices and trophies');
+  check(await tv.evaluate(() => /same Wi-Fi/.test(document.querySelector('.join-txt').innerText)), 'the TV\'s join box says phones and the laptop need the same Wi-Fi');
   for (const [w, h] of [[1366, 768], [1280, 720], [1920, 1080]]) {
     await tv.setViewportSize({ width: w, height: h });
     await sleep(200);
     const cut = await tv.evaluate(() => [...document.querySelectorAll('.gamecard .t, .gamecard .d')].filter(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map(el => el.innerText.slice(0, 30)));
     const fit = await tv.evaluate(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; });
     check(!cut.length && fit, `${w}×${h}: every game tile's text fits${cut.length ? ' (cut: ' + cut.join(' | ') + ')' : ''}${fit ? '' : ', but the menu scrolls'}`);
+    check(await tv.evaluate(() => { const b = document.querySelector('.joinbox'), w = b.querySelector('.join-wifi').getBoundingClientRect(), r = b.getBoundingClientRect();
+      return w.bottom <= r.bottom + 1 && w.height > 0 && w.height < 60; }), `${w}×${h}: the Wi-Fi line fits in the join box`);
     check(await tv.evaluate(() => {
       const list = document.querySelector('.players-list');
       const cards = [...document.querySelectorAll('.gamecard')];
