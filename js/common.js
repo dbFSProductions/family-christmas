@@ -315,7 +315,7 @@ const InstallHelp = {
         <li>Open this page in <b>Safari</b>. (In another app, use its “Open in Safari” option first.)</li>
         <li>Tap the <b>Share</b> button <span class="kbd">⬆︎</span>: at the bottom of the screen on an iPhone, at the top on an iPad. If you can't see it, tap <span class="kbd">⋯</span> first.</li>
         <li>Scroll down and tap <b>Add to Home Screen</b> <span class="kbd">⊞</span>.</li>
-        <li>Tap <b>Add</b>. A 👑 <b>Games</b> icon appears on your Home Screen.</li>
+        <li>Tap <b>Add</b>. A 👑 <b>Three Kings</b> icon appears on your Home Screen.</li>
         <li>Close Safari and open the game from the new icon. Type your name and the TV's code once more: the app doesn't share Safari's memory.</li>
       </ol>`;
     const android = `
@@ -324,7 +324,7 @@ const InstallHelp = {
         <li>Open this page in <b>Chrome</b>.</li>
         <li>Tap the <b>⋮</b> menu at the top right.</li>
         <li>Tap <b>Add to Home screen</b> (some phones say <b>Install app</b>), then <b>Add</b> or <b>Install</b>.</li>
-        <li>Open the game from the new 👑 <b>Games</b> icon.</li>
+        <li>Open the game from the new 👑 <b>Three Kings Games</b> icon.</li>
       </ol>`;
     const d = this.device();
     return `

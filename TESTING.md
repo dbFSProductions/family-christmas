@@ -35,7 +35,7 @@ browser and what was on screen.
       Then put the right code back in and join.
       (Do this before the phone's first proper join: once a phone has joined, it goes straight back into the game whenever it's reopened.)
 - [ ] Each phone: type a name and join. The name appears on the TV with a token and a green dot.
-- [ ] **Home Screen (iPhone):** tap **📲 Put the game on your Home Screen** and follow the steps. The icon is a 🎄 tree called *Games*. Opened from the icon there's no Safari address bar. Type the name and code and join. The screen **stays awake** for 2 minutes with the phone untouched.
+- [ ] **Home Screen (iPhone):** tap **📲 Put the game on your Home Screen** and follow the steps. The icon is a 👑 gold crown called *Three Kings*. Opened from the icon there's no Safari address bar. Type the name and code and join. The screen **stays awake** for 2 minutes with the phone untouched.
 - [ ] **Home Screen (Android):** same in Chrome. The game opens full screen from the icon.
 
 ## 2. Staying connected (10 min)
