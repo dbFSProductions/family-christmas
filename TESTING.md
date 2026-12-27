@@ -79,7 +79,7 @@ Ideally do this **in Safari and in Chrome** on the TV laptop. Safari is the one 
 
 - [ ] Connect to the NAS in Finder / File Explorer, then **📁 Choose a music folder** and pick the whole music folder.
       In **Chrome or Edge**, the TV shows **"Looking through your music folder…"** with the number of songs found so far going up, and the folder it's in. In **Safari**, it shows **"Opening your music folder…"** with a moving bar and the time. Then the hit search (second bar) starts.
-- [ ] In Chrome, while it's looking, turn the laptop's Wi-Fi off. After about 30 seconds the TV says **"The music drive has stopped answering"** and offers to use the songs found so far.
+- [ ] In Chrome, while it's looking, turn the laptop's Wi-Fi off. Either the TV says **"The music drive has stopped answering"** after about 30 seconds and offers to use the songs found so far, or it finishes early and warns that some folders couldn't be read. Write down which.
 - [ ] Press **📁 Choose a music folder** again and **Cancel** the folder window. The TV goes back to the setup screen. (In older browsers it may stay on "Opening…": press its **Cancel** button.)
 - [ ] Note how long the scan takes and how many hits it finds. Do the counts per decade look sensible?
 - [ ] Press **▶ Start**. **The very first song is audible.** *(Start now unlocks the sound on its click.)*

@@ -86,7 +86,8 @@ function wav(file) {
     window.showDirectoryPicker = async () => root;
     MusicLibrary.hitTracks = []; MusicLibrary.phase = 'idle';
   }, files);
-  await tv.evaluate(() => Host.update());
+  await tv.evaluate(() => { MusicLibrary.files = []; Host.update(); });
+  check(await waitFor(() => tv.evaluate(() => !!document.querySelector('[data-act=pickFolderOld]'))), 'Chrome: the old way is still offered, in case the new window refuses a folder');
   await tv.click('[data-act=pickFolder]');
   check(await waitFor(() => tv.evaluate(() => MusicLibrary.phase === 'done')), 'Chrome: the game goes through the folder itself');
   const newWay = await tv.evaluate(summary);

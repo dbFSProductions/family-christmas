@@ -140,9 +140,7 @@ const MusicLibrary = {
     } catch (e) {
       if (e.name === 'AbortError') return;   // pressed Cancel
       console.warn('Folder window failed', e);
-      Dialog.alert('The browser would not open that folder. Try “the old way” button instead.');
-      this.oldWay = true;
-      Host.update();
+      Dialog.alert('The browser would not open that folder. Press “Try the old way” instead.');
       return;
     }
     await this.walk(dir);
@@ -1043,8 +1041,8 @@ class MusicGame {
           <div class="row">
             <button class="btn primary" data-act="pickFolder" data-primary>📁 Choose a music folder</button>
             <button class="btn" data-act="pickFiles">🎵 …or pick some songs</button>
-            ${L.oldWay ? '<button class="btn" data-act="pickFolderOld">📁 The old way</button>' : ''}
           </div>
+          ${window.showDirectoryPicker ? '<p class="muted">If the browser won\'t let you pick your folder: <button class="btn small" data-act="pickFolderOld">Try the old way</button></p>' : ''}
         </div>`;
     } else if (L.busy) {
       const label = {
@@ -1070,8 +1068,9 @@ class MusicGame {
       body = `
         <div class="box">
           <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s to the 2020s${L.hitTracks.some(t => t.extra) ? ` (${L.hitTracks.filter(t => t.extra).length.toLocaleString()} of them other songs by the Beatles, Motown and Stax artists)` : ''} among
-            <b>${L.files.length.toLocaleString()}</b> music files.${L.unread ? ` (${plural(L.unread, 'folder')} couldn't be read.)` : ''}</p>
-          <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
+            <b>${L.files.length.toLocaleString()}</b> music files.</p>
+          ${L.unread ? `<p>⚠️ ${plural(L.unread, 'folder')} couldn't be read, so some songs may be missing. If the drive dropped out, choose the folder again.</p>` : ''}
+          <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button>${window.showDirectoryPicker ? '<button class="btn small" data-act="pickFolderOld">Try the old way</button>' : ''}</div>
         </div>
         <div class="box tune-opts"><div>
           <div><b>Which songs?</b></div>
