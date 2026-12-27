@@ -734,6 +734,10 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .shake-denied { font-size: .85em; }
 .sl-pq { font-size: 1.25em; font-weight: 700; color: var(--text); margin: .3em 0; }
 .sl-pa { background: rgba(60,207,122,.18); border: 2px solid var(--good); border-radius: 14px; padding: .4em .6em; color: var(--text); margin: .4em 0 .6em; font-size: 1.15em; }
+/* Four answers to pick from, on every phone. The right one is marked on everyone's but the player answering's. */
+.sl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; margin: .4em 0; }
+.sl-opts span { border-radius: 12px; padding: .5em .5em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: center; gap: .4em; }
+.sl-opts .right { outline: 3px solid var(--good); outline-offset: 1px; }
 
 /* The 3D dice on the TV and phones (js/dice3d.js): a layer over the whole screen, only while rolling. */
 .dice3d canvas { width: 100% !important; height: 100% !important; }

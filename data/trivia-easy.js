@@ -1,9 +1,9 @@
 /*
  * Easier questions, for players with "🌱 Easier questions" switched on in the TV's
- * player list (younger teens). Same categories and format as data/trivia-questions.js:
+ * player list (younger teens), and mixed in with the medium ones for everyone else:
  * [question, correct answer, wrong, wrong, wrong].
- * Snakes & Questions and the Triv Purs board game ask a player with the switch on
- * questions from here; everyone else gets the main (pub-quiz) bank.
+ * A player with the switch on starts on questions from here only; everyone else gets
+ * these and the medium ones (data/trivia-medium.js), half and half.
  * Which have been asked is remembered by their place in these lists, so add new
  * questions at the end of a category.
  */
@@ -241,9 +241,9 @@ const TRIVIA_EASY = {
     ['Which sport is played at Twickenham Stadium?', 'Rugby', 'Cricket', 'Tennis', 'Football'],
     ['In football, how long is a normal match, not counting extra time?', '90 minutes', '60 minutes', '80 minutes', '100 minutes'],
     // Added December 2026: questions for everyone, so families outside the UK have enough (see data/trivia-regions.js).
-    ["How many rings are on the Olympic flag?", "Five", "Four", "Six", "Seven"],
+    ["Which sport uses a bow and arrows?", "Archery", "Fencing", "Darts", "Javelin"],
     ["In which American sport do players hit a ball with a bat and run round four bases?", "Baseball", "Cricket", "Hockey", "Golf"],
-    ["In which sport can you score a slam dunk?", "Basketball", "Volleyball", "Netball", "Handball"],
+    ["In which game do you try to knock down ten pins with a ball?", "Bowling", "Snooker", "Croquet", "Boules"],
     ["How many players does a handball team have on court, including the goalkeeper?", "Seven", "Six", "Five", "Eleven"],
     ["In which city were the 2024 Summer Olympics held?", "Paris", "Tokyo", "Los Angeles", "London"],
     ["What colour is the centre of an archery target?", "Yellow (gold)", "Red", "Blue", "Black"],

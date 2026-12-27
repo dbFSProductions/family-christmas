@@ -148,18 +148,19 @@ const noWebGL = () => {
   check(await G(() => {
     const g = Host.game, ben = Host.players.find(p => p.name === 'Ben'), keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
     g.turnPid = ben.pid;
-    g.form = { [ben.pid]: { down: 1, wrong: 0, right: 0 } };
-    const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.level === 'medium' && g.q.easier && TRIVIA_MEDIUM[g.cat(0).id].some(x => x[0] === g.q.q); });
+    g.form = { [ben.pid]: { down: 2, wrong: 0, right: 0 } };
+    const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.level === 'easy' && g.q.easier && TRIVIA_EASY[g.cat(0).id].some(x => x[0] === g.q.q); });
     Host.render();
     const marked = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '') && /🌱/.test(g.viewFor(ben).head);
     g.ask(0, 'final');
-    const finalNormal = g.q.level === 'main';   // the final question stays a challenge
+    const finalNormal = g.q.level === 'medium';   // the final question stays a challenge
     g.form = {};
     g.ask(0, 'q');
-    const normal = g.q.level === 'main' && finalNormal;
+    const normal = g.q.level === 'medium' && !g.q.easier && finalNormal &&
+      [...Array(60)].every(() => { g.ask(2, 'q'); return g.cat(2).id === 'hist' && /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });   // dates and PMs come with four answers
     Object.assign(g, keep); Host.update();
     return easier && marked && normal;
-  }), 'catch-up: medium questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question)');
+  }), 'catch-up: easy questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question); dates and Prime Ministers come with four answers');
   // A 🌱 young player: easier questions to start with, medium once they've climbed (the
   // final question too), and their answers count towards it.
   check(await G(() => {

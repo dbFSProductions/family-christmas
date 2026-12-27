@@ -37,8 +37,12 @@ const Blind = {
   },
 
   canBuzz(answer) { return this.letters(answer).length > 0; },
-  /* Read out with no options, "Which of these…" questions can't be answered. */
-  needsChoices(question) { return /\b(of these|following)\b/i.test(question); },
+  /* Questions only asked where the four answers are shown. "Which of these…" makes no
+     sense without them, and dates and Prime Ministers are too hard to pull out of thin
+     air (Christmas 2026). */
+  needsChoices(question) {
+    return /\b(of these|following|prime ministers?)\b|\b(which|what) (year|date|day|month|decade|century)\b/i.test(question);
+  },
   /* Can this question be asked with the answers hidden? */
   canAsk(question, answer) { return this.canBuzz(answer) && !this.needsChoices(question); },
 };
