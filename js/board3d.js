@@ -85,7 +85,7 @@ const Board3D = {
     draw(c.getContext('2d'), size);
     const t = new this.T.CanvasTexture(c);
     t.colorSpace = this.T.SRGBColorSpace;
-    t.anisotropy = aniso;
+    t.anisotropy = Math.min(8, Math.max(aniso, this.renderer?.capabilities?.getMaxAnisotropy?.() || aniso));
     if (repeat) { t.wrapS = t.wrapT = 1000; }   // 1000 = THREE.RepeatWrapping
     return (this.tex[key] = t);
   },
@@ -353,37 +353,201 @@ const Board3D = {
     g.restore();
   },
 
-  /* A slice of cake whose cherry is the category's colour: the same cherry that appears on your piece when you win it. */
+  /* High-contrast custom 2D vector subject icons painted inside a crisp ivory medallion,
+     so every question tile, cake square, and cottage plaque reads clearly from the sofa. */
+  drawCategoryIcon(g, catId, cx, cy, r) {
+    g.save();
+    g.translate(cx, cy);
+    const s = r / 60;
+    g.scale(s, s);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    if (catId === 'geo') {
+      // Vivid ocean globe with bold emerald continents and dark navy rim.
+      const ocean = g.createRadialGradient(-14, -16, 6, 0, 0, 50);
+      ocean.addColorStop(0, '#5cc4ff');
+      ocean.addColorStop(1, '#1265c8');
+      g.fillStyle = ocean;
+      g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.arc(0, 0, 46, 0, Math.PI * 2); g.clip();
+      g.fillStyle = '#29b859';
+      // Americas
+      g.beginPath();
+      g.moveTo(-42, -26); g.quadraticCurveTo(-20, -34, -12, -16); g.quadraticCurveTo(-18, 0, -6, 12);
+      g.quadraticCurveTo(-14, 34, -26, 40); g.quadraticCurveTo(-40, 16, -42, -26); g.fill();
+      // Europe / Africa
+      g.beginPath();
+      g.moveTo(8, -36); g.quadraticCurveTo(38, -32, 42, -10); g.quadraticCurveTo(30, 0, 36, 18);
+      g.quadraticCurveTo(22, 40, 10, 32); g.quadraticCurveTo(2, 10, 12, -4); g.quadraticCurveTo(2, -18, 8, -36); g.fill();
+      // Glossy highlight
+      g.fillStyle = 'rgba(255,255,255,.26)';
+      g.beginPath(); g.ellipse(-18, -22, 16, 10, -0.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.strokeStyle = '#0d2b52'; g.lineWidth = 6.5;
+      g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.stroke();
+    } else if (catId === 'tv') {
+      // Bold retro TV set with rabbit-ear antennae, glowing screen, and dials.
+      g.strokeStyle = '#231638'; g.lineWidth = 7;
+      g.beginPath(); g.moveTo(-14, -24); g.lineTo(-32, -48); g.moveTo(14, -24); g.lineTo(32, -48); g.stroke();
+      g.fillStyle = '#e03177';
+      g.beginPath(); g.arc(-32, -48, 6.5, 0, Math.PI * 2); g.arc(32, -48, 6.5, 0, Math.PI * 2); g.fill();
+      // Cabinet
+      g.fillStyle = '#2c1e42'; g.strokeStyle = '#140c24'; g.lineWidth = 5;
+      this.roundRectPath(g, -48, -24, 96, 68, 14); g.fill(); g.stroke();
+      // Glowing cyan screen
+      const scr = g.createLinearGradient(-38, -14, 16, 34);
+      scr.addColorStop(0, '#9bf2ff'); scr.addColorStop(1, '#2694e8');
+      g.fillStyle = scr;
+      this.roundRectPath(g, -38, -14, 58, 48, 8); g.fill();
+      // Screen glare
+      g.fillStyle = 'rgba(255,255,255,.45)';
+      g.beginPath(); g.moveTo(-32, -8); g.lineTo(-10, -8); g.lineTo(-32, 14); g.closePath(); g.fill();
+      // Dials & speaker lines
+      g.fillStyle = '#ff6aa2';
+      g.beginPath(); g.arc(33, -4, 7.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd54f';
+      g.beginPath(); g.arc(33, 15, 6, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#d8ccf0'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(26, 28); g.lineTo(40, 28); g.stroke();
+    } else if (catId === 'hist') {
+      // Unfurled golden parchment scroll with dark ink lines and crimson wax seal.
+      g.fillStyle = '#f8e4a8'; g.strokeStyle = '#47280a'; g.lineWidth = 6;
+      this.roundRectPath(g, -34, -36, 68, 72, 6); g.fill(); g.stroke();
+      // Rolled wooden scroll ends
+      g.fillStyle = '#b87228';
+      this.roundRectPath(g, -46, -46, 92, 18, 9); g.fill(); g.stroke();
+      this.roundRectPath(g, -46, 28, 92, 18, 9); g.fill(); g.stroke();
+      // Dark manuscript lines
+      g.strokeStyle = '#5c3610'; g.lineWidth = 5.5;
+      [-14, 0, 14].forEach((y, idx) => {
+        g.beginPath(); g.moveTo(-22, y); g.lineTo(idx === 2 ? 4 : 22, y); g.stroke();
+      });
+      // Crimson wax seal
+      g.fillStyle = '#d92638'; g.strokeStyle = '#7a0f1b'; g.lineWidth = 3.5;
+      g.beginPath(); g.arc(20, 16, 12, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else if (catId === 'music') {
+      // Bold beamed double eighth-note in rich deep purple with sharp silhouette.
+      g.fillStyle = '#4c1275'; g.strokeStyle = '#290742'; g.lineWidth = 4.5;
+      // Top slanted beam
+      g.beginPath(); g.moveTo(-12, -32); g.lineTo(38, -44); g.lineTo(38, -26); g.lineTo(-12, -14); g.closePath(); g.fill(); g.stroke();
+      // Stems
+      g.fillRect(-14, -28, 10, 56); g.fillRect(28, -38, 10, 56);
+      // Note heads
+      g.save(); g.translate(-22, 28); g.rotate(-0.35);
+      g.beginPath(); g.ellipse(0, 0, 18, 13, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#d89bff'; g.beginPath(); g.ellipse(-5, -4, 5, 3, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+      g.save(); g.translate(20, 18); g.rotate(-0.35);
+      g.fillStyle = '#4c1275';
+      g.beginPath(); g.ellipse(0, 0, 18, 13, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.fillStyle = '#d89bff'; g.beginPath(); g.ellipse(-5, -4, 5, 3, 0, 0, Math.PI * 2); g.fill();
+      g.restore();
+    } else if (catId === 'sci') {
+      // Bold crisp laboratory microscope matching 🔬 with bright emerald accents.
+      g.strokeStyle = '#12352c'; g.lineWidth = 6;
+      // Base
+      g.fillStyle = '#1b4d3e';
+      this.roundRectPath(g, -38, 28, 76, 16, 8); g.fill(); g.stroke();
+      // Curved arm
+      g.strokeStyle = '#1b4d3e'; g.lineWidth = 13;
+      g.beginPath(); g.arc(6, 4, 24, -Math.PI * 0.45, Math.PI * 0.48); g.stroke();
+      // Stage platform
+      g.fillStyle = '#2ecc71'; g.strokeStyle = '#12352c'; g.lineWidth = 5;
+      this.roundRectPath(g, -34, 6, 44, 10, 4); g.fill(); g.stroke();
+      // Angled optical tube
+      g.save(); g.translate(-6, -18); g.rotate(-0.42);
+      g.fillStyle = '#38c776';
+      this.roundRectPath(g, -11, -30, 22, 46, 5); g.fill(); g.stroke();
+      g.fillStyle = '#1b4d3e';
+      this.roundRectPath(g, -14, -36, 28, 12, 4); g.fill(); g.stroke();
+      g.restore();
+      // Pivot knob
+      g.fillStyle = '#ffd54f'; g.strokeStyle = '#12352c'; g.lineWidth = 4;
+      g.beginPath(); g.arc(24, -4, 9, 0, Math.PI * 2); g.fill(); g.stroke();
+    } else if (catId === 'sport') {
+      // Crisp black-and-white panelled football (soccer ball).
+      const ball = g.createRadialGradient(-14, -16, 6, 0, 0, 50);
+      ball.addColorStop(0, '#ffffff'); ball.addColorStop(1, '#dce3ec');
+      g.fillStyle = ball;
+      g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.fill();
+      g.save();
+      g.beginPath(); g.arc(0, 0, 46, 0, Math.PI * 2); g.clip();
+      const poly = (px, py, rad) => {
+        g.beginPath();
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+          g[i ? 'lineTo' : 'moveTo'](px + Math.cos(a) * rad, py + Math.sin(a) * rad);
+        }
+        g.closePath(); g.fill();
+      };
+      g.fillStyle = '#1c2028';
+      g.strokeStyle = '#1c2028'; g.lineWidth = 5;
+      poly(0, 0, 17);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        g.beginPath(); g.moveTo(Math.cos(a) * 16, Math.sin(a) * 16); g.lineTo(Math.cos(a) * 46, Math.sin(a) * 46); g.stroke();
+        poly(Math.cos(a) * 44, Math.sin(a) * 44, 15);
+      }
+      g.restore();
+      g.strokeStyle = '#1c2028'; g.lineWidth = 6.5;
+      g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.stroke();
+    }
+    g.restore();
+  },
+
+  /* A slice of cake frosted and topped in the category's colour, matching the cherry on your piece. */
   drawCake(g, color) {
-    g.save(); g.translate(128, 140); g.scale(0.92, 0.92);
-    g.fillStyle = 'rgba(40,22,8,.22)'; g.beginPath(); g.ellipse(0, 64, 94, 14, 0, 0, 7); g.fill();
+    g.save(); g.translate(136, 152); g.scale(0.84, 0.84);
+    g.fillStyle = 'rgba(30,14,4,.28)'; g.beginPath(); g.ellipse(0, 66, 94, 15, 0, 0, 7); g.fill();
     const slice = () => { g.beginPath(); g.moveTo(-92, 58); g.lineTo(84, 58); g.lineTo(84, -26); g.lineTo(-92, 26); g.closePath(); };
     slice();
     const sp = g.createLinearGradient(-90, -20, 84, 60);
-    sp.addColorStop(0, '#f7d188'); sp.addColorStop(1, '#dda04b');
+    sp.addColorStop(0, '#f8d58f'); sp.addColorStop(1, '#dfa24d');
     g.fillStyle = sp; g.fill();
-    g.fillStyle = '#c2185b'; g.beginPath(); g.moveTo(-92, 40); g.lineTo(84, 20); g.lineTo(84, 33); g.lineTo(-92, 49); g.fill();
-    g.fillStyle = '#fff9ee'; g.beginPath(); g.moveTo(-92, 26); g.lineTo(84, -26); g.lineTo(84, -8); g.lineTo(-92, 38); g.fill();
-    slice(); g.strokeStyle = '#7e4d18'; g.lineWidth = 5; g.stroke();
-    g.strokeStyle = '#2e7d32'; g.lineWidth = 7; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(50, -52); g.quadraticCurveTo(58, -86, 82, -92); g.stroke();
-    g.fillStyle = color; g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 4; g.beginPath(); g.arc(50, -39, 25, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(41, -48, 8, 0, 7); g.fill();
+    // Category-coloured jam stripe & thick glossy category-coloured frosting top.
+    g.fillStyle = color; g.beginPath(); g.moveTo(-92, 40); g.lineTo(84, 20); g.lineTo(84, 34); g.lineTo(-92, 50); g.fill();
+    g.fillStyle = color; g.beginPath(); g.moveTo(-92, 26); g.lineTo(84, -26); g.lineTo(84, -4); g.lineTo(-92, 40); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.34)'; g.beginPath(); g.moveTo(-88, 25); g.lineTo(80, -23); g.lineTo(80, -14); g.lineTo(-88, 31); g.fill();
+    slice(); g.strokeStyle = '#5a320b'; g.lineWidth = 6.5; g.stroke();
+    // Whipped cream dollop + oversized glossy cherry.
+    g.fillStyle = '#fffdf7'; g.strokeStyle = 'rgba(90,50,11,.45)'; g.lineWidth = 4;
+    g.beginPath(); g.ellipse(46, -24, 30, 14, 0, 0, 7); g.fill(); g.stroke();
+    g.strokeStyle = '#1f7a38'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(50, -56); g.quadraticCurveTo(58, -90, 82, -96); g.stroke();
+    g.fillStyle = color; g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 5; g.beginPath(); g.arc(48, -42, 28, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.88)'; g.beginPath(); g.arc(38, -51, 9, 0, 7); g.fill();
     g.restore();
   },
 
   faceTex(s) {
     const c = s.cat != null ? TRIVIA_CATEGORIES[s.cat] : null;
     if (s.kind === 'cake') return this.canvasTex('cake' + s.cat, g => {
-      const bg = g.createRadialGradient(128, 118, 16, 128, 128, 156);
-      bg.addColorStop(0, '#fffdf6');
-      bg.addColorStop(1, '#f7e6c1');
-      g.fillStyle = bg; g.fillRect(0, 0, 256, 256);
-      // Warm gold outer frame + category-coloured inner trim so cake tiles stand out clearly.
-      g.strokeStyle = '#eab338'; g.lineWidth = 24; g.strokeRect(12, 12, 232, 232);
-      g.strokeStyle = c.color; g.lineWidth = 14; this.roundRectPath(g, 26, 26, 204, 204, 16); g.stroke();
+      // Vivid category-coloured tile framed in gleaming gold so you immediately see BOTH "cake square" AND its subject from across the room.
+      g.fillStyle = c.color; g.fillRect(0, 0, 256, 256);
+      const sheen = g.createLinearGradient(0, 0, 256, 256);
+      sheen.addColorStop(0, 'rgba(255,255,255,.32)');
+      sheen.addColorStop(0.5, 'rgba(255,255,255,0)');
+      sheen.addColorStop(1, 'rgba(0,0,0,.28)');
+      g.fillStyle = sheen; g.fillRect(0, 0, 256, 256);
+      // Gleaming royal gold border + thin dark inlay so the gold frame pops against yellow/orange too.
+      g.strokeStyle = '#ffcf48'; g.lineWidth = 18; g.strokeRect(9, 9, 238, 238);
+      g.strokeStyle = 'rgba(70,38,4,.55)'; g.lineWidth = 4; g.strokeRect(19, 19, 218, 218);
+      // Soft porcelain saucer directly underneath the cake slice so the cake stands out while the tile stays boldly coloured.
+      g.save();
+      g.fillStyle = 'rgba(255,252,242,.92)';
+      g.strokeStyle = 'rgba(90,50,11,.45)'; g.lineWidth = 4;
+      g.beginPath(); g.ellipse(134, 198, 90, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.restore();
       this.drawCake(g, c.color);
-    }, 256, false, 2);
+      // Prominent ivory subject emblem medallion in the top-left corner of the cake tile.
+      g.save();
+      g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.arc(74, 78, 48, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fffdf7'; g.strokeStyle = '#ffcf48'; g.lineWidth = 6;
+      g.beginPath(); g.arc(72, 72, 46, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.restore();
+      this.drawCategoryIcon(g, c.id, 72, 72, 34);
+    }, 256, false, 4);
     return this.canvasTex(s.kind + (s.cat ?? ''), g => {
       const base = s.kind === 'again' ? '#f5f1e6' : c.color;
       g.fillStyle = base; g.fillRect(0, 0, 256, 256);
@@ -393,24 +557,25 @@ const Board3D = {
       sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
       sheen.addColorStop(1, 'rgba(0,0,0,.22)');
       g.fillStyle = sheen; g.fillRect(0, 0, 256, 256);
-      g.strokeStyle = s.kind === 'again' ? 'rgba(130,115,92,.38)' : 'rgba(255,255,255,.45)';
+      g.strokeStyle = s.kind === 'again' ? 'rgba(130,115,92,.38)' : 'rgba(255,255,255,.55)';
       g.lineWidth = 8;
       this.roundRectPath(g, 16, 16, 224, 224, 26);
       g.stroke();
       if (s.kind === 'again') {
         this.drawDieTile(g);
       } else {
+        // Bright ivory circular medallion behind the custom vector symbol for maximum contrast on every colour.
         g.save();
-        g.shadowColor = 'rgba(0,0,0,.35)';
-        g.shadowBlur = 10;
-        g.shadowOffsetY = 5;
-        g.font = `144px ${this.emojiFont}`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText(c.icon, 128, 138);
+        g.fillStyle = 'rgba(0,0,0,.24)';
+        g.beginPath(); g.arc(128, 134, 82, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#fffdf7';
+        g.beginPath(); g.arc(128, 128, 82, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 5;
+        g.stroke();
         g.restore();
+        this.drawCategoryIcon(g, c.id, 128, 128, 66);
       }
-    }, 256, false, 2);
+    }, 256, false, 4);
   },
 
   /* Illustrated character portrait medallion for a player's 3D piece, with instant emoji fallback. */
@@ -460,19 +625,19 @@ const Board3D = {
     return (this.tex[key] = t);
   },
 
-  /* Circular category emblem plaque for the front of each cottage. */
+  /* Circular category emblem plaque for cottages and 3D cake toppers. */
   emblemTex(catIdx) {
     const c = TRIVIA_CATEGORIES[catIdx];
     return this.canvasTex('emb' + catIdx, g => {
       g.clearRect(0, 0, 256, 256);
       g.fillStyle = c.color;
-      g.beginPath(); g.arc(128, 128, 110, 0, 7); g.fill();
-      g.lineWidth = 16; g.strokeStyle = '#ffdf78';
-      g.beginPath(); g.arc(128, 128, 104, 0, 7); g.stroke();
-      g.font = `132px ${this.emojiFont}`;
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(c.icon, 128, 138);
-    }, 256, false, 2);
+      g.beginPath(); g.arc(128, 128, 114, 0, 7); g.fill();
+      g.lineWidth = 14; g.strokeStyle = '#ffdf78';
+      g.beginPath(); g.arc(128, 128, 107, 0, 7); g.stroke();
+      g.fillStyle = '#fffdf7';
+      g.beginPath(); g.arc(128, 128, 86, 0, 7); g.fill();
+      this.drawCategoryIcon(g, c.id, 128, 128, 70);
+    }, 256, false, 4);
   },
 
   /* ------------------------- Static geometry batcher ------------------------- */
@@ -660,10 +825,8 @@ const Board3D = {
     for (const s of Object.values(sq)) {
       if (s.kind === 'hub') { s.top = 0.34; continue; }
       const size = s.kind === 'cake' ? 2.0 : 1.54, key = s.kind + (s.cat ?? '');
-      const sideKey = s.kind === 'cake' ? 'cakeSide' : (s.cat ?? 'white');
-      const side = sides[sideKey] || (sides[sideKey] = s.kind === 'cake'
-        ? this.std('#e2ad38', { roughness: 0.38, metalness: 0.25 })
-        : this.std(s.cat != null ? TRIVIA_CATEGORIES[s.cat].color : '#e6dfd2', { roughness: 0.48 }));
+      const sideKey = s.cat ?? 'white';
+      const side = sides[sideKey] || (sides[sideKey] = this.std(s.cat != null ? TRIVIA_CATEGORIES[s.cat].color : '#e6dfd2', { roughness: 0.45 }));
       const top = tops[key] || (tops[key] = new T.MeshStandardMaterial({ map: this.faceTex(s), roughness: 0.42 }));
       const g = tileGeo(size), gr = g.groups;
       tileNode.position.set(s.x, 0.12, s.z);
@@ -764,28 +927,34 @@ const Board3D = {
     const wBottom = cakeWedgeGeo(0.32, 1.0);
     const wJam = cakeWedgeGeo(0.11, 1.01);
     const wTop = cakeWedgeGeo(0.28, 1.0);
-    const wIcing = cakeWedgeGeo(0.15, 1.035);
-    const plateRimGeo = new T.TorusGeometry(1.06, 0.048, 6, 20);
+    const wIcing = cakeWedgeGeo(0.18, 1.045);
+    const plateRimGeo = new T.TorusGeometry(1.06, 0.055, 6, 20);
     plateRimGeo.rotateX(Math.PI / 2);
 
-    const addPlatedCake = (x, z, rot, color) => {
+    const addPlatedCake = (x, z, rot, color, catIdx) => {
       const root = new T.Object3D();
       root.position.set(x, 0, z);
       root.rotation.y = rot;
-      // Proportionate porcelain saucer with metallic gold trim.
-      bakePart(root, unitCyl, plateMat, [0, 0.06, 0], [0, 0, 0], [1.1, 0.12, 1.1], false, true);
-      bakePart(root, plateRimGeo, goldMat, [0, 0.12, 0], [0, 0, 0], [1, 1, 1], false, true);
-      const s = 1.24, ox = -0.56 * s;
+      // Category-frosted cake slice on a colour-trimmed porcelain saucer + upright subject emblem topper.
+      const catFrostMat = this.std(color, { roughness: 0.28, metalness: 0.08, emissive: color, emissiveIntensity: 0.14 });
+      bakePart(root, unitCyl, plateMat, [0, 0.06, 0], [0, 0, 0], [1.14, 0.12, 1.14], false, true);
+      bakePart(root, plateRimGeo, catFrostMat, [0, 0.12, 0], [0, 0, 0], [1.03, 1, 1.03], false, true);
+      const s = 1.28, ox = -0.56 * s;
       bakePart(root, wBottom, spongeMat, [ox, 0.12, 0], [0, 0, 0], [s, s, s]);
-      bakePart(root, wJam, jamMat, [ox, 0.12 + 0.32 * s, 0], [0, 0, 0], [s, s, s], false, true);
+      bakePart(root, wJam, catFrostMat, [ox, 0.12 + 0.32 * s, 0], [0, 0, 0], [s, s, s], false, true);
       bakePart(root, wTop, spongeMat, [ox, 0.12 + 0.43 * s, 0], [0, 0, 0], [s, s, s]);
-      bakePart(root, wIcing, icingMat, [ox, 0.12 + 0.71 * s, 0], [0, 0, 0], [s, s, s]);
-      // Whipped cream dollop + glossy category cherry + curved green stem.
+      bakePart(root, wIcing, catFrostMat, [ox, 0.12 + 0.71 * s, 0], [0, 0, 0], [s, s, s]);
+      // Whipped cream dollop + oversized glossy category cherry + curved green stem.
       const cx = ox + 0.68 * s;
-      bakePart(root, unitSphere, icingMat, [cx, 0.12 + 0.88 * s, 0], [0, 0, 0], [0.22 * s, 0.11 * s, 0.22 * s], false, true);
-      const chMat = this.std(color, { roughness: 0.16, metalness: 0.12, emissive: color, emissiveIntensity: 0.2 });
-      bakePart(root, unitSphere, chMat, [cx, 0.12 + 1.05 * s, 0], [0, 0, 0], [0.19 * s, 0.19 * s, 0.19 * s]);
-      bakePart(root, unitCyl, wreathMat, [cx + 0.04 * s, 0.12 + 1.27 * s, 0], [0, 0, -0.35], [0.032 * s, 0.28 * s, 0.032 * s], false, false);
+      bakePart(root, unitSphere, icingMat, [cx, 0.12 + 0.9 * s, 0], [0, 0, 0], [0.24 * s, 0.12 * s, 0.24 * s], false, true);
+      const chMat = this.std(color, { roughness: 0.14, metalness: 0.15, emissive: color, emissiveIntensity: 0.28 });
+      bakePart(root, unitSphere, chMat, [cx, 0.12 + 1.09 * s, 0], [0, 0, 0], [0.23 * s, 0.23 * s, 0.23 * s]);
+      bakePart(root, unitCyl, wreathMat, [cx + 0.04 * s, 0.12 + 1.34 * s, 0], [0, 0, -0.35], [0.035 * s, 0.28 * s, 0.035 * s], false, false);
+      // Always-facing circular subject emblem floating cleanly above each cake so every subject reads at a glance.
+      const badge = new T.Sprite(new T.SpriteMaterial({ map: this.emblemTex(catIdx) }));
+      badge.scale.setScalar(1.64);
+      badge.position.set(x, 2.9, z);
+      scene.add(badge);
     };
 
     // Six cosy colour-coded cottages + plated cake slices around the outer ring.
@@ -862,15 +1031,16 @@ const Board3D = {
         }
       });
 
-      // Crisp category medallion plaque mounted cleanly between the door lintel and gable eaves.
+      // Crisp category medallion plaque mounted on both front and back walls so all 6 cottages read from the TV angle.
       const signMat = new T.MeshBasicMaterial({ map: this.emblemTex(k), transparent: true });
-      bakePart(root, unitPlane, signMat, [0, 1.59, 1.24], [0, 0, 0], [0.5, 0.5, 1], false, false);
+      bakePart(root, unitPlane, signMat, [0, 1.59, 1.24], [0, 0, 0], [0.64, 0.64, 1], false, false);
+      bakePart(root, unitPlane, signMat, [0, 1.59, -1.24], [0, Math.PI, 0], [0.64, 0.64, 1], false, false);
 
       // Plated cake slice beside the cottage.
       const ca = a + 0.21;
       const cx = Math.cos(ca) * (R + 3.05), cz = Math.sin(ca) * (R + 3.05);
       props.push([cx, cz, 2.0]);
-      addPlatedCake(cx, cz, -ca + 0.55, c.color);
+      addPlatedCake(cx, cz, -ca + 0.55, c.color, k);
     });
 
     // The Market Square: gold-rimmed star-inlaid cobblestone plaza & Three Kings Crown monument.
@@ -1060,8 +1230,9 @@ const Board3D = {
     token.scale.setScalar(1.02); token.position.y = 1.02; g.add(token);
     const glow = new T.Mesh(new T.TorusGeometry(0.88, 0.075, 8, 28), new T.MeshBasicMaterial({ color: '#ffd86b' }));
     glow.rotation.x = Math.PI / 2; glow.position.y = 0.05; glow.visible = false; g.add(glow);
-    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    glow.castShadow = false;   // it pulses every frame: its shadow would need working out every frame too
+    // Only the tray base and won cherries cast visible shadows; skipping flush sockets/rims halves shadow draw calls.
+    base.castShadow = true;
+    for (const ch of cherries) ch.castShadow = true;
     g.scale.setScalar(1.15);
     this.scene.add(g);
     return { g, base, cherries, glow, token: p.token, color: p.color, emoji: p.emoji, node: null, anim: null };
@@ -1088,7 +1259,9 @@ const Board3D = {
 
   attach(stage) {
     if (!this.renderer) return;
-    if (this.el.parentNode !== stage) { stage.append(this.el); this.shadowsDirty = true; }
+    // Moving the canvas into a redrawn #cbStage does not move anything in the 3D scene,
+    // so don't force a full shadow-map rebuild on every roll or header redraw.
+    if (this.el.parentNode !== stage) { stage.append(this.el); this.frameDirty = true; }
     this.resize();
     if (!this.raf) this.loop();
   },
@@ -1110,7 +1283,7 @@ const Board3D = {
     if (!this.renderer) return;
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h || (w === this.w && h === this.h)) return;
-    Object.assign(this, { w, h });
+    Object.assign(this, { w, h, frameDirty: true });
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -1156,6 +1329,7 @@ const Board3D = {
     const mk = JSON.stringify([st.markers, st.turnColor]);
     if (mk !== this.markerKey) {
       this.markerKey = mk;
+      this.frameDirty = true;
       this.clearMarkers();
       const color = st.turnColor, sq = CAKE_BOARD.sq;
       const ringCol = new T.Color(color).lerp(new T.Color('#ffe382'), 0.42);
@@ -1184,6 +1358,7 @@ const Board3D = {
     const key = st.focus.kind === 'overview' ? 'overview' : `${st.focus.kind}:${st.focus.key}:${st.focus.nodes.join(',')}`;
     if (key !== this.focusKey) {
       this.focusKey = key;
+      this.frameDirty = true;
       const to = st.focus.kind === 'overview' ? this.overview() : this.frame(st.focus.nodes, st.focus.kind === 'close');
       this.flyTo(to.pos, to.look, st.focus.kind === 'overview' ? 1100 : 1300);
     }
@@ -1256,6 +1431,16 @@ const Board3D = {
   },
 
   draw(now) {
+    // While the 3D dice overlay is actively tumbling, let its WebGL context have the GPU
+    // rather than competing with idle background snow frames on older TV laptops.
+    const diceRolling = typeof Dice3D !== 'undefined' && Dice3D.showing() && Dice3D.roll_ && !Dice3D.roll_.idle && Dice3D.roll_.t < Dice3D.roll_.ms;
+    if (diceRolling && !this.fly && !this.shadowsDirty && !this.frameDirty) {
+      let busy = false;
+      for (const pc of this.pieces.values()) {
+        if (pc.anim || pc.cherries.some(ch => ch.pop)) { busy = true; break; }
+      }
+      if (!busy) return;
+    }
     const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     if (this.fly) {
       const k = Math.min(1, (now - this.fly.t0) / this.fly.ms), e = ease(k);
@@ -1289,13 +1474,16 @@ const Board3D = {
       const w = 0.5 + 0.5 * Math.sin(now / 520);
       for (const fm of this.twinkleMats) fm.color.setRGB(1, 0.85 + 0.12 * w, 0.45 + 0.2 * w);
       if (this.star) this.star.rotation.y = Math.sin(now / 2400) * 0.16;
-      const a = this.snow.geometry.attributes.position;
-      for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 26; }
-      a.needsUpdate = true;
+      if (!this.fly && !(typeof Dice3D !== 'undefined' && Dice3D.showing())) {
+        const a = this.snow.geometry.attributes.position;
+        for (let i = 1; i < a.array.length; i += 3) { a.array[i] -= 0.02; if (a.array[i] < 0) a.array[i] = 26; }
+        a.needsUpdate = true;
+      }
     }
     // Pieces that moved (or cherries that popped) this frame: their shadows move too.
     this.renderer.shadowMap.needsUpdate = moved;
     this.shadowsDirty = false;
+    this.frameDirty = false;
     this.renderer.render(this.scene, this.camera);
   },
 };

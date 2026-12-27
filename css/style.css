@@ -207,13 +207,19 @@ input { font: inherit; }
 /* The board game's header buttons (letters, categories): narrower, so the words beside them fit. */
 .sl-status .btn.small.tight { padding-left: .55em; padding-right: .55em; }
 .cb-need { color: var(--muted); font-size: .85em; margin-top: .3em; line-height: 1.3; }
+.cb-legend { display: grid; grid-template-columns: 1fr; gap: .26em; margin-top: .35em; padding: .45em .55em;
+  border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); font-size: .8em; line-height: 1.25; }
+.cb-legend span { display: flex; align-items: center; gap: .38em; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.cb-legend b { width: .78em; height: .78em; border-radius: 50%; flex: none; background: var(--c); box-shadow: 0 0 0 1.5px rgba(255,255,255,.45); }
+.cb-side.many .cb-legend { grid-template-columns: 1fr 1fr; font-size: .64em; padding: .3em .38em; gap: .18em .45em; }
+.cb-side.many .cb-legend span { gap: .22em; }
 .cb-cherries { display: inline-flex; gap: .3em; align-items: center; }
-.cb-cherries i { width: 1em; height: 1em; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); background: rgba(0,0,0,.25);
+.cb-cherries i { width: 1em; height: 1em; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 68%, white); background: color-mix(in srgb, var(--c) 14%, rgba(0,0,0,.35));
   font-style: normal; display: inline-flex; align-items: center; justify-content: center; font-size: .9em; }
 .cb-cherries i.on { background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.75) 0 12%, transparent 14%), var(--c);
-  border-color: rgba(0,0,0,.35); box-shadow: 0 0 .5em var(--c); }
+  border-color: rgba(255,255,255,.65); box-shadow: 0 0 .5em var(--c); }
 .stage-sub .cb-cherries { font-size: 1.8em; }
-.cb-stage { position: relative; flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; background: #091728;
+.cb-stage { position: relative; flex: 1; min-width: 0; border-radius: 22px; overflow: hidden; background: #100926;
   box-shadow: 0 1.1em 2.6em rgba(0,0,0,.48), inset 0 0 0 2px rgba(255,255,255,.12); }
 .cb-stage .board3d { position: absolute; inset: 0; }
 .cb-stage .board3d canvas { width: 100% !important; height: 100% !important; display: block; }
