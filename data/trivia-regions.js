@@ -1,15 +1,14 @@
 /*
  * Where the family is: which questions suit them (⚙️ Settings on the TV, "Questions for").
  *
- *   🇬🇧 UK         every question, exactly as before.
+ *   🇬🇧 UK         every question.
  *   🌍 Worldwide  leaves out the very British ones (listed below), for families
  *                 anywhere else.
  *   Catalunya     the same as Worldwide, plus the Catalan questions below.
  *
  * TRIVIA_UK_ONLY lists the British questions by their exact wording in
- * data/trivia-questions.js ("main"), data/trivia-medium.js ("medium") and
- * data/trivia-easy.js ("easy"). If you reword
- * one of them there, reword it here too (tests/regions.js checks they match).
+ * data/trivia-hard.js ("hard"), data/trivia-medium.js ("medium") and
+ * data/trivia-easy.js ("easy"). If you reword one of them there, reword it here too (tests/regions.js checks they match).
  * To add a Catalan question, add it to TRIVIA_CATALAN, in the usual format:
  * [question, correct answer, wrong, wrong, wrong]. Questions for everyone go at the
  * end of their category in the main files, as before.
@@ -21,147 +20,6 @@ const TRIVIA_REGIONS = [
 ];
 
 const TRIVIA_UK_ONLY = {
-  main: {
-    geo: [
-      'What is the longest river in the UK?',
-      'What is the highest mountain in Wales?',
-      'Which Scottish city is known as "The Granite City"?',
-      'Windermere is in which national park?',
-      'Which river flows through Newcastle?',
-      'Which is the largest of the Channel Islands?',
-      'Ben Nevis looms over which Scottish town?',
-      'What is the most northerly point of mainland Britain?',
-      'Which English city did the Romans call Eboracum?',
-      'The Giant\'s Causeway is in which county?',
-      'Which Scottish loch holds the most water?',
-      'Lewis and Harris are in which group of Scottish islands?',
-      'Which English city is known as "the Steel City"?',
-      'In which sea is the Dogger Bank?',
-      'Lerwick is the main town of which islands?',
-      'Which Welsh city stands at the mouth of the River Taff?',
-    ],
-    tv: [
-      'Who played Captain Mainwaring in \'Dad\'s Army\'?',
-      'Which seaside town was \'Fawlty Towers\' set in?',
-      'Who was the first actor to play Doctor Who?',
-      'What was Ronnie Barker\'s character called in \'Porridge\'?',
-      'Which 1981 British film about two runners at the 1924 Olympics won the Best Picture Oscar?',
-      'Who was the first presenter of \'Countdown\' in 1982?',
-      'In \'Blackadder\', what was Baldrick\'s favourite vegetable?',
-      'Whose catchphrase was \'Nice to see you, to see you nice\'?',
-      'The Two Ronnies were Ronnie Barker and Ronnie who?',
-      'In which fictional town was \'Dad\'s Army\' set?',
-      'Which 1960s puppet show featured International Rescue?',
-      'Who played Hyacinth Bucket in \'Keeping Up Appearances\'?',
-      'Which TV detective famously drove a red Jaguar Mark 2?',
-      'Who played Matron in several \'Carry On\' films?',
-      'What were the Goods\' first names in \'The Good Life\'?',
-      'Which \'Last of the Summer Wine\' character wore wrinkled stockings?',
-      'Which film has the line \'You\'re only supposed to blow the bloody doors off!\'?',
-      'What was the name of the \'Bullseye\' mascot?',
-      'Who presented \'Bullseye\'?',
-      'Who ran the corner shop in \'Open All Hours\'?',
-      'In \'Steptoe and Son\', what was the family business?',
-      'What did Captain Mainwaring often call Private Pike?',
-      'Who played Doctor Who from 1974 to 1981, with a very long scarf?',
-      'The soap "Brookside" was set in which city?',
-      'What was the name of the robot dog in "Doctor Who"?',
-      'Which comedy double act signed off with "Bring Me Sunshine"?',
-      'Who played Frank Spencer in "Some Mothers Do \'Ave \'Em"?',
-      'Who directed \'Brief Encounter\' (1945)?',
-      'In which Ealing comedy does a gang pose as a string quintet?',
-      'How many members of the D\'Ascoyne family did Alec Guinness play in \'Kind Hearts and Coronets\'?',
-      'In which Welsh village was \'The Prisoner\' filmed?',
-      'Who played Emma Peel in \'The Avengers\'?',
-      'What was the rebels\' first ship called in \'Blake\'s 7\'?',
-      'Which author created Inspector Morse?',
-      'Who wrote \'Abigail\'s Party\'?',
-      'Which Dennis Potter serial starred Michael Gambon as a writer with psoriasis?',
-      'In which city was \'Boys from the Blackstuff\' set?',
-      'Who won the Best Actress Oscar for \'Women in Love\'?',
-      'Whom did Nigel Hawthorne play in \'Yes, Minister\'?',
-      'In \'Porridge\', in which prison was Fletcher serving his time?',
-      'Which \'Doctor Who\' companion did Elisabeth Sladen play?',
-      'Who played Rigsby in \'Rising Damp\'?',
-      'Who was the first presenter of \'Mastermind\'?',
-      'Which 1971 Michael Caine film was set in Newcastle?',
-    ],
-    hist: [
-      'Who was Prime Minister when the UK joined the EEC in 1973?',
-      'In which year did Britain switch to decimal currency?',
-      'Which Roman emperor began a wall across northern Britain in AD 122?',
-      'In which year was Queen Elizabeth II crowned?',
-      'Which Prime Minister said Britons had "never had it so good"?',
-      'Who succeeded Margaret Thatcher as Prime Minister in 1990?',
-      'When did the big miners\' strike led by Arthur Scargill take place?',
-      'Who was queen of England for just nine days in 1553?',
-      'Which king abdicated in 1936 to marry Wallis Simpson?',
-      'Who was the first woman to sit in the House of Commons, in 1919?',
-      'Which Labour Prime Minister talked of \'the white heat\' of technology?',
-      'The Falklands War was fought in which year?',
-      'Which ship did Nelson command at Trafalgar?',
-      'Who was the first Tudor king?',
-      'Which wife of Henry VIII was the mother of Edward VI?',
-      'In which year was the NHS founded?',
-      'Which queen of the Iceni led a revolt against the Romans in AD 60?',
-      'In which year did Queen Victoria die?',
-      'In which ship did Francis Drake sail around the world?',
-      'Which king of Wessex defeated the Danes at Edington in 878?',
-      'Which 1746 battle is called the last pitched battle on British soil?',
-      'Who is the only British Prime Minister to have been assassinated?',
-      'In which year did the Act of Union join England and Scotland?',
-      'Which emperor ordered the Roman invasion of Britain in AD 43?',
-      'Who was the first Labour Prime Minister?',
-      'Who was Prime Minister during the Suez Crisis of 1956?',
-      'Which Act of 1832 abolished the "rotten boroughs"?',
-      'Who led the Peasants\' Revolt of 1381?',
-      'Who was Prime Minister when Britain entered the Crimean War?',
-      'Which king was murdered at Berkeley Castle in 1327?',
-      'From which county did the Tolpuddle Martyrs come?',
-      'In which county was the Battle of Bosworth Field fought in 1485?',
-      'Which king gave the Royal Society its charter in 1662?',
-      'Who succeeded Oliver Cromwell as Lord Protector?',
-      'In which year did some British women first win the vote in general elections?',
-    ],
-    sci: [
-      'What is Britain\'s largest native land carnivore?',
-      'What is Britain\'s largest bird of prey?',
-      'What kind of animal is a natterjack?',
-      'Who designed the Clifton Suspension Bridge?',
-      'Who presented "The Sky at Night" for over 50 years?',
-      'What kind of animal is a slow worm?',
-      'Which British bird can climb down a tree trunk head first?',
-    ],
-    sport: [
-      'Who scored a hat-trick in the 1966 World Cup final?',
-      'Which snooker player won six world titles in the 1980s?',
-      'Which horse won the Grand National three times in the 1970s?',
-      'Who won the Wimbledon ladies\' title in the Queen\'s Silver Jubilee year, 1977?',
-      'Which Briton won Olympic decathlon gold in 1980 and 1984?',
-      'To which music did Torvill and Dean skate their perfect 1984 routine?',
-      'The Calcutta Cup is played for in which sport?',
-      'Which was the first English club to win the European Cup, in 1968?',
-      'At which racecourse is the Derby run?',
-      'Which sport did Eddie \'the Eagle\' Edwards compete in?',
-      'Which annual race is rowed between Putney and Mortlake?',
-      'Which Welsh fly-half was nicknamed "The King"?',
-      'Which British boxer was known as "Our \'Enry"?',
-      'Which jockey rode a record nine Derby winners?',
-      'Which county did Ian Botham play for in the 1981 Ashes summer?',
-      'Who took back the England captaincy from Botham during the 1981 Ashes?',
-      'In 1969, who became the first Briton for 18 years to win the Open?',
-      'Who beat Steve Davis on the final black in the 1985 world snooker final?',
-      'Which club did Brian Clough lead to two European Cups?',
-      'Which racecourse holds the St Leger?',
-      'Who was the first cricketer to score 100 first-class hundreds?',
-      'Who was the first footballer knighted while still playing?',
-      'Which Briton won the 800 metres at the 1980 Moscow Olympics?',
-      'How far apart are the wickets on a cricket pitch?',
-      'Which horse won the Cheltenham Gold Cup three years running, 1964–66?',
-      'In darts, what is a score of 26 (a 20, a 5 and a 1) called?',
-      'Which English bowler took 19 wickets in one Test against Australia in 1956?',
-    ],
-  },
   easy: {
     geo: [
       'What is the capital of Scotland?',
@@ -201,6 +59,12 @@ const TRIVIA_UK_ONLY = {
   medium: {
     geo: [
       "In which English county is Land's End?",
+      "What is the longest river in the UK?",
+      "What is the highest mountain in Wales?",
+      "Windermere is in which national park?",
+      "Which river flows through Newcastle?",
+      "Which English city is known as \"the Steel City\"?",
+      "Which Welsh city stands at the mouth of the River Taff?",
     ],
     tv: [
       "What was Del Boy's surname in 'Only Fools and Horses'?",
@@ -213,10 +77,28 @@ const TRIVIA_UK_ONLY = {
       "What was the name of Basil Fawlty's wife?",
       'Who played Rodney in "Only Fools and Horses"?',
       'Who presented "Blind Date"?',
+      "Who played Captain Mainwaring in 'Dad's Army'?",
+      "Which seaside town was 'Fawlty Towers' set in?",
+      "In 'Blackadder', what was Baldrick's favourite vegetable?",
+      "Whose catchphrase was 'Nice to see you, to see you nice'?",
+      "The Two Ronnies were Ronnie Barker and Ronnie who?",
+      "Which 1960s puppet show featured International Rescue?",
+      "Who played Hyacinth Bucket in 'Keeping Up Appearances'?",
+      "Which TV detective famously drove a red Jaguar Mark 2?",
+      "Which film has the line 'You're only supposed to blow the bloody doors off!'?",
+      "Who played Doctor Who from 1974 to 1981, with a very long scarf?",
+      "What was the name of the robot dog in \"Doctor Who\"?",
+      "Which comedy double act signed off with \"Bring Me Sunshine\"?",
     ],
     hist: [
       'Which plotter was caught guarding the gunpowder under Parliament in 1605?',
       'Which wars were fought between the houses of York and Lancaster?',
+      "Which Roman emperor began a wall across northern Britain in AD 122?",
+      "Who succeeded Margaret Thatcher as Prime Minister in 1990?",
+      "Which king abdicated in 1936 to marry Wallis Simpson?",
+      "The Falklands War was fought in which year?",
+      "Which ship did Nelson command at Trafalgar?",
+      "Which queen of the Iceni led a revolt against the Romans in AD 60?",
     ],
     music: [
       "Who had the 1984 Christmas No.1 with 'Do They Know It's Christmas?'",
@@ -228,73 +110,80 @@ const TRIVIA_UK_ONLY = {
       'Which famous horse race is run at Aintree?',
       'Which footballer was known as "Gazza"?',
       'In 2013, who became the first British man to win Wimbledon for 77 years?',
+      "Who scored a hat-trick in the 1966 World Cup final?",
+      "Which horse won the Grand National three times in the 1970s?",
+      "At which racecourse is the Derby run?",
+      "Which sport did Eddie 'the Eagle' Edwards compete in?",
+      "Which annual race is rowed between Putney and Mortlake?",
+    ],
+    sci: [
+      "What is Britain's largest native land carnivore?",
+      "Who presented \"The Sky at Night\" for over 50 years?",
+    ],
+  },
+  hard: {
+    geo: [
+      "Which Scottish city is known as \"The Granite City\"?",
+      "Which English city did the Romans call Eboracum?",
+      "The Giant's Causeway is in which county?",
+      "Lewis and Harris are in which group of Scottish islands?",
+      "Lerwick is the main town of which islands?",
+    ],
+    tv: [
+      "Who was the first actor to play Doctor Who?",
+      "What was Ronnie Barker's character called in 'Porridge'?",
+      "Which 1981 British film about two runners at the 1924 Olympics won the Best Picture Oscar?",
+      "Who was the first presenter of 'Countdown' in 1982?",
+      "In which fictional town was 'Dad's Army' set?",
+      "Who played Matron in several 'Carry On' films?",
+      "What was the name of the 'Bullseye' mascot?",
+      "In 'Steptoe and Son', what was the family business?",
+      "The soap \"Brookside\" was set in which city?",
+      "In which Welsh village was 'The Prisoner' filmed?",
+      "Who played Emma Peel in 'The Avengers'?",
+      "Which author created Inspector Morse?",
+      "Whom did Nigel Hawthorne play in 'Yes, Minister'?",
+      "Who was the first presenter of 'Mastermind'?",
+      "Which 1971 Michael Caine film was set in Newcastle?",
+    ],
+    hist: [
+      "Who was Prime Minister when the UK joined the EEC in 1973?",
+      "In which year did Britain switch to decimal currency?",
+      "In which year was Queen Elizabeth II crowned?",
+      "Who was queen of England for just nine days in 1553?",
+      "Who was the first Tudor king?",
+      "Which wife of Henry VIII was the mother of Edward VI?",
+      "In which year was the NHS founded?",
+      "In which year did Queen Victoria die?",
+      "In which ship did Francis Drake sail around the world?",
+      "Which 1746 battle is called the last pitched battle on British soil?",
+      "Who is the only British Prime Minister to have been assassinated?",
+      "Which emperor ordered the Roman invasion of Britain in AD 43?",
+      "Who led the Peasants' Revolt of 1381?",
+    ],
+    sci: [
+      "What is Britain's largest bird of prey?",
+      "Who designed the Clifton Suspension Bridge?",
+    ],
+    sport: [
+      "Which snooker player won six world titles in the 1980s?",
+      "Who won the Wimbledon ladies' title in the Queen's Silver Jubilee year, 1977?",
+      "Which Briton won Olympic decathlon gold in 1980 and 1984?",
+      "To which music did Torvill and Dean skate their perfect 1984 routine?",
+      "The Calcutta Cup is played for in which sport?",
+      "Which was the first English club to win the European Cup, in 1968?",
+      "Which British boxer was known as \"Our 'Enry\"?",
+      "Which jockey rode a record nine Derby winners?",
+      "Who beat Steve Davis on the final black in the 1985 world snooker final?",
+      "Which club did Brian Clough lead to two European Cups?",
+      "Which racecourse holds the St Leger?",
+      "How far apart are the wickets on a cricket pitch?",
     ],
   },
 };
 
 /* Catalan questions: only asked when the TV is set to Catalunya. */
 const TRIVIA_CATALAN = {
-  main: {
-    geo: [
-      ["What is the highest mountain in Catalonia?", "Pica d'Estats", "Puigmal", "Pedraforca", "Montseny"],
-      ["In which Catalan province is the Ebro Delta?", "Tarragona", "Lleida", "Girona", "Barcelona"],
-      ["Which mountain near Barcelona is home to a Benedictine monastery and La Moreneta?", "Montserrat", "Montseny", "Tibidabo", "Collserola"],
-      ["What is the capital of the Val d'Aran?", "Vielha", "Puigcerdà", "La Seu d'Urgell", "Sort"],
-      ["Which stretch of coast runs from Blanes to the French border?", "The Costa Brava", "The Costa Daurada", "The Maresme", "The Garraf"],
-      ["In which city is the Concurs de Castells held every two years, in the old bullring?", "Tarragona", "Valls", "Vilafranca del Penedès", "Reus"],
-      ["Which small country in the Pyrenees has Catalan as its official language?", "Andorra", "Monaco", "San Marino", "Liechtenstein"],
-      ["Which Girona river is lined with colourful houses hanging over the water?", "The Onyar", "The Segre", "The Llobregat", "The Besòs"],
-      ["What is Catalonia's only national park?", "Aigüestortes i Estany de Sant Maurici", "Montseny", "Cap de Creus", "The Ebro Delta"],
-      ["What was Tarragona called in Roman times?", "Tarraco", "Barcino", "Gerunda", "Ilerda"],
-      ["Which town near Barcelona is the capital of cava?", "Sant Sadurní d'Anoia", "Igualada", "Sitges", "Reus"],
-    ],
-    tv: [
-      ["On which channel is the evening news 'Telenotícies'?", "TV3", "La 2", "8tv", "Antena 3"],
-      ["Which Catalan-language film won the Goya for Best Film in 2011?", "Pa negre", "Alcarràs", "Estiu 1993", "Incerta glòria"],
-      ["Which 2022 Catalan-language film by Carla Simón is about a family of peach farmers?", "Alcarràs", "Estiu 1993", "Pa negre", "Els dies que vindran"],
-      ["Which comedian from Reus hosted the late-night show 'Late Motiv'?", "Andreu Buenafuente", "Berto Romero", "David Broncano", "Pablo Motos"],
-      ["Which TV3 programme makes fun of politicians with impressionists?", "Polònia", "La Riera", "Els Matins", "Com si fos ahir"],
-      ["Which 2008 Woody Allen film starred Javier Bardem, Penélope Cruz and Scarlett Johansson?", "Vicky Cristina Barcelona", "Midnight in Paris", "To Rome with Love", "Match Point"],
-      ["Which Carlos Ruiz Zafón novel begins in the Cemetery of Forgotten Books?", "The Shadow of the Wind", "Cathedral of the Sea", "The Time in Between", "Captain Alatriste"],
-      ["Which Mercè Rodoreda novel is set in Gràcia during the Civil War?", "La plaça del Diamant", "Solitud", "Incerta glòria", "Pa negre"],
-    ],
-    hist: [
-      ["On which date is the Diada, the National Day of Catalonia?", "11 September", "23 April", "24 June", "12 October"],
-      ["In which year did Barcelona fall in the War of the Spanish Succession, remembered on the Diada?", "1714", "1640", "1808", "1492"],
-      ["Which architect designed the Palau de la Música Catalana?", "Lluís Domènech i Montaner", "Antoni Gaudí", "Josep Puig i Cadafalch", "Ildefons Cerdà"],
-      ["Who planned Barcelona's Eixample, with its grid of streets and cut corners?", "Ildefons Cerdà", "Antoni Gaudí", "Lluís Domènech i Montaner", "Josep Puig i Cadafalch"],
-      ["Which Catalan cellist told the United Nations in 1971, 'I am a Catalan'?", "Pau Casals", "Enric Granados", "Isaac Albéniz", "Frederic Mompou"],
-      ["In which year did Barcelona hold its first Universal Exhibition, in the Parc de la Ciutadella?", "1888", "1929", "1992", "1900"],
-      ["Which Catalan president returned from exile in 1977 and said 'Ja sóc aquí'?", "Josep Tarradellas", "Jordi Pujol", "Lluís Companys", "Pasqual Maragall"],
-      ["What is the Catalan national anthem called?", "Els Segadors", "L'Estaca", "El Cant dels Ocells", "Muntanyes del Canigó"],
-      ["What was the name of the mascot of the 1992 Olympics?", "Cobi", "Naranjito", "Curro", "Misha"],
-      ["Which designer created the 1992 Olympic mascot, a sheepdog drawn in a Cubist style?", "Javier Mariscal", "Joan Miró", "Ferran Adrià", "Antoni Tàpies"],
-    ],
-    sci: [
-      ["Which inventor from Figueres built the 'Ictíneo', one of the first submarines?", "Narcís Monturiol", "Isaac Peral", "Ildefons Cerdà", "Ramon Llull"],
-      ["Which pink wading bird lives in large flocks in the Ebro Delta?", "The flamingo", "The spoonbill", "The stork", "The heron"],
-    ],
-    sport: [
-      ["In which year did FC Barcelona first win the European Cup, at Wembley?", "1992", "1986", "1997", "2006"],
-      ["Which club plays at the RCDE Stadium in Cornellà-El Prat?", "RCD Espanyol", "FC Barcelona", "CE Europa", "CE Sabadell"],
-      ["What is the traditional Catalan circle dance called?", "The sardana", "The jota", "The fandango", "The muñeira"],
-      ["In castells, what is the child who climbs to the very top called?", "L'enxaneta", "L'acotxador", "La pinya", "El folre"],
-      ["Which motorcycle racer from Cervera is a multiple MotoGP world champion?", "Marc Márquez", "Jorge Lorenzo", "Dani Pedrosa", "Àlex Crivillé"],
-      ["Which coach from Santpedor led FC Barcelona to the treble in 2009?", "Pep Guardiola", "Luis Enrique", "Frank Rijkaard", "Xavi Hernández"],
-      ["What is FC Barcelona's motto?", "Més que un club", "Força Barça", "Sempre endavant", "Un club, una ciutat"],
-      ["Which town is famous for calçots and the calçotada?", "Valls", "Reus", "Lleida", "Vic"],
-      ["What sauce do you dip calçots in?", "Romesco (or salvitxada)", "Allioli", "Mojo picón", "Salsa brava"],
-      ["What sweets made of marzipan and pine nuts are eaten on All Saints' Day?", "Panellets", "Turrons", "Bunyols", "Carquinyolis"],
-      ["In a correfoc, who runs through the crowd with fireworks?", "Devils (diables)", "Giants (gegants)", "Big-heads (capgrossos)", "Shepherds (pastors)"],
-      ["Which city hosted the start of the 2026 Tour de France?", "Barcelona", "Bilbao", "Florence", "Lille"],
-    ],
-    music: [
-      ["Which Catalan singer-songwriter wrote and sang 'Mediterráneo' (1971)?", "Joan Manuel Serrat", "Lluís Llach", "Raimon", "Sisa"],
-      ["Which Lluís Llach song became an anthem against the Franco regime?", "L'estaca", "Al vent", "Paraules d'amor", "Mediterráneo"],
-      ["Which Barcelona soprano sang 'Barcelona' with Freddie Mercury?", "Montserrat Caballé", "Victoria de los Ángeles", "Teresa Berganza", "Ainhoa Arteta"],
-      ["Which Barcelona tenor was one of the Three Tenors?", "Josep Carreras", "Jaume Aragall", "Alfredo Kraus", "Andrea Bocelli"],
-    ],
-  },
   easy: {
     geo: [
       ["What is the capital of Catalonia?", "Barcelona", "Girona", "Tarragona", "Lleida"],
@@ -330,7 +219,76 @@ const TRIVIA_CATALAN = {
       ["Which Catalan singer had hits with 'Malamente' and 'Despechá'?", "Rosalía", "Shakira", "Aitana", "Bad Bunny"],
     ],
   },
-  medium: {},
+  medium: {
+    geo: [
+      ["Which mountain near Barcelona is home to a Benedictine monastery and La Moreneta?", "Montserrat", "Montseny", "Tibidabo", "Collserola"],
+      ["Which stretch of coast runs from Blanes to the French border?", "The Costa Brava", "The Costa Daurada", "The Maresme", "The Garraf"],
+      ["Which small country in the Pyrenees has Catalan as its official language?", "Andorra", "Monaco", "San Marino", "Liechtenstein"],
+      ["What was Tarragona called in Roman times?", "Tarraco", "Barcino", "Gerunda", "Ilerda"],
+    ],
+    tv: [
+      ["On which channel is the evening news 'Telenotícies'?", "TV3", "La 2", "8tv", "Antena 3"],
+      ["Which TV3 programme makes fun of politicians with impressionists?", "Polònia", "La Riera", "Els Matins", "Com si fos ahir"],
+      ["Which 2008 Woody Allen film starred Javier Bardem, Penélope Cruz and Scarlett Johansson?", "Vicky Cristina Barcelona", "Midnight in Paris", "To Rome with Love", "Match Point"],
+    ],
+    hist: [
+      ["On which date is the Diada, the National Day of Catalonia?", "11 September", "23 April", "24 June", "12 October"],
+      ["What is the Catalan national anthem called?", "Els Segadors", "L'Estaca", "El Cant dels Ocells", "Muntanyes del Canigó"],
+      ["What was the name of the mascot of the 1992 Olympics?", "Cobi", "Naranjito", "Curro", "Misha"],
+    ],
+    sci: [
+      ["Which pink wading bird lives in large flocks in the Ebro Delta?", "The flamingo", "The spoonbill", "The stork", "The heron"],
+    ],
+    sport: [
+      ["What is the traditional Catalan circle dance called?", "The sardana", "The jota", "The fandango", "The muñeira"],
+      ["In castells, what is the child who climbs to the very top called?", "L'enxaneta", "L'acotxador", "La pinya", "El folre"],
+      ["Which motorcycle racer from Cervera is a multiple MotoGP world champion?", "Marc Márquez", "Jorge Lorenzo", "Dani Pedrosa", "Àlex Crivillé"],
+      ["Which coach from Santpedor led FC Barcelona to the treble in 2009?", "Pep Guardiola", "Luis Enrique", "Frank Rijkaard", "Xavi Hernández"],
+      ["What is FC Barcelona's motto?", "Més que un club", "Força Barça", "Sempre endavant", "Un club, una ciutat"],
+      ["What sauce do you dip calçots in?", "Romesco (or salvitxada)", "Allioli", "Mojo picón", "Salsa brava"],
+      ["What sweets made of marzipan and pine nuts are eaten on All Saints' Day?", "Panellets", "Turrons", "Bunyols", "Carquinyolis"],
+      ["In a correfoc, who runs through the crowd with fireworks?", "Devils (diables)", "Giants (gegants)", "Big-heads (capgrossos)", "Shepherds (pastors)"],
+    ],
+    music: [
+      ["Which Barcelona soprano sang 'Barcelona' with Freddie Mercury?", "Montserrat Caballé", "Victoria de los Ángeles", "Teresa Berganza", "Ainhoa Arteta"],
+      ["Which Barcelona tenor was one of the Three Tenors?", "Josep Carreras", "Jaume Aragall", "Alfredo Kraus", "Andrea Bocelli"],
+    ],
+  },
+  hard: {
+    geo: [
+      ["What is the highest mountain in Catalonia?", "Pica d'Estats", "Puigmal", "Pedraforca", "Montseny"],
+      ["In which Catalan province is the Ebro Delta?", "Tarragona", "Lleida", "Girona", "Barcelona"],
+      ["What is the capital of the Val d'Aran?", "Vielha", "Puigcerdà", "La Seu d'Urgell", "Sort"],
+      ["Which Girona river is lined with colourful houses hanging over the water?", "The Onyar", "The Segre", "The Llobregat", "The Besòs"],
+      ["Which town near Barcelona is the capital of cava?", "Sant Sadurní d'Anoia", "Igualada", "Sitges", "Reus"],
+    ],
+    tv: [
+      ["Which Catalan-language film won the Goya for Best Film in 2011?", "Pa negre", "Alcarràs", "Estiu 1993", "Incerta glòria"],
+      ["Which 2022 Catalan-language film by Carla Simón is about a family of peach farmers?", "Alcarràs", "Estiu 1993", "Pa negre", "Els dies que vindran"],
+      ["Which Carlos Ruiz Zafón novel begins in the Cemetery of Forgotten Books?", "The Shadow of the Wind", "Cathedral of the Sea", "The Time in Between", "Captain Alatriste"],
+    ],
+    hist: [
+      ["In which year did Barcelona fall in the War of the Spanish Succession, remembered on the Diada?", "1714", "1640", "1808", "1492"],
+      ["Which architect designed the Palau de la Música Catalana?", "Lluís Domènech i Montaner", "Antoni Gaudí", "Josep Puig i Cadafalch", "Ildefons Cerdà"],
+      ["Who planned Barcelona's Eixample, with its grid of streets and cut corners?", "Ildefons Cerdà", "Antoni Gaudí", "Lluís Domènech i Montaner", "Josep Puig i Cadafalch"],
+      ["Which Catalan cellist told the United Nations in 1971, 'I am a Catalan'?", "Pau Casals", "Enric Granados", "Isaac Albéniz", "Frederic Mompou"],
+      ["In which year did Barcelona hold its first Universal Exhibition, in the Parc de la Ciutadella?", "1888", "1929", "1992", "1900"],
+      ["Which designer created the 1992 Olympic mascot, a sheepdog drawn in a Cubist style?", "Javier Mariscal", "Joan Miró", "Ferran Adrià", "Antoni Tàpies"],
+    ],
+    sci: [
+      ["Which inventor from Figueres built the 'Ictíneo', one of the first submarines?", "Narcís Monturiol", "Isaac Peral", "Ildefons Cerdà", "Ramon Llull"],
+    ],
+    sport: [
+      ["In which year did FC Barcelona first win the European Cup, at Wembley?", "1992", "1986", "1997", "2006"],
+      ["Which club plays at the RCDE Stadium in Cornellà-El Prat?", "RCD Espanyol", "FC Barcelona", "CE Europa", "CE Sabadell"],
+      ["Which town is famous for calçots and the calçotada?", "Valls", "Reus", "Lleida", "Vic"],
+      ["Which city hosted the start of the 2026 Tour de France?", "Barcelona", "Bilbao", "Florence", "Lille"],
+    ],
+    music: [
+      ["Which Catalan singer-songwriter wrote and sang 'Mediterráneo' (1971)?", "Joan Manuel Serrat", "Lluís Llach", "Raimon", "Sisa"],
+      ["Which Lluís Llach song became an anthem against the Franco regime?", "L'estaca", "Al vent", "Paraules d'amor", "Mediterráneo"],
+    ],
+  },
 };
 
 /* The TV's setting (kept in this laptop's browser). UK unless changed. */
@@ -339,21 +297,37 @@ function triviaRegion() {
   return TRIVIA_REGIONS.some(x => x.id === r) ? r : 'uk';
 }
 
-/* The question bank for whoever answers, for the TV's region: 'main', 'medium' or
-   'easy' (true means 'easy', false 'main'). A level with no questions in that category
-   uses the next one down, then the main one. Each bank (and region) keeps its own list
-   of which questions have been asked, by their place in the list, so UK games
-   remember exactly what they did before. */
-const TRIVIA_LEVELS = { main: () => TRIVIA_QUESTIONS, medium: () => TRIVIA_MEDIUM, easy: () => TRIVIA_EASY };
+/* One bank of questions for the TV's region: 'hard', 'medium' or 'easy' (anything else
+   means 'medium'). Each bank (and region) keeps its own list of which questions have
+   been asked, by their place in the list. */
+const TRIVIA_LEVELS = { hard: () => TRIVIA_HARD, medium: () => TRIVIA_MEDIUM, easy: () => TRIVIA_EASY };
 const triviaBankCache = {};
 function triviaBank(catId, want) {
-  want = want === true ? 'easy' : want === false || !want ? 'main' : want;
-  const tries = want === 'medium' ? ['medium', 'easy'] : [want];
-  const level = tries.find(l => TRIVIA_LEVELS[l]?.()[catId]?.length && triviaRegionBank(catId, l).length) || 'main';
-  return { all: triviaRegionBank(catId, level), key: triviaUsedKey(catId, level), easy: level === 'easy', level };
+  const level = TRIVIA_LEVELS[want] ? want : 'medium';
+  return { all: triviaRegionBank(catId, level), key: triviaUsedKey(catId, level), level };
+}
+/* Draw a question that hasn't been asked recently (remembered between games).
+   'easy' and 'hard' draw only those. 'medium' mixes medium and easy ones, half and
+   half: gentler, and longer before any repeat. Once one bank has been used up it carries
+   on with the other, and only when both have does it start again.
+   ok(row): can this game ask it? */
+function triviaDraw(catId, want, ok = () => true) {
+  const level = triviaBank(catId, want).level;
+  const banks = (level === 'medium' ? ['medium', 'easy'] : [level]).map(l => {
+    const { all, key } = triviaBank(catId, l);
+    return { all, key, can: all.map((_, i) => i).filter(i => ok(all[i])), used: store.get(key, []) };
+  }).filter(b => b.can.length);
+  const left = b => b.can.filter(i => !b.used.includes(i));
+  if (!banks.some(b => left(b).length)) {
+    for (const b of banks) { b.used = b.used.filter(i => !b.can.includes(i)); store.set(b.key, b.used); }
+  }
+  const b = pickRandom(banks.filter(b => left(b).length));
+  const i = pickRandom(left(b));
+  store.set(b.key, [...b.used, i]);
+  return { row: b.all[i], level };
 }
 function triviaUsedKey(catId, level) {
-  const prefix = level === 'main' ? 'bdg-used-' : `bdg-used-${level}-`;
+  const prefix = `bdg-used-${level}-`;
   const region = triviaRegion();
   return region === 'uk' ? prefix + catId : `${prefix}${region}-${catId}`;
 }

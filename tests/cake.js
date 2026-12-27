@@ -148,18 +148,19 @@ const noWebGL = () => {
   check(await G(() => {
     const g = Host.game, ben = Host.players.find(p => p.name === 'Ben'), keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
     g.turnPid = ben.pid;
-    g.form = { [ben.pid]: { down: 1, wrong: 0, right: 0 } };
-    const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.level === 'medium' && g.q.easier && TRIVIA_MEDIUM[g.cat(0).id].some(x => x[0] === g.q.q); });
+    g.form = { [ben.pid]: { down: 2, wrong: 0, right: 0 } };
+    const easier = [...Array(15)].every(() => { g.ask(0, 'q'); return g.q.level === 'easy' && g.q.easier && TRIVIA_EASY[g.cat(0).id].some(x => x[0] === g.q.q); });
     Host.render();
     const marked = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '') && /🌱/.test(g.viewFor(ben).head);
     g.ask(0, 'final');
-    const finalNormal = g.q.level === 'main';   // the final question stays a challenge
+    const finalNormal = g.q.level === 'medium';   // the final question stays a challenge
     g.form = {};
     g.ask(0, 'q');
-    const normal = g.q.level === 'main' && finalNormal;
+    const normal = g.q.level === 'medium' && !g.q.easier && finalNormal &&
+      [...Array(60)].every(() => { g.ask(2, 'q'); return g.cat(2).id === 'hist' && /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });   // dates and PMs come with four answers
     Object.assign(g, keep); Host.update();
     return easier && marked && normal;
-  }), 'catch-up: medium questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question)');
+  }), 'catch-up: easy questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question); dates and Prime Ministers come with four answers');
   // A 🌱 young player: easier questions to start with, medium once they've climbed (the
   // final question too), and their answers count towards it.
   check(await G(() => {
@@ -179,6 +180,28 @@ const noWebGL = () => {
     ben.easy = was; Object.assign(g, keep); Host.update();
     return startEasy && finalEasy && climbed && finalMedium && recorded;
   }), 'a 🌱 young player starts on easier questions and climbs to medium (the final question too), counting their own answers');
+
+  // Four answers (hard questions, dates): the longest fits a small phone, slices strip and all.
+  await G(id => {
+    const g = Host.game; window.__keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
+    g.turnPid = id; g.form = { [id]: { down: 0, wrong: 0, right: 0 } }; g.ask(0, 'cake');
+    window.__hard = g.q.level === 'hard' && g.q.opts.length === 4;
+    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().sort((a, b) => b.join('').length - a.join('').length)[0];
+    g.q = { ...g.q, cat: 4, q: row[0], answer: row[1], opts: row.slice(1) };   // the longest category name
+    Host.update();
+  }, granId);
+  check(await G(() => window.__hard), 'on a streak: a hard question with four answers');
+  for (const [p, right, who] of [[gran, 0, 'answering'], [lily, 1, 'judging']]) {
+    const size = p.viewportSize();
+    await p.setViewportSize({ width: 360, height: 640 });
+    check(await waitFor(() => p.evaluate(n => document.querySelectorAll('.sl-opts span').length === 4 && document.querySelectorAll('.sl-opts .right').length === n, right)), `…on the phone of whoever's ${who}${right ? ', with the right one marked' : ", without saying which is right"}`);
+    await sleep(200);
+    const low = await p.evaluate(() => Math.round(Math.max(...[...document.querySelectorAll('.bigmsg, [data-btn]')].map(e => e.getBoundingClientRect().bottom)) - innerHeight));
+    check(low <= 0, `…and the longest one fits a 360×640 phone (${low}px)`);
+    await shot(p, `cake-phone-four-${who}`);
+    await p.setViewportSize(size);
+  }
+  await G(() => { Object.assign(Host.game, window.__keep); Host.update(); });
 
   // Gran with 3 slices reaches the middle: Ben and Lily vote for her final category.
   await G(id => { const g = Host.game; g.won[id] = [0, 1, 2]; g.pos[id] = 'l2-4'; g.turnPid = id; g.phase = 'roll'; g.nextDice = [1]; Host.update(); }, granId);

@@ -432,37 +432,70 @@ function listNames(names) {
   return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 }
 
+/* Catch-up (beta test: some questions were too hard for some). Everyone starts on the
+   medium questions (which have easy ones mixed in: see triviaDraw). Two wrong in a row
+   and they get only easy ones; two right in a row and they go back up. Three right in a
+   row on medium brings the hard ones, always with four answers to pick from, until they
+   get one wrong. A 🌱 young player (young = true) starts on easy and climbs no higher
+   than medium. Kept for one game: g.form[who]. "who" is a player, or 'room' in a quiz
+   where everyone answers the same question. */
+const Catchup = {
+  LEVELS: ['hard', 'medium', 'easy'],
+  WRONG: 2,    // wrong answers in a row before the questions go down a level (from hard, 1)
+  RIGHT: 2,    // right answers in a row before they go from easy up to medium
+  STREAK: 3,   // right answers in a row before they go from medium up to hard
+  // A young player's form is kept apart from their ordinary form, so ticking or
+  // unticking 🌱 mid-game starts afresh at that setting's own level.
+  key(who, young) { return young ? `young:${who}` : who; },
+  level(g, who, young = false) {
+    const f = g.form?.[this.key(who, young)];
+    return this.LEVELS[f ? f.down : young ? 2 : 1];
+  },
+  record(g, who, right, young = false) {
+    const f = ((g.form ||= {})[this.key(who, young)] ||= { down: young ? 2 : 1, wrong: 0, right: 0 });
+    if (right) {
+      f.wrong = 0;
+      if (f.down > (young ? 1 : 0) && ++f.right >= (f.down === 1 ? this.STREAK : this.RIGHT)) { f.down--; f.right = 0; }
+    } else {
+      f.right = 0;
+      if (f.down < 2 && ++f.wrong >= (f.down === 0 ? 1 : this.WRONG)) { f.down++; f.wrong = 0; }
+    }
+  },
+  /* How the TV and phones mark a question that isn't at the ordinary level. */
+  tag(q) { return q.level === 'easy' ? ' · 🌱 easier' : q.level === 'hard' ? ' · 🔥 harder' : ''; },
+  mark(q) { return q.level === 'easy' ? ' 🌱' : q.level === 'hard' ? ' 🔥' : ''; },
+};
+
+/* The board games' questions are answered out loud. Hard ones, and ones that make no
+   sense or are too hard without them (Blind.needsChoices: dates, Prime Ministers), show
+   four answers on every phone: q.opts. The others have q.opts = null. */
+const FourAnswers = {
+  draw(catId, want) {
+    const { row, level } = triviaDraw(catId, want);
+    const [q, answer, ...wrong] = row;
+    return { cat: catId, q, answer, level, easier: level === 'easy', opts: level === 'hard' || Blind.needsChoices(q) ? shuffle([answer, ...wrong]) : null };
+  },
+  /* right: mark the right one (never on the phone of the player answering). */
+  html(q, right = false) {
+    if (!q.opts) return '';
+    return `<div class="sl-opts">${q.opts.map((o, i) => {
+      const st = ANSWER_STYLES[i], yes = right && o === q.answer;
+      return `<span class="${yes ? 'right' : ''}" style="background:${st.color};color:${st.text}"><b>${yes ? '✅' : st.sym}</b> ${esc(o)}</span>`;
+    }).join('')}</div>`;
+  },
+  /* The answer, for the phones of everyone but the player answering: the right one of
+     the four marked, or on its own. */
+  answerHtml(q) { return q.opts ? this.html(q, true) : `<div class="sl-pa">Answer: <b>${esc(q.answer)}</b></div>`; },
+  /* What the TV's voice says: the four answers too, if it's set to read them. */
+  spoken(q) {
+    return q.opts && Speech.mode === 'all' ? `${q.q} ... ${q.opts.map((o, i) => `${ANSWER_STYLES[i].name}: ${o}.`).join(' ... ')}` : q.q;
+  },
+};
+
 /* The board games' ✅ Correct / ❌ Wrong (beta test: a mis-tap couldn't be taken back).
    A press is held for a few seconds, with ↩ Undo on the TV and the other phones, and
    only then counts. Undoing after it counted would mean taking back slices, slides and
    turns. The game supplies judgeNow(right, by), name(pid), later(ms, fn), q and phase. */
-/* Catch-up (beta test: the harder questions were too hard for some). Two wrong in a row
-   and the questions go down a level: from the main bank to the medium one
-   (data/trivia-medium.js), then to the easier one (data/trivia-easy.js). Two right in a
-   row and they go back up one. 🌱 young players always get the easier ones. Kept for
-   one game: g.form[who]. "who" is a player, or 'room' in a quiz where everyone answers
-   the same question. */
-const Catchup = {
-  LEVELS: ['main', 'medium', 'easy'],
-  WRONG: 2,   // wrong answers in a row before the questions go down a level
-  RIGHT: 2,   // right answers in a row before they go back up one
-  // A 🌱 young player (young = true) starts on the easier questions and can climb as far
-  // as medium, never to the main ones. Kept apart from their ordinary form, so ticking or
-  // unticking 🌱 mid-game starts afresh at that setting's own level.
-  YOUNG_TOP: 1,
-  form(g, who, young) { return g.form?.[young ? `young:${who}` : who]; },
-  level(g, who, young = false) {
-    const f = this.form(g, who, young);
-    return this.LEVELS[f ? f.down : young ? this.LEVELS.length - 1 : 0];
-  },
-  record(g, who, right, young = false) {
-    const top = young ? this.YOUNG_TOP : 0;
-    const f = ((g.form ||= {})[young ? `young:${who}` : who] ||= { down: young ? this.LEVELS.length - 1 : 0, wrong: 0, right: 0 });
-    if (right) { f.wrong = 0; if (f.down > top && ++f.right >= this.RIGHT) { f.down--; f.right = 0; } }
-    else { f.right = 0; if (f.down < this.LEVELS.length - 1 && ++f.wrong >= this.WRONG) { f.down++; f.wrong = 0; } }
-  },
-};
-
 const Judging = {
   HOLD_MS: 3000,
   press(g, right, by) {
@@ -491,10 +524,10 @@ const Judging = {
   phoneView(g, p, emoji) {
     const qa = `<div class="sl-pq">${esc(g.q.q)}</div>`;
     // Not the answer for whoever's answering: if the press is undone, the question is still on.
-    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}Wait a moment: it might be undone.` };
+    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}${FourAnswers.html(g.q)}Wait a moment: it might be undone.` };
     return {
       kind: 'message', emoji, head: this.said(g), html: true,
-      text: `${qa}<div class="sl-pa">Answer: <b>${esc(g.q.answer)}</b></div>Pressed by mistake? Undo it now.`,
+      text: `${qa}${FourAnswers.answerHtml(g.q)}Pressed by mistake? Undo it now.`,
       buttons: [{ label: '↩ Undo', action: 'undoJudge', style: 'blue' }],
     };
   },

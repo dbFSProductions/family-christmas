@@ -407,9 +407,11 @@ const speechStub = () => {
       Host.startGame(hard ? 'trivia-hard' : 'trivia-quick');
       const g = Host.game, me = Host.player(g.chooser), was = me.easy;
       me.easy = true;
-      out.push([...Array(15)].every(() => { const q = g.draw('sport'); return q.easy && TRIVIA_EASY.sport.some(x => x[0] === q.q) && (!hard || Blind.canBuzz(q.opts[q.correct])); }));
+      out.push([...Array(15)].every(() => { const q = g.draw('sport'); return q.easier && TRIVIA_EASY.sport.some(x => x[0] === q.q) && (!hard || Blind.canBuzz(q.opts[q.correct])); }));
       me.easy = false;
-      out.push([...Array(15)].every(() => { const q = g.draw('sport'); return !q.easy && TRIVIA_QUESTIONS.sport.some(x => x[0] === q.q); }));
+      store.set('bdg-used-medium-sport', []);
+      const mix = [...Array(20)].map(() => g.draw('sport')), med = q => TRIVIA_MEDIUM.sport.some(x => x[0] === q.q);
+      out.push(mix.every(q => !q.easier && (med(q) || TRIVIA_EASY.sport.some(x => x[0] === q.q))) && mix.some(med) && !mix.every(med));
       me.easy = true;
       Host.onAction(HOST_ACTOR, 'pickCat', 'geo');
       out.push(/cat-banner[^>]*>[^<]*🌱 easier/.test(g.renderHost()));
@@ -417,7 +419,7 @@ const speechStub = () => {
       Host.endGame();
     }
     return out.every(Boolean) ? true : out.join();
-  }) === true, "Triv Purs: a 🌱 chooser's pick is an easier question (marked on the TV), anyone else's is from the main bank, in both versions");
+  }) === true, "Triv Purs: a 🌱 chooser's pick is an easier question (marked on the TV), anyone else's is medium and easy mixed, in both versions");
   // Catch-up: everyone answers the same question, so it's the room's: after two questions
   // in a row that most people got wrong, easier ones, until two in a row most got right.
   check(await tv.evaluate(() => {
@@ -432,15 +434,17 @@ const speechStub = () => {
     };
     const most = Math.floor(ps.length / 2) + 1, few = Math.floor((ps.length - 1) / 2);
     const level = () => g.draw('geo').level;
-    round(few); out.push(level() === 'main');      // one bad question: still normal
-    round(few); out.push(level() === 'medium');    // two in a row: down a level, for everyone
-    round(few); round(few); out.push(level() === 'easy');  // two more: easier still
-    round(most); out.push(level() === 'easy');     // one good one: still easier
-    round(most); out.push(level() === 'medium');   // two good ones: back up one
-    round(most); round(most); out.push(level() === 'main');
+    round(few); out.push(level() === 'medium');    // one bad question: still normal
+    round(few); out.push(level() === 'easy');      // two in a row: easy ones, for everyone
+    round(few); round(few); out.push(level() === 'easy');  // two more: no lower than that
+    round(most); out.push(level() === 'easy');     // one good one: still easy
+    round(most); out.push(level() === 'medium');   // two good ones: back up
+    round(most); round(most); out.push(level() === 'medium');  // two more: still medium
+    round(most); out.push(level() === 'hard' && /🔥 harder/.test((g.phase = 'question', g.q = g.draw('geo'), g.renderHost())) && g.q.opts.length === 4); g.phase = 'pick';  // a third: hard
+    round(few); out.push(level() === 'medium');    // one most got wrong: back to medium
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down a level (medium, then easier), two that most got right back up one');
+  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down to easy, two that most got right back up, and three on medium bring a hard one');
   // A 🌱 chooser: their own answers to the questions they pick move their level, from
   // easier up to medium (never the main questions), and back down.
   check(await tv.evaluate(() => {
@@ -458,7 +462,7 @@ const speechStub = () => {
     out.push(level() === 'easy');                          // starts easier
     round(true); out.push(level() === 'easy');             // one right: still easier
     round(true); out.push(level() === 'medium');           // two right: medium
-    round(true); round(true); out.push(level() === 'medium');  // never the main questions
+    round(true); round(true); out.push(level() === 'medium');  // no higher
     round(false); round(false); out.push(level() === 'easy');  // two wrong: back down
     me.easy = false;
     out.push(g.draw('geo').level === Catchup.level(g, 'room'));  // anyone else's pick: the room's level
@@ -481,18 +485,16 @@ const speechStub = () => {
     };
     const [a, b] = ps;
     const level = () => g.draw('geo').level;
-    round({ wrongBuzz: [a], winner: b }); round({ wrongBuzz: [a], winner: b }); out.push(level() === 'main');  // a wrong buzz, then a right one: fine
-    round({ winner: a }); out.push(level() === 'main');                                                       // a right buzz alone: fine
-    round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } });
-    out.push(level() === 'medium');                                                                            // nobody got it, twice: down a level
-    // Worldwide, buzz-in can ask only a few medium History questions: the easier ones instead.
-    store.set('bdg-region', 'world');
-    const fewHist = triviaBank('hist', 'medium').all.filter(x => Blind.canAsk(x[0], x[1])).length < TriviaGame.MIN_MEDIUM;
-    out.push(fewHist && g.draw('hist').level === 'easy' && g.draw('music').level === 'medium');
-    store.set('bdg-region', 'uk');
+    round({ wrongBuzz: [a], winner: b }); round({ wrongBuzz: [a], winner: b }); out.push(level() === 'medium');  // a wrong buzz, then a right one: fine
+    round({ winner: a }); round({ winner: a }); out.push(Catchup.level(g, 'room') === 'hard' && level() === 'medium');                                                       // a right buzz alone: fine
+    round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } }); round({ wrongBuzz: [a], picks: { [b]: false } });
+    out.push(level() === 'easy');                                                                              // nobody got it, twice: down to easy
+    // It never asks for a date or a Prime Minister (no answers showing).
+    g.form = {};
+    out.push([...Array(60)].every(() => !/which year|prime minister/i.test(g.draw('hist').q)));
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one); nobody getting it twice takes it down a level; too few medium questions it can ask: the easier ones');
+  }) === true, 'Triv Purs buzz-in catch-up: a right buzz counts for the room (even after a wrong one), but never brings a hard question, as the answers are hidden; nobody getting it twice takes it down to easy; and no dates or Prime Ministers');
 
   /* ---------- Music Quiz, buzz in ---------- */
   await tv.evaluate(() => Host.startGame('musicquiz-hard'));
@@ -773,29 +775,31 @@ const speechStub = () => {
   check(order.nobody === null && order.afterReconnect === 'A', `nobody connected: nobody chooses; when they're back, A does (${order.nobody}, ${order.afterReconnect})`);
   check(order.chooserLeftWhilePicking === 'D', `the chooser drops out while choosing: the next one along chooses (${order.chooserLeftWhilePicking})`);
 
-  /* ---------- Buzz-in: no "Which of these…" questions without the four answers ---------- */
+  /* ---------- Buzz-in: no dates or Prime Ministers without the four answers ---------- */
   const draws = await tv.evaluate(() => {
-    const all = TRIVIA_QUESTIONS.geo, key = 'bdg-used-geo';
-    const spain = all.findIndex(q => /of these countries/.test(q[0]));
-    const saved = store.get(key, []);
-    const onlySpainLeft = () => store.set(key, all.map((_, i) => i).filter(i => i !== spain));
+    const keys = ['bdg-used-medium-hist', 'bdg-used-easy-hist'], saved = keys.map(k => store.get(k, []));
+    const banks = [TRIVIA_MEDIUM.hist, TRIVIA_EASY.hist];
+    // Leave only the 1066 question unasked.
+    const only1066 = () => banks.forEach((all, b) => store.set(keys[b], all.map((_, i) => i).filter(i => all[i][1] !== '1066')));
     const h = Object.create(Host, { players: { value: [{ pid: 'pA', name: 'A', connected: true }] }, update: { value() {} } });
     const out = {};
     const hard = new TriviaGame(h, 3, true);
-    onlySpainLeft();
-    const q = hard.draw('geo');
-    out.hardSkips = !/of these/.test(q.q);
-    out.hardRecycles = !store.get(key, []).includes(spain) || store.get(key, []).length === 1;
+    only1066();
+    const q = hard.draw('hist');
+    out.hardSkips = !/which year/.test(q.q);
+    // Only the ones it can't ask stay marked as used, plus the one it has just asked.
+    const cannot = banks.flat().filter(r => r[1] !== '1066' && !Blind.canAsk(r[0], r[1])).length;
+    out.hardRecycles = keys.reduce((n, k) => n + store.get(k, []).length, 0) === cannot + 1;
     hard.destroy();
-    const easy = new TriviaGame(h, 3, false);
-    onlySpainLeft();
-    out.normalAsks = /of these/.test(easy.draw('geo').q);
-    easy.destroy();
-    out.blindRule = !Blind.canAsk(all[spain][0], all[spain][1]) && Blind.canAsk('Which city is home to the Alhambra?', 'Granada');
-    store.set(key, saved);
+    const normal = new TriviaGame(h, 3, false);
+    only1066();
+    out.normalAsks = normal.draw('hist').q === 'In which year was the Battle of Hastings?';
+    normal.destroy();
+    out.blindRule = !Blind.canAsk('Which of these countries is an island?', 'Malta') && !Blind.canAsk('Who was the first woman to be Prime Minister of the UK?', 'Margaret Thatcher') && Blind.canAsk('Which city is home to the Alhambra?', 'Granada');
+    keys.forEach((k, i) => store.set(k, saved[i]));
     return out;
   });
-  check(draws.hardSkips && draws.hardRecycles, 'buzz-in quiz: with only "Which of these countries…" left, it starts the other questions again instead');
+  check(draws.hardSkips && draws.hardRecycles, 'buzz-in quiz: with only a "which year" question left, it starts the other questions again instead');
   check(draws.normalAsks, '… while the ordinary quiz still asks it (it shows the four answers)');
   check(draws.blindRule, '… and the rule is the same one the board games use');
 

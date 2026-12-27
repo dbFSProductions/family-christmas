@@ -242,7 +242,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await G(lid => !Host.game.form?.[lid]?.wrong, lid), '…not even towards easier questions (catch-up)');
   await gran.click('[data-btn="1"]'); // Wrong, for real
   check(await waitFor(() => G(lid => Host.game.P(lid)[0] === 1 && Host.game.phase === 'roll', lid), 10000), 'wrong answer (after a moment to undo): the piece goes back to where it was');
-  check(await G(lid => Host.game.form?.[lid]?.wrong === 1 && Catchup.level(Host.game, lid) === 'main', lid), 'catch-up: one wrong answer counts, but the questions stay as they were');
+  check(await G(lid => Host.game.form?.[lid]?.wrong === 1 && Catchup.level(Host.game, lid) === 'medium', lid), 'catch-up: one wrong answer counts, but the questions stay as they were');
 
   // Bump: Gran lands on a plain square where Ben is.
   const gid = await id('Gran'), bid = await id('Ben');
@@ -352,7 +352,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     await ben.click('.pbtn >> nth=3');   // Music
     check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.final && Host.game.q.cat === 'music'), 6000),
       "Ben chooses Music, and Gran gets a final Music question");
-    check(await waitFor(() => lily.evaluate(() => /Answer:/.test(document.body.innerText))), "Lily's phone has the question and its answer");
+    check(await waitFor(() => lily.evaluate(() => !!document.querySelector('.sl-pa, .sl-opts .right'))), "Lily's phone has the question and its answer");
     await G(r => Host.onAction(HOST_ACTOR, 'judge', r ? 'right' : 'wrong'), right);
     if (right) {
       check(await waitFor(() => G(() => Host.game.over && Host.game.winners.length === 1), 6000 + 3000), '…right: both pieces at the finish, Gran wins');
@@ -409,16 +409,66 @@ async function waitFor(fn, ms = 15000, step = 100) {
     }
   }
 
+  // Hard questions (someone on a streak): four answers on every phone, the right one marked
+  // on everyone's but the player answering's, and it all fits. Tried with the longest.
+  const hardQ = await G(gid => {
+    const g = Host.game;
+    clearTimeout(g.timer);
+    g.turnPid = gid; Host.player(gid).easy = false; g.judging = null;
+    g.form = { [gid]: { down: 0, wrong: 0, right: 0 } };
+    g.move = { i: 0, from: 1, to: 2, path: [2] };
+    g.ask('geo');
+    const drawn = g.q.level === 'hard' && g.q.opts.length === 4 && g.q.opts.includes(g.q.answer);
+    const len = r => r.join('').length, all = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_EASY].flatMap(b => Object.values(b).flat());
+    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
+    g.q = { ...g.q, q: row[0], answer: row[1], opts: row.slice(1) };
+    Host.update(); Host.render();
+    return { drawn, tv: /🔥 harder/.test(document.querySelector('.sl-status').innerText), opts: row.slice(1), said: document.querySelector('.sl-status').innerText, clean: !row.slice(1).some(o => document.body.innerText.includes(o)) };
+  }, await id('Gran'));
+  check(hardQ.drawn && hardQ.tv && hardQ.clean, 'on a streak: a hard question with four answers, marked 🔥 on the TV (which shows no answers)' + (hardQ.drawn && hardQ.tv && hardQ.clean ? '' : ': ' + JSON.stringify(hardQ)));
+  const optsOn = p => p.evaluate(() => ({ n: [...document.querySelectorAll('.sl-opts span')].map(s => s.innerText.replace(/^\S+\s*/, '').trim()), right: document.querySelectorAll('.sl-opts .right').length, ticks: document.querySelectorAll('.sl-opts')[0]?.innerText.includes('✅') }));
+  await waitFor(() => lily.evaluate(() => document.querySelectorAll('.sl-opts span').length === 4));
+  const granO = await optsOn(gran), lilyO = await optsOn(lily);
+  check(granO.n.join() === hardQ.opts.join() && !granO.right && !granO.ticks, "…Gran's phone shows the four answers, without saying which is right");
+  check(lilyO.n.join() === hardQ.opts.join() && lilyO.right === 1 && lilyO.ticks, "…Lily's shows the same four, with the right one marked");
+  const sizes = [gran.viewportSize(), lily.viewportSize()];
+  for (const [w, h] of [[390, 664], [360, 640]]) for (const [n, p] of [['answering', gran], ['judging', lily]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await sleep(200);
+    check(await p.evaluate(() => { const b = [...document.querySelectorAll('.bigmsg, [data-btn]')].map(e => e.getBoundingClientRect()); return Math.max(...b.map(r => r.bottom)) <= innerHeight && document.documentElement.scrollWidth <= innerWidth; }),
+      `…and the longest one fits a ${w}×${h} phone (${n})`);
+    await shot(p, `snakes-phone-four-${n}-${w}`);
+  }
+  await gran.setViewportSize(sizes[0]); await lily.setViewportSize(sizes[1]);
+  check(await tv.evaluate(() => {
+    const q = Host.game.q, was = Speech.mode, said = ['question', 'all'].map(m => { Speech.mode = m; return FourAnswers.spoken(q); });
+    Speech.mode = was;
+    return said[0] === q.q && q.opts.every(o => said[1].includes(o));
+  }), '…and the TV reads the four answers out when it is set to read them');
+
   const heard = await tv.evaluate(() => [...new Set(Sfx.log)].sort().join(','));
   check(heard === 'bump,dice,ladder,right,snake,step,wrong', `the TV played every sound effect (${heard})`);
   check(await gran.evaluate(() => !Sfx.log.includes('dice')), "the phone doesn't rattle the dice too (the TV does)");
 
-  // Quick game: the first piece to the finish wins.
+  // Quick game: one piece each (Christmas 2026: two took too long), so nothing to choose.
+  await tv.evaluate(() => { window.__said = []; Host.startGame('snakes-quick'); });
+  await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
+  check(await G(() => Host.players.length === 8 && Host.players.every(p => Host.game.P(p.pid).join() === '1') && document.querySelectorAll('.sl-piece').length === 8 && !document.querySelector('.sl-token b')),
+    'quick game: 8 players have one piece each, with no piece numbers');
+  check(await G(() => /move your piece/.test(window.__said[0]) && !/two pieces/.test(window.__said[0])), '…and the introduction says so');
+  check(await G(() => Host.game.whereText(Host.game.turnPid) === 'square 1' && !/Piece 1/.test(JSON.stringify(Host.players.map(p => Host.game.viewFor(p))))), '…and the phones just say which square');
+  await G(() => { const g = Host.game; window.__p1 = g.turnPid; g.nextDice = [5]; Host.onAction(HOST_ACTOR, 'roll'); });
+  await waitFor(() => G(() => Host.game.phase === 'choose'));
+  check(await G(() => Host.game.moves.length === 1 && Host.game.auto === 0 && Host.game.viewFor(Host.player(window.__p1)).kind === 'message'), 'a roll offers no choice of piece…');
+  check(await waitFor(() => G(() => Host.game.P(window.__p1).join() === '6' && Host.game.phase === 'roll' && Host.game.turnPid !== window.__p1), 8000), '…the piece moves by itself, and the next player rolls');
+  // Landing on that piece sends it back.
+  await G(() => { Host.game.nextDice = [5]; Host.onAction(HOST_ACTOR, 'roll'); });
+  check(await waitFor(() => G(() => Host.game.P(window.__p1).join() === '1'), 8000), '…and landing on someone sends their only piece back to the start');
+
+  // Quick game: the first to the finish wins.
   await tv.evaluate(() => Host.startGame('snakes-quick'));
   await waitFor(() => G(() => Host.game.phase === 'roll'), 8000);
   await G(() => { const g = Host.game; g.P(g.turnPid)[0] = 46; g.nextDice = [4]; Host.onAction(HOST_ACTOR, 'roll'); });
-  await waitFor(() => G(() => Host.game.phase === 'choose'));
-  await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(() => Host.game.phase === 'finalpick'), 8000), 'quick game: the first piece at the finish gets a final question');
   await G(() => Host.onAction(HOST_ACTOR, 'finalCat', 'sport'));   // the TV's buttons choose too
   check(await waitFor(() => G(() => Host.game.phase === 'question' && Host.game.q.cat === 'sport')), "…the TV's buttons can choose it");
@@ -458,42 +508,47 @@ async function waitFor(fn, ms = 15000, step = 100) {
     me.easy = true;
     const inEasy = [...Array(20)].every(() => { g.ask('geo'); return TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
     me.easy = false;
-    const inMain = [...Array(20)].every(() => { g.ask('geo'); return TRIVIA_QUESTIONS.geo.some(x => x[0] === g.q.q); });
+    const has = (bank, q) => bank.some(x => x[0] === q);
+    store.set('bdg-used-medium-geo', []);   // earlier checks may have used them all
+    const mix = [...Array(20)].map(() => { g.ask('geo'); return g.q.q; });
+    const inMix = mix.every(q => has(TRIVIA_MEDIUM.geo, q) || has(TRIVIA_EASY.geo, q)) && mix.some(q => has(TRIVIA_MEDIUM.geo, q));
+    const noDates = [...Array(60)].every(() => { g.ask('hist'); return /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });
     me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; Host.update();
-    return inEasy && inMain;
-  }), 'a player with easier questions gets the easy bank, and one without gets the main bank');
+    return inEasy && inMix && noDates;
+  }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (dates and Prime Ministers with four answers, the rest without)');
 
   // Catch-up (beta test: the harder questions were too hard for some): two wrong in a row
-  // and the questions go down a level (main, medium, easy), two right in a row back up one.
+  // and the questions go down a level (medium to easy), two right in a row back up.
   check(await tv.evaluate(() => {
-    const g = {}, L = { main: 'n', medium: 'm', easy: 'E' };
+    const g = {}, L = { hard: 'H', medium: 'm', easy: 'E' };
     const run = answers => answers.map(right => { Catchup.record(g, 'x', right); return L[Catchup.level(g, 'x')]; }).join('');
     const out = [
-      run([false, true, false]) === 'nnn',   // not two wrong in a row
-      run([false]) === 'm',                  // now two in a row: medium
-      run([true, false, true]) === 'mmm',    // not two right in a row
-      run([false, false]) === 'mE',          // two more wrong: easy
+      run([false, true, false]) === 'mmm',   // not two wrong in a row
+      run([false]) === 'E',                  // now two in a row: easy
+      run([true, false, true]) === 'EEE',    // not two right in a row
       run([false, false]) === 'EE',          // and no lower than that
       run([true, true]) === 'Em',            // two right: back up to medium
-      run([true, true]) === 'mn',            // two more: back to normal
-      run([true, true]) === 'nn',            // and no higher
-      Catchup.level({}, 'x') === 'main',     // a new game starts normal
+      run([true, true, true]) === 'mmH',     // three right in a row on medium: hard
+      run([true, true]) === 'HH',            // and there they stay
+      run([false]) === 'm',                  // until one wrong: medium
+      run([true, true, false, true]) === 'mmmm',  // and it takes three in a row again
+      Catchup.level({}, 'x') === 'medium',   // a new game starts on medium
     ];
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'catch-up: two wrong in a row goes down a level (medium, then easy), two right in a row back up one');
+  }) === true, 'catch-up: two wrong in a row goes down to easy, two right in a row back up to medium, three right on medium up to hard, one wrong back');
   // A 🌱 young player starts on the easier questions and can climb to medium, but no higher.
   check(await tv.evaluate(() => {
-    const g = {}, L = { main: 'n', medium: 'm', easy: 'E' };
+    const g = {}, L = { hard: 'H', medium: 'm', easy: 'E' };
     const run = answers => answers.map(right => { Catchup.record(g, 'x', right, true); return L[Catchup.level(g, 'x', true)]; }).join('');
     const out = [
       Catchup.level({}, 'x', true) === 'easy',  // starts on the easier questions
       run([true, false, true]) === 'EEE',       // not two right in a row
       run([true]) === 'm',                      // now two right: medium
-      run([true, true, true, true]) === 'mmmm', // and never the main questions
+      run([true, true, true, true]) === 'mmmm', // and no higher
       run([false, true, false]) === 'mmm',      // not two wrong in a row
       run([false]) === 'E',                     // two wrong: back to easier
       run([false, false]) === 'EE',             // and no lower
-      Catchup.level(g, 'x') === 'main',         // their ordinary level is kept apart
+      Catchup.level(g, 'x') === 'medium',       // their ordinary level is kept apart
     ];
     return out.every(Boolean) ? true : out.join();
   }) === true, 'catch-up for a 🌱 young player: starts easier, two right in a row moves up to medium (never higher), two wrong back down');
@@ -502,7 +557,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     g.turnPid = me.pid; me.easy = true; g.form = {};
     const easier = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'easy' && TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
     g.form = { [`young:${me.pid}`]: { down: 1, wrong: 0, right: 0 } };
-    const medium = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'medium' && TRIVIA_MEDIUM.geo.some(x => x[0] === g.q.q); });
+    const medium = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'medium' && !g.q.easier; });
     // Judging their answer moves their young level (stopped straight after, so nothing else changes).
     let got = null;
     Catchup.record = (...a) => { got = a; throw 'stop'; };
@@ -515,21 +570,18 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await tv.evaluate(() => {
     const g = Host.game, me = Host.players[0], was = me.easy, turn = g.turnPid, q = g.q, ph = g.phase, form = g.form;
     g.turnPid = me.pid; me.easy = false;
-    g.form = { [me.pid]: { down: 1, wrong: 0, right: 0 } };
-    const medium = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'medium' && TRIVIA_MEDIUM.geo.some(x => x[0] === g.q.q); });
-    g.form[me.pid].down = 2;
+    g.form = { [me.pid]: { down: 2, wrong: 0, right: 0 } };
     const easier = [...Array(20)].every(() => { g.ask('geo'); return g.q.level === 'easy' && TRIVIA_EASY.geo.some(x => x[0] === g.q.q); });
-    g.form[me.pid].down = 1;
     g.ask('geo');
     Host.render();
     const tvSays = /🌱 easier/.test(document.querySelector('.sl-status')?.innerText || '');
     const phoneSays = /🌱/.test(g.viewFor(me).head);
     g.form = {};
     g.ask('geo');
-    const normal = g.q.level === 'main' && !g.q.easier && TRIVIA_QUESTIONS.geo.some(x => x[0] === g.q.q);
+    const normal = g.q.level === 'medium' && !g.q.easier;
     me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; g.form = form; Host.update();
-    return medium && easier && tvSays && phoneSays && normal;
-  }), 'catch-up: a player who keeps getting it wrong gets medium, then easier questions, marked 🌱 on the TV and their phone');
+    return easier && tvSays && phoneSays && normal;
+  }), 'catch-up: a player who keeps getting it wrong gets easy questions, marked 🌱 on the TV and their phone');
   check(await tv.evaluate(async () => {
     const p = Host.players[0], was = !!p.easy;
     const click = async () => {
