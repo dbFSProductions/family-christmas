@@ -1,10 +1,10 @@
 :root {
-  --bg: #0d1b2a;
-  --bg2: #13263a;
-  --panel: #1b3350;
-  --panel2: #234263;
+  --bg: #0f0a24;
+  --bg2: #171036;
+  --panel: #22184a;
+  --panel2: #2d205e;
   --text: #f6f1e7;
-  --muted: #a9b8c9;
+  --muted: #b6aed0;
   --gold: #ffcf4a;
   --red: #d64541;
   --green: #2f9e5b;
@@ -17,7 +17,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {
-  background: radial-gradient(ellipse at top, #1d3b5c 0%, var(--bg) 60%) fixed;
+  background: radial-gradient(ellipse at top, #2d1b5e 0%, var(--bg) 60%) fixed;
   background-color: var(--bg);
   color: var(--text);
   -webkit-tap-highlight-color: transparent;

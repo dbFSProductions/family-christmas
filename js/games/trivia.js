@@ -369,7 +369,7 @@ class TriviaGame {
     // over
     const order = [...this.h.players].sort((a, b) => this.W(b.pid).length - this.W(a.pid).length || (this.points[b.pid] || 0) - (this.points[a.pid] || 0));
     return `
-      <div class="confetti">🎉🎄🎉</div>
+      <div class="confetti">🎉👑🎉</div>
       <div class="winner">${esc(listNames(this.winners.map(pid => this.h.player(pid)?.name)))} ${this.winners.length > 1 ? 'win' : 'wins'}!</div>
       <div class="result-list">${order.map(p => `
         <div class="result-row ${this.winners.includes(p.pid) ? 'win' : ''}">

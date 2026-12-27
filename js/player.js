@@ -49,7 +49,7 @@ const Player = {
     $('#app').innerHTML = `
       <div class="player phone-entry">
         <div class="content">
-          <div class="entry-head">🎄 ${esc(familyTitle())}</div>
+          <div class="entry-head">👑 ${esc(familyTitle())}</div>
           <form class="joinform" id="joinForm" autocomplete="off">
             <label for="nameIn">Your name</label>
             <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>

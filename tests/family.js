@@ -86,8 +86,8 @@ function wav() {
     document.querySelectorAll('[data-act=settings]').length === 1), 'with Settings open, the header\'s Settings button becomes ✓ Done (and Settings has no second one)');
   check(await tv.evaluate(() => !document.querySelector('#familyForm') && !!document.querySelector('#nameForm') && !!document.querySelector('.speechbox:not(.familybox)')),
     'no Worker address: ⚙️ Settings has the family name box and the voice settings, but no voucher box');
-  check(await tv.evaluate(() => document.title === 'Christmas Family Games — TV' && theFamilyTitle() === 'the Christmas Family Games' && !Host.joinUrl().includes('fam=')),
-    'with no name typed it\'s the Christmas Family Games');
+  check(await tv.evaluate(() => document.title === 'Three Kings Family Games — TV' && theFamilyTitle() === 'the Three Kings Family Games' && !Host.joinUrl().includes('fam=')),
+    'with no name typed it\'s the Three Kings Family Games');
   // Typing the family name: "Smith family" makes the Smith Family Games, no voucher needed.
   await tv.fill('#famName', '  Smith   family ');
   await tv.click('#nameForm [type=submit]');
@@ -96,7 +96,7 @@ function wav() {
   check(await tv.evaluate(() => document.querySelector('#famName').value === 'Smith' && Host.joinUrl().includes('fam=Smith')), '... and the QR code tells phones, without a voucher');
   await tv.fill('#famName', '');
   await tv.click('#nameForm [type=submit]');
-  check(await waitFor(() => tv.evaluate(() => document.title === 'Christmas Family Games — TV' && !localStorage.getItem('bdg-family-name'))), 'an empty name goes back to the Christmas Family Games');
+  check(await waitFor(() => tv.evaluate(() => document.title === 'Three Kings Family Games — TV' && !localStorage.getItem('bdg-family-name'))), 'an empty name goes back to the Three Kings Family Games');
   await tv.fill('#famName', 'Brown');
   await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => document.title === 'Brown Family Games — TV')), 'a name typed but not saved is kept when ✓ Done is pressed');
@@ -162,7 +162,7 @@ function wav() {
   await phone.goto(`${BASE}?join=FAMS&local`);
   await phone.evaluate(() => localStorage.removeItem('bdg-family-name'));
   await phone.goto(`${BASE}?join=FAMS&local`);
-  check(await phone.evaluate(() => document.title === 'Christmas Family Games'), 'a phone that hasn\'t joined yet doesn\'t know');
+  check(await phone.evaluate(() => document.title === 'Three Kings Family Games'), 'a phone that hasn\'t joined yet doesn\'t know');
   await phone.fill('#nameIn', 'Gran');
   await phone.click('.pbig[type=submit]');
   check(await waitFor(() => phone.evaluate(() => document.title === 'Smith Family Games')), 'once joined, the phone says Smith Family Games');

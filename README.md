@@ -1,4 +1,4 @@
-# 🎄 Christmas Family Games
+# 👑 Three Kings Family Games
 
 Party games for the family, played in a web browser with nothing to install.
 One laptop is plugged into the **TV** and everyone else uses their **own phone, iPad or laptop** as a controller.
@@ -42,7 +42,7 @@ There are **no countdown timers**. Each question waits until everyone has answer
 1. **TV laptop:** open the games link and choose **📺 This is the TV screen**. Press ⛶ to go full screen.
 2. **Everyone else:** scan the QR code on the TV, type your name once, and you're in.
    **Best:** put the game on your Home Screen first (the phone shows a **📲 Put the game on your Home Screen** link with the steps). It then opens full screen like an app, without the browser bars.
-   - *iPhone/iPad:* in **Safari**, tap **Share ⬆︎** → **Add to Home Screen** → **Add**. Open it from the new 🎄 *Games* icon and type your name and the code once more (the app doesn't share Safari's memory).
+   - *iPhone/iPad:* in **Safari**, tap **Share ⬆︎** → **Add to Home Screen** → **Add**. Open it from the new 👑 *Three Kings* icon and type your name and the code once more (the app doesn't share Safari's memory).
    - *Android:* in **Chrome**, tap **⋮** → **Add to Home screen** (or **Install app**).
 3. Pick a game, either on the TV or from any phone.
 
@@ -107,7 +107,7 @@ The Worker is in the `worker/` folder. You need a free Cloudflare account and No
 
 **Costs:** Cloudflare's free plan allows 100,000 requests a day, far more than a few families need. **ElevenLabs:** the free plan's monthly allowance is only a few games, so set the monthly `eleven` numbers with your plan in mind. ElevenLabs may also refuse **free** accounts' requests that come from a cloud service such as Cloudflare ("unusual activity"), so sharing ElevenLabs probably needs a paid plan. Try your own pass first: if ElevenLabs refuses, the TV says so and Azure reads instead. **Azure:** the free tier allows about 500,000 characters a month but only **20 requests a minute** across everyone using your key. One TV fits inside that, but several TVs playing at once may not: some lines would then fall back to the laptop's voice. Moving your Speech resource to the pay-as-you-go (S0) tier removes this, for a small charge per million characters.
 
-The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a name typed, the games are called **Christmas Family Games**. A phone's Home Screen icon stays *Christmas Games*, as that name is fixed in `manifest.webmanifest`.
+The family name also shows on a phone's join screen once it has joined (or opened the QR link). Without a name typed, the games are called **Three Kings Family Games**. A phone's Home Screen icon stays *Three Kings* (*Three Kings Games* on Android), as those names are fixed in `index.html` and `manifest.webmanifest`. On an iPhone, an icon added before the name changed keeps its old name and picture until you delete it and add it again.
 
 ## What it needs
 - **The same Wi-Fi, with internet, on every device:** the TV laptop and all the phones on one home network, not mobile data and not a guest network. The devices talk to each other directly, and the free PeerJS service is only used to introduce them. A phone on mobile data (or in another house) usually gets stuck on "Connecting…": the TV's join box, the phone's join screen and that message all say so.

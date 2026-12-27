@@ -18,13 +18,13 @@
 const VOICE_WORKER = 'https://family-games-voice.dbfsproductions.workers.dev';
 
 /* The family the games are named after: the name typed in ⚙️ Settings on the TV, or (on a
-   phone) the TV it last joined. Without either: Christmas ("Christmas Family Games"). */
-const DEFAULT_FAMILY = 'Christmas';
+   phone) the TV it last joined. Without either: Three Kings ("Three Kings Family Games"). */
+const DEFAULT_FAMILY = 'Three Kings';
 const NEVER = '9999-12-31';   // "starts again" for a used-up voucher: only a top-up brings it back
 function familyName() {
   return String(store.get('bdg-family-name', '') || DEFAULT_FAMILY).slice(0, 30);
 }
-/* The TV's family name, as typed ('' or "Christmas": back to the Christmas Family Games). */
+/* The TV's family name, as typed ('' or "Three Kings": back to the Three Kings Family Games). */
 function setFamilyName(name) {
   name = String(name || '').replace(/\s+/g, ' ').trim().replace(/\s+family$/i, '').slice(0, 30);
   if (!name || name.toLowerCase() === DEFAULT_FAMILY.toLowerCase()) {
@@ -33,7 +33,7 @@ function setFamilyName(name) {
   return familyName();
 }
 function familyTitle() { return `${familyName()} Family Games`; }
-/* For sentences: "the Smith Family Games" or "the Christmas Family Games", but "Fin’s Family Games" (no "the"). */
+/* For sentences: "the Smith Family Games" or "the Three Kings Family Games", but "Fin’s Family Games" (no "the"). */
 function theFamilyTitle() { return /[’']s$/i.test(familyName()) ? familyTitle() : `the ${familyTitle()}`; }
 
 const Family = {

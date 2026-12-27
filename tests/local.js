@@ -84,6 +84,8 @@ const speechStub = () => {
   check(await gran.evaluate(() => !!document.querySelector('[data-install]')), 'phone lobby offers "Put the game on your Home Screen"');
   await gran.click('[data-install]');
   check(await gran.evaluate(() => document.body.innerText.includes('Add to Home Screen')), 'Home Screen steps open');
+  const icon = await gran.evaluate(async () => ({ steps: InstallHelp.stepsHtml(), iphone: document.querySelector('meta[name=apple-mobile-web-app-title]').content, android: (await (await fetch('manifest.webmanifest')).json()).short_name }));
+  check([icon.iphone, icon.android].every(n => icon.steps.includes(`<b>${n}</b> icon`)), `…and call the icon what the phone will call it (iPhone: ${icon.iphone}, Android: ${icon.android})`);
   await shot(gran, 'phone-install');
   await gran.click('[data-install-close]');
   check(await gran.evaluate(() => !document.getElementById('installHelp')), 'steps close');
