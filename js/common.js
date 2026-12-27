@@ -434,7 +434,7 @@ function listNames(names) {
 
 /* Catch-up (beta test: some questions were too hard for some). Everyone starts on the
    medium questions (which have easy ones mixed in: see triviaDraw). Two wrong in a row
-   and they get only easy ones; two right in a row and they go back up. Three right in a
+   and they get only easy ones; two right in a row and they go back up. Two right in a
    row on medium brings the hard ones, always with four answers to pick from, until they
    get one wrong. A 🌱 young player (young = true) starts on easy and climbs no higher
    than medium. Kept for one game: g.form[who]. "who" is a player, or 'room' in a quiz
@@ -442,8 +442,7 @@ function listNames(names) {
 const Catchup = {
   LEVELS: ['hard', 'medium', 'easy'],
   WRONG: 2,    // wrong answers in a row before the questions go down a level (from hard, 1)
-  RIGHT: 2,    // right answers in a row before they go from easy up to medium
-  STREAK: 3,   // right answers in a row before they go from medium up to hard
+  RIGHT: 2,    // right answers in a row before they go up a level
   // A young player's form is kept apart from their ordinary form, so ticking or
   // unticking 🌱 mid-game starts afresh at that setting's own level.
   key(who, young) { return young ? `young:${who}` : who; },
@@ -455,7 +454,7 @@ const Catchup = {
     const f = ((g.form ||= {})[this.key(who, young)] ||= { down: young ? 2 : 1, wrong: 0, right: 0 });
     if (right) {
       f.wrong = 0;
-      if (f.down > (young ? 1 : 0) && ++f.right >= (f.down === 1 ? this.STREAK : this.RIGHT)) { f.down--; f.right = 0; }
+      if (f.down > (young ? 1 : 0) && ++f.right >= this.RIGHT) { f.down--; f.right = 0; }
     } else {
       f.right = 0;
       if (f.down < 2 && ++f.wrong >= (f.down === 0 ? 1 : this.WRONG)) { f.down++; f.wrong = 0; }
