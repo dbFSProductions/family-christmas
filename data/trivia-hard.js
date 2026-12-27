@@ -1,5 +1,5 @@
 /*
- * Hard questions, only for someone on a winning streak: three right answers in a row
+ * Hard questions, only for someone on a winning streak: two right answers in a row
  * brings them on, and one wrong answer goes back to medium (Catchup in js/common.js).
  * They're always asked with the four answers showing, on every phone; buzz-in, which
  * hides the answers, never asks them. Same categories and format as the others:

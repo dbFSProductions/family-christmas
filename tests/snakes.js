@@ -528,14 +528,15 @@ async function waitFor(fn, ms = 15000, step = 100) {
       run([true, false, true]) === 'EEE',    // not two right in a row
       run([false, false]) === 'EE',          // and no lower than that
       run([true, true]) === 'Em',            // two right: back up to medium
-      run([true, true, true]) === 'mmH',     // three right in a row on medium: hard
+      run([true, true]) === 'mH',            // two more right in a row, on medium: hard
       run([true, true]) === 'HH',            // and there they stay
       run([false]) === 'm',                  // until one wrong: medium
-      run([true, true, false, true]) === 'mmmm',  // and it takes three in a row again
+      run([true, false, true]) === 'mmm',    // not two right in a row
+      run([true]) === 'H',                   // now two: hard again
       Catchup.level({}, 'x') === 'medium',   // a new game starts on medium
     ];
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'catch-up: two wrong in a row goes down to easy, two right in a row back up to medium, three right on medium up to hard, one wrong back');
+  }) === true, 'catch-up: two wrong in a row goes down to easy, two right in a row back up to medium, two more up to hard, one wrong back');
   // A 🌱 young player starts on the easier questions and can climb to medium, but no higher.
   check(await tv.evaluate(() => {
     const g = {}, L = { hard: 'H', medium: 'm', easy: 'E' };

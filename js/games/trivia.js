@@ -84,7 +84,7 @@ class TriviaGame {
      with, then medium once they've got two right in a row (and back down after two
      wrong). Otherwise the room's level does (Catchup): two questions in a row that most
      people got wrong and it goes down to easy, two that most got right and it goes back up.
-     Three that most got right on medium bring the hard questions, until most get one
+     Two more that most got right, on medium, bring the hard questions, until most get one
      wrong: but not in buzz-in, which hides the four answers. */
   draw(catId) {
     const young = !!this.h.player(this.chooser)?.easy;

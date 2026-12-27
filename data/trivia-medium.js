@@ -3,7 +3,7 @@
  * mixed half and half with the easy ones (see triviaDraw in data/trivia-regions.js).
  * [question, correct answer, wrong, wrong, wrong].
  * Catch-up (Catchup in js/common.js): someone who gets two wrong in a row gets only
- * easy ones (data/trivia-easy.js) until they get two right in a row, and three right in a
+ * easy ones (data/trivia-easy.js) until they get two right in a row, and two right in a
  * row on medium brings a hard one (data/trivia-hard.js). 🌱 young players start on easy.
  * Which have been asked is remembered by their place in these lists, so add new
  * questions at the end of a category. Very British ones are listed in
