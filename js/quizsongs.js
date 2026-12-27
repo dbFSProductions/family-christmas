@@ -141,8 +141,13 @@ const QuizSongs = {
     const tok = this.token;
     const a = document.getElementById('audio');
     if (!a || !track) return;
-    const file = pickRandom(track.files);
+    const pick = pickRandom(track.files);
     try {
+      const file = !pick.handle ? pick : await Promise.race([
+        MusicLibrary.open(pick),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('slow drive')), 8000)),
+      ]);
+      if (tok !== this.token) return;
       this.url = URL.createObjectURL(file);
       a.onplay = a.onpause = a.onerror = a.onloadedmetadata = null;
       a.src = this.url;
