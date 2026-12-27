@@ -50,8 +50,8 @@ The TV laptop needs to stay on this page; don't close the tab. If it does get cl
 
 ### Name That Tune: choosing the music
 1. On the TV laptop, connect to the NAS in Finder / File Explorer first, so the computer can see it.
-2. In the game, press **📁 Choose a music folder** and pick the **whole music folder**. The browser may ask to "upload" the files. Nothing is actually uploaded: the files are read on the laptop.
-   On a NAS the browser can take **a few minutes** to list a big collection before the game gets anything. A moving bar and a seconds counter show it's still working. A second bar then shows the search for hits.
+2. In the game, press **📁 Choose a music folder** and pick the **whole music folder**. **Use Chrome or Edge if you can:** there the game goes through the folders itself, showing how many songs it has found and which folder it's in. If the drive goes quiet for 30 seconds it says so, and you can carry on with the songs found so far. The browser may ask if the site can view the files (or, in Safari and Firefox, to "upload" them). Nothing is actually uploaded: the files are read on the laptop.
+   Safari and Firefox can't show a count: you get a moving bar until the browser hands over the whole list, which can take **a few minutes** on a NAS. After 5 minutes the game says it looks stuck. A second bar then shows the search for hits.
 3. The game looks through every file for **well-known hits from the 1960s to the 2020s**. It has a built-in list of about 5,000 hits (about 4,600 from 1960–1999, and about 400 well-known UK hits from 2000 on), so it skips the album tracks and obscure songs nobody would know (sorry, early Decca Bowie). It also:
    - prefers the studio version over live, demo, remix and karaoke versions;
    - uses each hit's *original* year, so a 2009 remaster of a 1972 song still counts as the 70s;

@@ -54,8 +54,20 @@ const MusicLibrary = {
   readSet: new Set(),
   tracks: [],
   phase: 'idle',       // idle | matching | reading | sampling | done
-  listing: false,      // the browser is still listing the chosen folder (can take minutes on a NAS)
+  listing: false,      // the chosen folder is still being listed (can take minutes on a NAS)
   listingSince: 0,
+  walking: false,      // …by the game itself (walk), rather than by the browser's old folder window
+  found: [],           // walk: the music files so far
+  where: '',           // walk: the folder it last found something in
+  looking: new Set(),  // walk: the folders it's waiting for
+  unread: 0,           // walk: folders that couldn't be read
+  run: 0,              // goes up when a listing starts or is cancelled, so an old one can't carry on
+  movedAt: 0,          // when anything last arrived from the drive
+  STALL_MS: 30000,     // nothing for this long: say the drive has stopped answering
+  OLD_STALL_MS: 300000, // the old folder window says nothing until it's done, so give it longer
+  // Folders that network drives and computers add for themselves (thumbnails, bins, snapshots).
+  // By name, not "anything starting with a dot": that would lose "...Baby One More Time".
+  SKIP_DIR: /^(\.(Trashes|Trash-\d+|Spotlight-V100|fseventsd|TemporaryItems|DocumentRevisions-V100|AppleDouble|AppleDB|AppleDesktop|snapshots?|zfs|recycle|streams|@__thumb)$|@eaDir$|@Recycle$|@Recently-Snapshot$|#recycle$|#snapshot$|\$RECYCLE\.BIN$|System Volume Information$|lost\+found$)/i,
   done: 0,
   total: 0,
   bound: false,
@@ -68,31 +80,173 @@ const MusicLibrary = {
       // Pressing Cancel in the folder window (newer browsers say so).
       input.addEventListener('cancel', () => { this.listing = false; Host.update(); });
       input.addEventListener('change', () => {
-        this.listing = false;
+        this.run++;
+        this.listing = this.walking = false;
         const all = Array.from(input.files || []);
         const files = all.filter(Tags.isAudio);
         input.value = '';
         Host.update();
         if (!files.length) { Dialog.alert(`No music files found there (${all.length.toLocaleString()} other files). Try a different folder.`); return; }
-        this.files = files;
-        this.readSet = new Set();
-        this.tracks = [];
-        this.findHits();
+        this.unread = 0;
+        this.use(files);
       });
     }
   },
 
+  use(files) {
+    this.files = files;
+    this.readSet = new Set();
+    this.tracks = [];
+    return this.findHits();
+  },
+
   get busy() { return this.listing || ['matching', 'reading', 'sampling'].includes(this.phase); },
 
-  /* Open the folder window and show a "listing" bar until the browser hands the files over. */
+  /* Has the drive gone quiet? */
+  stalled() {
+    if (!this.busy) return false;
+    const since = this.listing ? Math.max(this.movedAt, this.listingSince) : this.movedAt;
+    return Date.now() - since > (this.listing && !this.walking ? this.OLD_STALL_MS : this.STALL_MS);
+  },
+  moved() { this.movedAt = Date.now(); },
+
+  /* Keep the time and the "stopped answering" message up to date while we wait. */
+  tick() {
+    this.moved();
+    clearInterval(this.listingTick);
+    this.listingTick = setInterval(() => { if (!this.busy) clearInterval(this.listingTick); Host.update(); }, 1000);
+  },
+
+  /* The old way: open the browser's folder window and show a moving bar until it hands the
+     files over, all at once at the end. */
   choose(id) {
+    this.run++;
+    this.walking = false;
     this.listing = true;
     this.listingSince = Date.now();
-    clearInterval(this.listingTick);
-    // Keep the elapsed-time counter ticking while we wait.
-    this.listingTick = setInterval(() => { if (!this.listing) clearInterval(this.listingTick); Host.update(); }, 1000);
+    this.tick();
     document.getElementById(id).click();
     Host.update();
+  },
+
+  /* Chrome and Edge can let the game go through the folder itself (walk). It shows a real
+     count and notices if the drive stops answering. Christmas 2026: the old way sat there for
+     11 hours with nothing to say so. Other browsers use the old way. */
+  async chooseFolder() {
+    if (!window.showDirectoryPicker) { this.choose('musicFolder'); return; }
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ id: 'music', mode: 'read' });   // straight from the click: nothing may wait before it
+    } catch (e) {
+      if (e.name === 'AbortError') return;   // pressed Cancel
+      console.warn('Folder window failed', e);
+      Dialog.alert('The browser would not open that folder. Press “Try the old way” instead.');
+      return;
+    }
+    await this.walk(dir);
+  },
+
+  /* List every music file in a folder, several folders at a time. Only names are looked at:
+     a file is opened (open) when its details are wanted or it's played, since opening
+     thousands over a network would take far too long. */
+  async walk(root) {
+    const run = ++this.run;
+    this.listing = this.walking = true;
+    this.listingSince = Date.now();
+    this.found = [];
+    this.others = 0;
+    this.unread = 0;
+    this.where = root.name;
+    const looking = this.looking = new Set();
+    this.tick();
+    Host.update();
+    const queue = [{ dir: root, path: root.name }];
+    let active = 0;
+    await new Promise(resolve => {
+      const next = () => {
+        if (run !== this.run || (!queue.length && !active)) { resolve(); return; }
+        while (active < 8 && queue.length) { active++; look(queue.pop()).finally(() => { active--; next(); }); }
+      };
+      const look = async ({ dir, path }) => {
+        looking.add(path);
+        try {
+          for await (const h of dir.values()) {
+            if (run !== this.run) return;
+            this.moved();
+            this.where = path;
+            const full = `${path}/${h.name}`;
+            if (h.kind === 'directory') { if (!this.SKIP_DIR.test(h.name)) queue.push({ dir: h, path: full }); }
+            else if (Tags.isAudio(h)) this.found.push({ name: h.name, webkitRelativePath: full, handle: h });
+            else this.others++;
+            if (queue.length && active < 8) next();
+          }
+        } catch (e) {
+          if (run !== this.run) return;
+          console.warn('Folder could not be read', path, e);
+          this.moved();
+          this.unread++;
+        } finally { looking.delete(path); }
+      };
+      next();
+    });
+    if (run === this.run) await this.walked();
+  },
+
+  /* The listing is finished, or whoever's waiting chose to use what it had found. */
+  async walked() {
+    this.run++;
+    this.listing = this.walking = false;
+    const files = this.found;
+    this.found = [];
+    Host.update();
+    if (!files.length) {
+      Dialog.alert(this.unread ? 'That folder could not be read. Check you can open it in Finder / File Explorer, then try again.'
+        : `No music files found there (${this.others.toLocaleString()} other files). Try a different folder.`);
+      return;
+    }
+    await this.use(files);
+  },
+
+  cancel() {
+    this.run++;
+    this.listing = this.walking = false;
+    this.found = [];
+    Host.update();
+  },
+
+  /* Don't wait any longer: carry on with what there is. */
+  useFound() {
+    if (this.walking) this.walked();
+    else this.stopReading?.();
+  },
+
+  /* Wait for the workers reading song details, or for useFound: a read from a drive that has
+     stopped answering never comes back, and can't be cancelled. */
+  async readAll(n, worker) {
+    let stopped = false;
+    this.tick();
+    await Promise.race([
+      Promise.all(Array.from({ length: n }, () => worker(() => stopped))),
+      new Promise(res => { this.stopReading = res; }),
+    ]);
+    stopped = true;
+    this.stopReading = null;
+  },
+
+  /* The real file behind one that walk found (others are real files already). */
+  async open(f) { return f.handle ? f.handle.getFile() : f; },
+
+  /* A song's details, by its tags or else its folder and file names. */
+  async details(f) {
+    if (!f.handle) return Tags.read(f);
+    try {
+      const file = await f.handle.getFile();
+      Object.defineProperty(file, 'webkitRelativePath', { value: f.webkitRelativePath });   // or the folder names are lost
+      return { ...await Tags.read(file), file: f };
+    } catch (e) {
+      console.warn('Song could not be opened', f.name, e);
+      return { file: f, title: '', artist: '', album: '', year: null };
+    }
   },
 
   /* A song by an artist on the every-song list (data/hit-artists.js) that isn't on the hit list.
@@ -131,6 +285,7 @@ const MusicLibrary = {
     this.extraMap = new Map();
     this.hitTracks = []; // or a second folder shows the first one's count while it's scanned
     this.phase = 'matching';
+    this.moved();
     this.done = 0;
     this.total = this.files.length;
     Host.update();
@@ -157,10 +312,12 @@ const MusicLibrary = {
     this.total = pending.length;
     Host.update();
     let last = 0;
-    const worker = async () => {
-      while (pending.length) {
+    const worker = async stopped => {
+      while (pending.length && !stopped()) {
         const f = pending.pop();
-        const t = await Tags.read(f);
+        const t = await this.details(f);
+        if (stopped()) return;
+        this.moved();
         const hit = Hits.match(t.artist, t.title);
         if (hit) this.addHit(hit, f);
         else this.addExtra(f, t);
@@ -168,7 +325,7 @@ const MusicLibrary = {
         if (Date.now() - last > 400) { last = Date.now(); Host.update(); }
       }
     };
-    await Promise.all(Array.from({ length: 8 }, worker));
+    await this.readAll(8, worker);
     this.hitTracks = Array.from(this.hitMap.values()).map(e => {
       const good = e.files.filter(f => !ODD_VERSION_RE.test(f.webkitRelativePath || f.name));
       return { hit: e.hit, files: good.length ? good : e.files, artist: e.hit.artist, title: e.hit.title, year: e.hit.year };
@@ -192,17 +349,19 @@ const MusicLibrary = {
     this.total = pending.length;
     Host.update();
     let last = 0;
-    const worker = async () => {
-      while (pending.length) {
+    const worker = async stopped => {
+      while (pending.length && !stopped()) {
         const f = pending.pop();
         this.readSet.add(f);
-        const t = await Tags.read(f);
+        const t = await this.details(f);
+        if (stopped()) return;
+        this.moved();
         if (t.artist && t.title) this.tracks.push({ ...t, files: [f] });
         this.done++;
         if (Date.now() - last > 400) { last = Date.now(); Host.update(); }
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
+    await this.readAll(6, worker);
     this.phase = 'done';
     Host.update();
   },
@@ -398,7 +557,7 @@ class MusicGame {
     return new Promise(resolve => {
       const a = this.audio;
       if (this.url) URL.revokeObjectURL(this.url);
-      this.url = URL.createObjectURL(track.file);
+      let file;
       let settled = false;
       let giveUp;
       const stale = () => settled || this.dead || gen !== this.qGen;
@@ -407,7 +566,7 @@ class MusicGame {
         if (stale()) return done(false);
         const d = a.duration;
         if (!isFinite(d) || d < 45) return done(false); // skip interludes and jingles
-        const start = this.startAt === 'middle' ? Math.floor(d * 0.3) : this.ladder ? await this.soundStart(track.file) : 0;
+        const start = this.startAt === 'middle' ? Math.floor(d * 0.3) : this.ladder ? await this.soundStart(file) : 0;
         if (stale()) return done(false);
         this.clipStart = start;
         // The song is ready: count everyone in before its first bit (beta test).
@@ -428,11 +587,17 @@ class MusicGame {
         if (a.onerror === onError) a.onerror = null;
         resolve(ok);
       };
-      a.onerror = onError;
-      a.onloadedmetadata = onMeta;
-      a.src = this.url;
-      a.load();
+      const load = f => {
+        file = f;
+        this.url = URL.createObjectURL(file);
+        a.onerror = onError;
+        a.onloadedmetadata = onMeta;
+        a.src = this.url;
+        a.load();
+      };
       giveUp = setTimeout(() => done(false), 15000);
+      if (!track.file.handle) load(track.file);
+      else MusicLibrary.open(track.file).then(f => { if (stale()) done(false); else load(f); }).catch(onError);
     });
   }
 
@@ -638,9 +803,11 @@ class MusicGame {
   /* ------------------------- Actions ------------------------- */
   onAction(p, action, value) {
     if (this.phase === 'setup' && p.host) {
-      if (action === 'pickFolder') MusicLibrary.choose('musicFolder');
+      if (action === 'pickFolder') MusicLibrary.chooseFolder();
+      else if (action === 'pickFolderOld') MusicLibrary.choose('musicFolder');
       else if (action === 'pickFiles') MusicLibrary.choose('musicFiles');
-      else if (action === 'cancelListing') { MusicLibrary.listing = false; this.h.update(); }
+      else if (action === 'cancelListing') MusicLibrary.cancel();
+      else if (action === 'useFound') MusicLibrary.useFound();
       else if (action === 'style') { this.style = value; store.set('bdg-music-style', value); this.h.update(); }
       else if (action === 'firstClip') { this.firstClip = value; store.set('bdg-music-first', value); this.h.update(); }
       else if (action === 'scanMore') MusicLibrary.sample(400);
@@ -829,12 +996,35 @@ class MusicGame {
     let body;
     if (L.listing) {
       const secs = Math.floor((Date.now() - L.listingSince) / 1000);
-      body = `
+      const time = secs < 120 ? `${secs} seconds` : secs < 7200 ? `${Math.floor(secs / 60)} minutes` : `${Math.floor(secs / 3600)} hours`;
+      const stuck = L.stalled();
+      const n = L.found.length;
+      if (L.walking) body = `
+        <div class="box">
+          <div class="stage-title" style="font-size:1.5em">${stuck ? '⚠️ The music drive has stopped answering' : '📂 Looking through your music folder…'}</div>
+          ${stuck ? '' : '<div class="progress indeterminate"><div></div></div>'}
+          <p class="center"><b style="font-size:1.4em">${n.toLocaleString()}</b> song${n === 1 ? '' : 's'} found so far · ${time}</p>
+          <p class="center muted" style="overflow-wrap:anywhere">${stuck ? 'It stopped in' : 'Now in'}: ${esc((stuck && [...L.looking][0]) || L.where)}</p>
+          ${stuck ? '<p class="center">Check you can still open the drive in Finder / File Explorer. If it wakes up, this carries on by itself.</p>' : ''}
+          <div class="row" style="justify-content:center">
+            ${n ? `<button class="btn small ${stuck ? 'primary' : ''}" data-act="useFound">Use the ${n.toLocaleString()} found so far</button>` : ''}
+            ${stuck ? '<button class="btn small" data-act="pickFolderOld">Try the old way</button>' : ''}
+            <button class="btn small" data-act="cancelListing">Cancel</button></div>
+        </div>`;
+      else if (stuck) body = `
+        <div class="box">
+          <div class="stage-title" style="font-size:1.5em">⚠️ This looks stuck</div>
+          <p class="center">It has been ${time}. The browser should have handed over the list of songs by now.</p>
+          <p class="center">If the list does arrive, this carries on by itself. Otherwise close this tab, check you can open the drive in Finder / File Explorer, then open the game again.
+            ${window.showDirectoryPicker ? '' : 'Using Chrome or Edge on this laptop will help: there the game shows a count as it goes.'}</p>
+          <div class="row" style="justify-content:center"><button class="btn small" data-act="cancelListing">Cancel</button></div>
+        </div>`;
+      else body = `
         <div class="box">
           <div class="stage-title" style="font-size:1.5em">📂 Opening your music folder…</div>
           <div class="progress indeterminate"><div></div></div>
-          <p class="center">${secs >= 2 ? `${secs} seconds so far. ` : ''}The browser is listing every file in the folder before it hands them over.
-            On a network drive with a big collection this can take a few minutes. The bar keeps moving while it works.</p>
+          <p class="center">${secs >= 2 ? `${time} so far. ` : ''}The browser is listing every file in the folder before it hands them over.
+            On a network drive with a big collection this can take a few minutes. The bar only means it's waiting: it can't tell how far the browser has got.</p>
           <p class="center muted">If the browser asks whether to “upload” the files, press Upload: nothing leaves this laptop.
             Once the list arrives, a second bar shows the search for hits.</p>
           <div class="row" style="justify-content:center"><button class="btn small" data-act="cancelListing">Cancel</button></div>
@@ -852,6 +1042,7 @@ class MusicGame {
             <button class="btn primary" data-act="pickFolder" data-primary>📁 Choose a music folder</button>
             <button class="btn" data-act="pickFiles">🎵 …or pick some songs</button>
           </div>
+          ${window.showDirectoryPicker ? '<p class="muted">If the browser won\'t let you pick your folder: <button class="btn small" data-act="pickFolderOld">Try the old way</button></p>' : ''}
         </div>`;
     } else if (L.busy) {
       const label = {
@@ -865,6 +1056,8 @@ class MusicGame {
           <div class="progress"><div style="width:${L.total ? (100 * L.done) / L.total : 0}%"></div></div>
           <p class="center muted">${L.done.toLocaleString()} of ${L.total.toLocaleString()} · ${L.files.length.toLocaleString()} music files in the folder ·
             ${L.hitTracks.length || L.hitMap.size} hits found so far</p>
+          ${L.stalled() && L.stopReading ? `<p class="center">⚠️ The music drive has stopped answering. Check you can still open it in Finder / File Explorer, or carry on with what's been found.</p>
+          <div class="row" style="justify-content:center"><button class="btn small primary" data-act="useFound">Use what's been found</button></div>` : ''}
         </div>`;
     } else {
       const count = d => L.hitsInDecades([d]).length;
@@ -876,7 +1069,8 @@ class MusicGame {
         <div class="box">
           <p>Found <b>${L.hitTracks.length.toLocaleString()}</b> well-known hits from the 60s to the 2020s${L.hitTracks.some(t => t.extra) ? ` (${L.hitTracks.filter(t => t.extra).length.toLocaleString()} of them other songs by the Beatles, Motown and Stax artists)` : ''} among
             <b>${L.files.length.toLocaleString()}</b> music files.</p>
-          <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button></div>
+          ${L.unread ? `<p>⚠️ ${plural(L.unread, 'folder')} couldn't be read, so some songs may be missing. If the drive dropped out, choose the folder again.</p>` : ''}
+          <div class="row"><button class="btn small" data-act="pickFolder">📁 Choose a different folder</button>${window.showDirectoryPicker ? '<button class="btn small" data-act="pickFolderOld">Try the old way</button>' : ''}</div>
         </div>
         <div class="box tune-opts"><div>
           <div><b>Which songs?</b></div>
