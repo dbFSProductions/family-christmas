@@ -411,7 +411,7 @@ const speechStub = () => {
       me.easy = true;
       out.push([...Array(15)].every(() => { const q = g.draw('sport'); return q.easier && TRIVIA_EASY.sport.some(x => x[0] === q.q) && (!hard || Blind.canBuzz(q.opts[q.correct])); }));
       me.easy = false;
-      store.set('bdg-used-medium-sport', []);
+      for (const l of ['medium', 'easy']) store.set(triviaUsedKey('sport', l), []);   // the draws above may have used up the easy ones
       const mix = [...Array(20)].map(() => g.draw('sport')), med = q => TRIVIA_MEDIUM.sport.some(x => x[0] === q.q);
       out.push(mix.every(q => !q.easier && (med(q) || TRIVIA_EASY.sport.some(x => x[0] === q.q))) && mix.some(med) && !mix.every(med));
       me.easy = true;
@@ -422,6 +422,19 @@ const speechStub = () => {
     }
     return out.every(Boolean) ? true : out.join();
   }) === true, "Triv Purs: a 🌱 chooser's pick is an easier question (marked on the TV), anyone else's is medium and easy mixed, in both versions");
+  // One of the two used up: carry on with the other, rather than repeat.
+  check(await tv.evaluate(() => {
+    const keys = ['easy', 'medium'].map(l => triviaUsedKey('sport', l)), saved = keys.map(k => store.get(k, []));
+    const only = (used, other) => {
+      store.set(triviaUsedKey('sport', used), triviaBank('sport', used).all.map((_, i) => i));
+      store.set(triviaUsedKey('sport', other), []);
+      const rows = triviaBank('sport', other).all;
+      return [...Array(10)].every(() => rows.includes(triviaDraw('sport', 'medium').row));
+    };
+    const ok = only('easy', 'medium') && only('medium', 'easy');
+    keys.forEach((k, i) => store.set(k, saved[i]));
+    return ok;
+  }), 'with the easy questions used up, the mix carries on with medium ones, and the other way round');
   // Catch-up: everyone answers the same question, so it's the room's: after two questions
   // in a row that most people got wrong, easier ones, until two in a row most got right.
   check(await tv.evaluate(() => {
@@ -441,12 +454,12 @@ const speechStub = () => {
     round(few); round(few); out.push(level() === 'easy');  // two more: no lower than that
     round(most); out.push(level() === 'easy');     // one good one: still easy
     round(most); out.push(level() === 'medium');   // two good ones: back up
-    round(most); round(most); out.push(level() === 'medium');  // two more: still medium
-    round(most); out.push(level() === 'hard' && /🔥 harder/.test((g.phase = 'question', g.q = g.draw('geo'), g.renderHost())) && g.q.opts.length === 4); g.phase = 'pick';  // a third: hard
+    round(most); out.push(level() === 'medium');   // one more: still medium
+    round(most); out.push(level() === 'hard' && /🔥 harder/.test((g.phase = 'question', g.q = g.draw('geo'), g.renderHost())) && g.q.opts.length === 4); g.phase = 'pick';  // a second: hard
     round(few); out.push(level() === 'medium');    // one most got wrong: back to medium
     Host.endGame();
     return out.every(Boolean) ? true : out.join();
-  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down to easy, two that most got right back up, and three on medium bring a hard one');
+  }) === true, 'Triv Purs catch-up: two questions in a row that most got wrong take the next ones down to easy, two that most got right back up, and two more bring a hard one');
   // A 🌱 chooser: their own answers to the questions they pick move their level, from
   // easier up to medium (never the main questions), and back down.
   check(await tv.evaluate(() => {
