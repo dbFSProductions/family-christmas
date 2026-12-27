@@ -52,8 +52,8 @@ const Board3D = {
     renderer.domElement.addEventListener('webglcontextrestored', () => { this.shadowsDirty = true; if (this.state === 'lost') this.setState('ready'); });
 
     const scene = new T.Scene();
-    scene.background = new T.Color('#091728');
-    scene.fog = new T.Fog('#091728', 72, 155);
+    scene.background = new T.Color('#100926');
+    scene.fog = new T.Fog('#100926', 72, 155);
     const camera = new T.PerspectiveCamera(36, 16 / 9, 0.1, 300);
     Object.assign(this, { T, renderer, el, scene, camera, pieces: new Map(), tex: {}, twinkleMats: [] });
     this.reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -826,12 +826,12 @@ const Board3D = {
       bakePart(root, unitBox, stoneMat, [0.82, 3.4, -0.35], [0, 0, 0], [0.64, 0.12, 0.64], false, true);
       bakePart(root, unitBox, snowRoofMat, [0.82, 3.49, -0.35], [0, 0, 0], [0.66, 0.12, 0.66], false, true);
 
-      // Front door with wreath, brass knob, and snow-dusted porch lintel (+Z faces inward).
+      // Front door with golden Epiphany star medallion, brass knob, and snow-dusted porch lintel (+Z faces inward).
       bakePart(root, unitBox, woodTrimMat, [0, 0.7, 1.14], [0, 0, 0], [0.74, 1.02, 0.08], false, true);
       bakePart(root, unitBox, doorMat, [0, 0.68, 1.17], [0, 0, 0], [0.6, 0.92, 0.08], false, true);
       bakePart(root, unitBox, snowRoofMat, [0, 1.23, 1.21], [0, 0, 0], [0.86, 0.09, 0.2], false, true);
-      bakePart(root, wreathGeo, wreathMat, [0, 0.83, 1.24], [0, 0, 0], [1, 1, 1], false, false);
-      bakePart(root, unitSphere, berryMat, [0, 0.65, 1.29], [0, 0, 0], [0.055, 0.055, 0.055], false, false);
+      bakePart(root, wreathGeo, goldMat, [0, 0.83, 1.23], [0, 0, 0], [0.82, 0.82, 0.82], false, false);
+      bakePart(root, unitSphere, goldGlowMat, [0, 0.83, 1.25], [0, 0, 0], [0.09, 0.09, 0.06], false, false);
       bakePart(root, unitSphere, goldMat, [0.21, 0.66, 1.23], [0, 0, 0], [0.04, 0.04, 0.04], false, false);
 
       // Glowing mullioned windows on ALL 4 walls so bottom & side cottages glow warmly too.
@@ -873,7 +873,7 @@ const Board3D = {
       addPlatedCake(cx, cz, -ca + 0.55, c.color);
     });
 
-    // The Market Square: gold-rimmed star-inlaid cobblestone plaza & festive centrepiece tree.
+    // The Market Square: gold-rimmed star-inlaid cobblestone plaza & Three Kings Crown monument.
     const hubTopMat = new T.MeshStandardMaterial({ map: this.hubPlazaTex(), roughness: 0.5 });
     const hubCyl = new T.Mesh(new T.CylinderGeometry(HUB, HUB + 0.14, 0.34, 48), [goldMat, hubTopMat, stoneMat]);
     hubCyl.position.set(0, 0.17, 0);
@@ -882,59 +882,91 @@ const Board3D = {
     const hubRim = this.add(new T.TorusGeometry(HUB - 0.04, 0.08, 8, 48), goldMat, [0, 0.34, 0], false);
     hubRim.rotation.x = Math.PI / 2;
 
-    // Centre Christmas tree: trunk, 4 lush snow-dusted tiers, spiral golden lights, glossy ornaments, star, presents.
+    // Three Kings Centrepiece: stepped royal pedestal, jewelled golden Crown, radiant 8-pointed Star of Bethlehem, and the Three Gifts of the Magi.
+    const royalPurpleMat = this.std('#47207a', { roughness: 0.52, metalness: 0.12 });
+    const royalVelvetMat = this.std('#a6142c', { roughness: 0.62, metalness: 0.06 });
+    const royalMarbleMat = this.std('#e8dfcf', { roughness: 0.45, metalness: 0.06 });
+    const rubyMat = this.std('#e52244', { roughness: 0.14, metalness: 0.25, emissive: '#a00c26', emissiveIntensity: 0.42 });
+    const sapphireMat = this.std('#1d72f0', { roughness: 0.14, metalness: 0.25, emissive: '#0c3da0', emissiveIntensity: 0.42 });
+    const emeraldMat = this.std('#1eb864', { roughness: 0.14, metalness: 0.25, emissive: '#0c6b36', emissiveIntensity: 0.42 });
+    const crownBandGeo = new T.CylinderGeometry(0.79, 0.72, 0.42, 24);
+    const crownRimGeo = new T.TorusGeometry(0.75, 0.085, 8, 28);
+    crownRimGeo.rotateX(Math.PI / 2);
+    const pedTrimGeo = new T.TorusGeometry(0.84, 0.055, 8, 28);
+    pedTrimGeo.rotateX(Math.PI / 2);
+
     const centerRoot = new T.Object3D();
-    bakePart(centerRoot, glowDiskGeo, glowDecalMat, [0, 0.355, 0], [0, 0, 0], [1.45, 1, 1.45], false, false);
-    bakePart(centerRoot, unitCyl, trunkMat, [0, 0.62, 0], [0, 0, 0], [0.24, 0.62, 0.24]);
-    const bigTiers = [
-      { r: 1.38, h: 1.35, y: 1.3 },
-      { r: 1.12, h: 1.18, y: 1.98 },
-      { r: 0.84, h: 1.02, y: 2.6 },
-      { r: 0.54, h: 0.86, y: 3.16 },
-    ];
-    bigTiers.forEach((t, idx) => {
-      bakePart(centerRoot, unitCone, idx % 2 ? pineDarkMat : pineMat, [0, t.y, 0], [0, idx * 0.35, 0], [t.r, t.h, t.r]);
-    });
-    // Spiral golden fairy lights hugging the tree silhouette.
-    for (let i = 0; i < 32; i++) {
-      const t = i / 31;
-      const ang = t * Math.PI * 6.5;
-      const y = 0.88 + t * 2.48;
-      const rad = 1.28 * (1 - t * 0.78);
-      bakePart(centerRoot, eaveBulbGeo, fairyMat, [Math.cos(ang) * rad, y, Math.sin(ang) * rad], [0, 0, 0], [1.25, 1.25, 1.25], false, false);
+    bakePart(centerRoot, glowDiskGeo, glowDecalMat, [0, 0.355, 0], [0, 0, 0], [1.55, 1, 1.55], false, false);
+    // Stepped royal pedestal (max radius 0.94, clear of pieces standing at 2.05).
+    bakePart(centerRoot, unitCyl, royalPurpleMat, [0, 0.52, 0], [0, 0, 0], [0.94, 0.36, 0.94]);
+    bakePart(centerRoot, pedTrimGeo, goldMat, [0, 0.7, 0], [0, 0, 0], [1.08, 1, 1.08], false, true);
+    bakePart(centerRoot, unitCyl, royalMarbleMat, [0, 0.92, 0], [0, 0, 0], [0.76, 0.44, 0.76]);
+    bakePart(centerRoot, pedTrimGeo, goldMat, [0, 1.14, 0], [0, 0, 0], [0.94, 1, 0.94], false, true);
+
+    // Grand Royal Crown: crimson velvet cushion inside a gleaming jewelled golden circlet.
+    bakePart(centerRoot, crownBandGeo, goldMat, [0, 1.38, 0], [0, 0, 0], [1, 1, 1]);
+    bakePart(centerRoot, crownRimGeo, goldMat, [0, 1.18, 0], [0, 0, 0], [1, 1, 1]);
+    bakePart(centerRoot, crownRimGeo, goldMat, [0, 1.58, 0], [0, 0, 0], [1.06, 0.8, 1.06]);
+    bakePart(centerRoot, unitSphere, royalVelvetMat, [0, 1.62, 0], [0, 0, 0], [0.72, 0.52, 0.72]);
+    // 8 royal crown points with pearl tips and alternating Ruby / Sapphire / Emerald jewels.
+    const gemMats = [rubyMat, sapphireMat, emeraldMat];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const tall = i % 2 === 0;
+      const rx = Math.cos(ang) * 0.77, rz = Math.sin(ang) * 0.77;
+      const ph = tall ? 0.62 : 0.44;
+      bakePart(centerRoot, unitCone, goldMat, [rx, 1.56 + ph / 2, rz], [0, ang, 0], [tall ? 0.17 : 0.13, ph, tall ? 0.17 : 0.13]);
+      bakePart(centerRoot, unitSphere, goldGlowMat, [rx, 1.56 + ph + 0.04, rz], [0, 0, 0], [tall ? 0.085 : 0.065, tall ? 0.085 : 0.065, tall ? 0.085 : 0.065], false, false);
+      bakePart(centerRoot, unitSphere, gemMats[i % 3], [Math.cos(ang) * 0.81, 1.38, Math.sin(ang) * 0.81], [0, 0, 0], [0.095, 0.115, 0.075], false, false);
     }
-    // 12 shiny category-coloured baubles.
+    // Golden royal finial orb and slender spire rising to the Star of Bethlehem.
+    bakePart(centerRoot, unitSphere, goldMat, [0, 2.22, 0], [0, 0, 0], [0.22, 0.22, 0.22]);
+    bakePart(centerRoot, unitCyl, goldMat, [0, 2.55, 0], [0, 0, 0], [0.055, 0.52, 0.055], false, false);
+    // Ring of warm twinkling starlight bulbs around the pedestal ledge.
     for (let i = 0; i < 12; i++) {
-      const c = TRIVIA_CATEGORIES[i % 6];
-      const ang = i * 2.1;
-      const y = 1.05 + (i % 3) * 0.68 + (i > 5 ? 0.22 : 0);
-      const rad = Math.max(0.38, 1.25 - (y - 0.85) * 0.34);
-      const orbMat = this.std(c.color, { roughness: 0.16, metalness: 0.35, emissive: c.color, emissiveIntensity: 0.35 });
-      bakePart(centerRoot, unitSphere, orbMat, [Math.cos(ang) * rad, y, Math.sin(ang) * rad], [0, 0, 0], [0.135, 0.135, 0.135], false, false);
+      const ang = (i / 12) * Math.PI * 2;
+      bakePart(centerRoot, eaveBulbGeo, fairyMat, [Math.cos(ang) * 0.9, 0.73, Math.sin(ang) * 0.9], [0, 0, 0], [1.2, 1.2, 1.2], false, false);
     }
-    // Glowing beveled 3D gold star topper.
+
+    // Radiant beveled 8-pointed golden Star of Bethlehem gently turning above the crown.
     const starShape = new T.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.22 : 0.52;
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 ? 0.22 : (i % 4 === 0 ? 0.66 : 0.44);
       starShape[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
     }
     const starGeo = new T.ExtrudeGeometry(starShape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 });
     starGeo.translate(0, 0, -0.07);
-    this.star = this.add(starGeo, goldGlowMat, [0, 3.84, 0], false);
-    // Wrapped Christmas presents tucked cleanly around the tree trunk (radius <= 1.2, clear of pieces at 2.05).
-    const giftColors = ['#d9383a', '#2e86de', '#9b59b6', '#2ecc71', '#f39c12', '#e84393'];
-    giftColors.forEach((col, i) => {
-      const a = (i / 6) * Math.PI * 2 + 0.32;
-      const rr = 0.82 + (i % 2) * 0.24;
-      const w = 0.34 + (i % 3) * 0.05, h = 0.28 + ((i + 1) % 2) * 0.1, d = 0.32 + (i % 2) * 0.06;
-      const gMat = this.std(col, { roughness: 0.42 });
-      const ribMat = i % 2 ? goldMat : snowRoofMat;
+    this.star = this.add(starGeo, goldGlowMat, [0, 3.42, 0], false);
+
+    // The Three Gifts of the Magi arranged cleanly around the pedestal (radius 1.0, clear of pieces at 2.05).
+    const gifts = [
+      { ang: 0.45, mat: emeraldMat, trim: goldMat, kind: 'chest' },   // Gold treasure chest
+      { ang: 2.54, mat: sapphireMat, trim: goldMat, kind: 'urn' },    // Frankincense royal censer
+      { ang: 4.64, mat: royalPurpleMat, trim: goldMat, kind: 'box' }, // Myrrh jewelled casket
+    ];
+    gifts.forEach(gf => {
       const pr = new T.Object3D();
-      pr.position.set(Math.cos(a) * rr, 0.34, Math.sin(a) * rr);
-      pr.rotation.y = a + 0.4;
-      bakePart(pr, unitBox, gMat, [0, h / 2, 0], [0, 0, 0], [w, h, d], false, true);
-      bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [w + 0.025, h + 0.025, 0.07], false, false);
-      bakePart(pr, unitBox, ribMat, [0, h / 2, 0], [0, 0, 0], [0.07, h + 0.025, d + 0.025], false, false);
+      pr.position.set(Math.cos(gf.ang) * 1.02, 0.34, Math.sin(gf.ang) * 1.02);
+      pr.rotation.y = -gf.ang + Math.PI / 2;
+      pr.scale.setScalar(0.84);
+      if (gf.kind === 'chest') {
+        bakePart(pr, unitBox, gf.mat, [0, 0.16, 0], [0, 0, 0], [0.46, 0.28, 0.34], false, true);
+        bakePart(pr, unitCyl, gf.mat, [0, 0.31, 0], [0, 0, Math.PI / 2], [0.16, 0.46, 0.16], false, true);
+        bakePart(pr, unitBox, gf.trim, [0, 0.22, 0], [0, 0, 0], [0.49, 0.06, 0.37], false, false);
+        bakePart(pr, unitBox, gf.trim, [-0.14, 0.22, 0], [0, 0, 0], [0.06, 0.36, 0.37], false, false);
+        bakePart(pr, unitBox, gf.trim, [0.14, 0.22, 0], [0, 0, 0], [0.06, 0.36, 0.37], false, false);
+      } else if (gf.kind === 'urn') {
+        bakePart(pr, unitCyl, gf.trim, [0, 0.06, 0], [0, 0, 0], [0.18, 0.12, 0.18], false, true);
+        bakePart(pr, unitSphere, gf.mat, [0, 0.24, 0], [0, 0, 0], [0.22, 0.2, 0.22], false, true);
+        bakePart(pr, unitCyl, gf.trim, [0, 0.41, 0], [0, 0, 0], [0.14, 0.1, 0.14], false, false);
+        bakePart(pr, unitCone, gf.trim, [0, 0.54, 0], [0, 0, 0], [0.14, 0.2, 0.14], false, false);
+      } else {
+        bakePart(pr, unitBox, gf.mat, [0, 0.16, 0], [0, 0, 0], [0.42, 0.32, 0.38], false, true);
+        bakePart(pr, unitBox, gf.trim, [0, 0.16, 0], [0, 0, 0], [0.45, 0.34, 0.07], false, false);
+        bakePart(pr, unitBox, gf.trim, [0, 0.16, 0], [0, 0, 0], [0.07, 0.34, 0.41], false, false);
+        bakePart(pr, unitSphere, rubyMat, [0, 0.36, 0], [0, 0, 0], [0.08, 0.08, 0.08], false, false);
+      }
     });
 
     // Evenly balanced village greenery, Victorian lampposts, and snowmen across all 6 wedges.
@@ -983,9 +1015,9 @@ const Board3D = {
     // Flush all static scenery batches into single draw calls per material, then free template geometries.
     batch.flush(scene);
     [unitBox, unitCyl, unitCone, pineCone, unitSphere, unitPlane, wreathGeo, eaveBulbGeo, roofBaseGeo, roofTrimGeo,
-      glowDiskGeo, wBottom, wJam, wTop, wIcing, plateRimGeo].forEach(g => g.dispose());
+      glowDiskGeo, wBottom, wJam, wTop, wIcing, plateRimGeo, crownBandGeo, crownRimGeo, pedTrimGeo].forEach(g => g.dispose());
 
-    // Background winter stars in the deep midnight sky.
+    // Background golden Epiphany stars in the royal midnight sky.
     const starPos = [];
     for (let i = 0; i < 240; i++) {
       const a = rnd() * Math.PI * 2, r = 24 + rnd() * 52;
@@ -993,7 +1025,7 @@ const Board3D = {
     }
     const sg = new T.BufferGeometry();
     sg.setAttribute('position', new T.Float32BufferAttribute(starPos, 3));
-    scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#d8ebff', size: 0.24, transparent: true, opacity: 0.72 })));
+    scene.add(new T.Points(sg, new T.PointsMaterial({ color: '#ffeab8', size: 0.26, transparent: true, opacity: 0.8 })));
 
     // Falling snow.
     const pos = [];

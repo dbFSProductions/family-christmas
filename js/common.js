@@ -58,16 +58,16 @@ const ANSWER_STYLES = [
   { color: '#ad1457', text: '#fff', sym: '♣', letter: 'H', name: 'Pink' },
 ];
 
-/* Player tokens (like board game pieces). */
+/* Player tokens (Three Kings board game pieces: Melchor, Gaspar, Baltasar, Camel, Star, Treasure Chest, Roscón, Lantern). */
 const TOKENS = [
-  { emoji: '🎅', color: '#e53935' },
-  { emoji: '⛄', color: '#29b6f6' },
-  { emoji: '🦌', color: '#8d6e63' },
-  { emoji: '🎄', color: '#43a047' },
+  { emoji: '👑', color: '#d9383a' },
+  { emoji: '🤴', color: '#1e88e5' },
+  { emoji: '👳', color: '#8e24aa' },
+  { emoji: '🐪', color: '#d9822b' },
   { emoji: '⭐', color: '#fbc02d' },
-  { emoji: '🔔', color: '#ff7043' },
-  { emoji: '🎁', color: '#ab47bc' },
-  { emoji: '🍪', color: '#c08552' },
+  { emoji: '🎁', color: '#2e9e5b' },
+  { emoji: '🍩', color: '#e65100' },
+  { emoji: '🪔', color: '#00acc1' },
 ];
 
 function tokenHtml(p) {
@@ -315,7 +315,7 @@ const InstallHelp = {
         <li>Open this page in <b>Safari</b>. (In another app, use its “Open in Safari” option first.)</li>
         <li>Tap the <b>Share</b> button <span class="kbd">⬆︎</span>: at the bottom of the screen on an iPhone, at the top on an iPad. If you can't see it, tap <span class="kbd">⋯</span> first.</li>
         <li>Scroll down and tap <b>Add to Home Screen</b> <span class="kbd">⊞</span>.</li>
-        <li>Tap <b>Add</b>. A 🎄 <b>Games</b> icon appears on your Home Screen.</li>
+        <li>Tap <b>Add</b>. A 👑 <b>Games</b> icon appears on your Home Screen.</li>
         <li>Close Safari and open the game from the new icon. Type your name and the TV's code once more: the app doesn't share Safari's memory.</li>
       </ol>`;
     const android = `
@@ -324,7 +324,7 @@ const InstallHelp = {
         <li>Open this page in <b>Chrome</b>.</li>
         <li>Tap the <b>⋮</b> menu at the top right.</li>
         <li>Tap <b>Add to Home screen</b> (some phones say <b>Install app</b>), then <b>Add</b> or <b>Install</b>.</li>
-        <li>Open the game from the new 🎄 <b>Games</b> icon.</li>
+        <li>Open the game from the new 👑 <b>Games</b> icon.</li>
       </ol>`;
     const d = this.device();
     return `

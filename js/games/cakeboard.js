@@ -614,7 +614,7 @@ const BoardFlat = {
         <text x="${x}" y="${z}" font-size="1.1" text-anchor="middle" dominant-baseline="central">${c.icon}</text>`;
     });
     for (const s of Object.values(sq)) if (s.kind !== 'hub') out += this.tile(s, s.kind === 'cake' ? 1.95 : 1.5);
-    out += `<circle r="${CAKE.HUB}" fill="#ffd166" stroke="#e0a800" stroke-width=".2"/><text y=".1" font-size="2.4" text-anchor="middle" dominant-baseline="central">🎄</text>`;
+    out += `<circle r="${CAKE.HUB}" fill="#ffd166" stroke="#b87d14" stroke-width=".22"/><text y=".1" font-size="2.4" text-anchor="middle" dominant-baseline="central">👑</text>`;
     // Where the roll can go.
     for (const m of st.markers) {
       const s = sq[m.node];

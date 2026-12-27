@@ -28,6 +28,7 @@ function settingsChoice(selected) {
 function lobbyIcon(name) {
   const paths = {
     tree: 'M12 2 6 9h3l-5 6h4l-5 5h18l-5-5h4l-5-6h3zM12 20v3',
+    crown: 'M3 18h18l-1.5-10-4.5 4.5L12 5l-3 7.5L4.5 8zm0 3h18',
     star: 'm12 2 3.1 6.4 7 1-5 4.9 1.2 7-6.3-3.4-6.3 3.4 1.2-7-5-4.9 7-1z',
     gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 2l-4-4H9l-4 4q-3 2-3-2l1-6q1-5 4-5zM6 11h4m-2-2v4m7-1h.1m2.5-2h.1M12 6V3h3',
     phone: 'M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1zM10 5h4m-3 14h2',
@@ -403,7 +404,7 @@ const Host = {
   lobbyView() {
     return {
       kind: 'lobby',
-      title: '🎄 Choose a game',
+      title: '👑 Choose a game',
       prompt: "You're in! Pick a game — or wait for someone else to choose one",
       action: 'startGame',
       install: true,
@@ -443,7 +444,7 @@ const Host = {
         case 'menu':
           if (this.game && !this.game.over && !(this.game instanceof RulesCard) && !(await Dialog.confirm('Stop this game and go back to the menu?', 'Stop the game'))) return;
           this.endGame(); return;
-        case 'testVoice': Speech.say('Hello! This is how I will read the questions. Merry Christmas!', { force: true }); return;
+        case 'testVoice': Speech.say('Hello! This is how I will read the questions. Happy Three Kings!', { force: true }); return;
         case 'voiceStep': this.stepVoice(+val); return;
         case 'engine':
           Speech.setEngine(val);
@@ -621,7 +622,7 @@ const Host = {
 
   /* ◀ ▶ next to the voice list: move to the next voice and hear it straight away. */
   stepVoice(dir) {
-    const sample = 'Hello! Which famous river flows through London? Merry Christmas!';
+    const sample = 'Hello! Which famous river flows through London? Happy Three Kings!';
     if (Speech.engine === 'azure' && AzureVoice.voices.length) {
       const list = AzureVoice.voices, i = list.findIndex(v => v.name === AzureVoice.settings.voice);
       AzureVoice.setVoice(list[(i + dir + list.length) % list.length].name);
@@ -716,7 +717,7 @@ const Host = {
       ? `${this.game.headerHtml?.() || ''}<div class="joininfo">Join: <b>${esc(this.code)}</b></div>`
       : '';
     return `
-      <div class="brand">${this.game ? '🎄' : lobbyIcon('tree')}${this.game?.headerHtml ? '' : ' ' + esc(familyTitle())}</div>
+      <div class="brand">${this.game ? '👑' : lobbyIcon('crown')}${this.game?.headerHtml ? '' : ' ' + esc(familyTitle())}</div>
       ${joinBits}
       <div class="tools">
         <span class="status-pill ${ok ? 'ok' : ''}">${esc(statusText)}${LOCAL_MODE ? ' (local test)' : ''}</span>
