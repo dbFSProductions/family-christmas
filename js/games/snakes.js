@@ -1,8 +1,8 @@
 /*
  * Snakes & Questions — a board game on the TV, played with dice on the phones.
  *
- * Each player has 2 pieces, which both start on square 1. On your turn you tap Roll
- * on your phone, then choose which piece to move. The finish (square 50) needs an exact roll: any extra bounces you back.
+ * Quick game: each player has 1 piece. Full game: 2. They start on square 1. On your turn
+ * you tap Roll on your phone; with 2 pieces, you then choose which to move. The finish (square 50) needs an exact roll: any extra bounces you back.
  *
  * Squares:
  *  - question (the six Triv Purs categories): the OTHER players' phones show the
@@ -18,7 +18,7 @@
  * A safe square with 2 pieces on it is full: you can't move there.
  * On a question square that only happens if you answer correctly.
  * Full game: the first player with both pieces at the finish wins.
- * Quick game: the first to get either piece to the finish wins.
+ * Quick game: the first to get their piece to the finish wins.
  * The winning move has a final question: the other players choose its category (the
  * first to tap one decides). Right: you win. Wrong: the piece goes back where it came from.
  * (In a full game, the first piece home needs no question: only the one that would win.)
@@ -50,11 +50,11 @@ function snakesCell(n) {
 
 class SnakesGame {
   constructor(host, need = 2) {
-    this.need = need;   // pieces at the finish to win: 1 (quick) or 2 (full)
+    this.need = need;   // pieces each, all needed at the finish to win: 1 (quick) or 2 (full)
     this.h = host;
     this.title = need === 1 ? 'Snakes & Questions — quick' : 'Snakes & Questions';
     this.easyQuestions = true;   // players with 🌱 easier questions get the easier bank (see draw)
-    this.pieces = {};    // pid -> [pos, pos]; 1 = start, 50 = finished
+    this.pieces = {};    // pid -> [pos] (quick) or [pos, pos] (full); 1 = start, 50 = finished
     this.phase = 'intro';
     this.dice = null;
     this.moves = [];
@@ -69,7 +69,7 @@ class SnakesGame {
     Dice3D.load();       // fetch Three.js for the TV's 3D dice (each phone loads its own)
     // If the TV loses (or gets back) its 3D, switch between it and the flat dice.
     Dice3D.onState = () => { if (this.h.game === this) this.h.update(); };
-    Speech.say(`Snakes and Questions! Roll the dice on your phone and move one of your two pieces. Land on someone and they go back to the start. ${need === 1 ? 'The first piece to reach the finish wins' : 'Get both pieces to the finish to win'}, if you can answer a final question chosen by everyone else.`, { finish: true });
+    Speech.say(`Snakes and Questions! Roll the dice on your phone ${need === 1 ? 'to move your piece' : 'and move one of your two pieces'}. Land on someone and they go back to the start. ${need === 1 ? 'The first to reach the finish wins' : 'Get both pieces to the finish to win'}, if you can answer a final question chosen by everyone else.`, { finish: true });
     // The first turn waits for the introduction to finish (see the board game).
     this.timer = Speech.afterSpeech(() => { if (this.h.game === this) this.startTurn(this.h.activePlayers()[0]?.pid); },
       { min: Speech.mode === 'off' ? 600 : 4000, max: 45000 });
@@ -77,7 +77,7 @@ class SnakesGame {
 
   destroy() { clearTimeout(this.timer); clearInterval(this.timer); clearInterval(this.dieTimer); Dice3D.stop(); Dice3D.onState = null; }
 
-  P(pid) { return this.pieces[pid] || (this.pieces[pid] = [1, 1]); }
+  P(pid) { return this.pieces[pid] || (this.pieces[pid] = Array(this.need).fill(1)); }
   name(pid) { return this.h.player(pid)?.name || 'Someone'; }
   sq(n) { return SNAKES_BOARD[n]; }
   cat(id) { return TRIVIA_CATEGORIES.find(c => c.id === id); }
@@ -137,7 +137,7 @@ class SnakesGame {
   }
 
   afterRoll() {
-    this.moves = [0, 1].map(i => this.planMove(this.turnPid, i, this.dice));
+    this.moves = this.P(this.turnPid).map((_, i) => this.planMove(this.turnPid, i, this.dice));
     const ok = this.moves.filter(m => m.ok);
     const who = this.name(this.turnPid);
     if (!ok.length) {
@@ -321,21 +321,9 @@ class SnakesGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering (Catchup): two wrong in a row and it
-     goes down a level, two right and back up one. A 🌱 young player starts on the easier
-     questions and can climb as far as medium. */
-  draw(catId, easy = false) {   // easy: true, false, or a level ('main', 'medium', 'easy')
-    const { all, key, level } = triviaBank(catId, easy);
-    let used = store.get(key, []);
-    // Read out with no options, "Which of these…" questions can't be answered.
-    const ok = i => !Blind.needsChoices(all[i][0]);
-    let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
-    if (!avail.length) { used = []; avail = all.map((_, i) => i).filter(ok); }
-    const i = pickRandom(avail);
-    used.push(i);
-    store.set(key, used);
-    return { cat: catId, q: all[i][0], answer: all[i][1], level, easier: level !== 'main' };
-  }
+  /* The questions follow the player answering: see Catchup, and FourAnswers for the ones
+     that show four answers on the phones. */
+  draw(catId, want = 'medium') { return FourAnswers.draw(catId, want); }
 
   ask(catId) {
     this.q = this.draw(catId, Catchup.level(this, this.turnPid, !!this.h.player(this.turnPid)?.easy));
@@ -344,7 +332,7 @@ class SnakesGame {
     const c = this.cat(catId), who = this.name(this.turnPid);
     this.msg = '';
     // The TV reads the question; the others have it (and the answer) on their phones.
-    Speech.say(Speech.readsQuestions() ? `${c.name} question for ${who}! ${this.q.q}` : `${c.name} question for ${who}!`);
+    Speech.say(Speech.readsQuestions() ? `${c.name} question for ${who}! ${FourAnswers.spoken(this.q)}` : `${c.name} question for ${who}!`);
     this.h.update();
   }
 
@@ -414,7 +402,7 @@ class SnakesGame {
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
     else if (action === 'undoJudge' && (p.host || p.pid !== this.turnPid)) Judging.undo(this);
     else if (action === 'skip' && p.host && (this.phase === 'roll' || this.phase === 'choose')) this.nextTurn();
-    else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(`${this.q.q}`, { force: true });
+    else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(FourAnswers.spoken(this.q), { force: true });
   }
 
   onPlayersChanged() {
@@ -458,7 +446,7 @@ class SnakesGame {
     const turn = pid === this.turnPid && this.phase !== 'over';
     const moving = turn && this.move && this.move.i === i && ['moving', 'slide'].includes(this.phase);
     // A counter standing on the board: its shadow, and the token itself, which lifts off when it jumps.
-    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" title="${esc(p.name)} ${i + 1}"><span class="sl-shadow"></span><span class="sl-token sl-token-art" style="--tok-col:${t.color}"><img class="sl-tok-art" src="icons/lobby/player-${idx}.webp" alt="${t.emoji}"><b>${i + 1}</b></span></span>`;
+    return `<span class="sl-piece ${turn ? 'turn' : ''} ${moving ? 'moving' : ''} ${extra}" data-p="${esc(pid)}-${i}" title="${esc(p.name)}${this.need > 1 ? ` ${i + 1}` : ''}"><span class="sl-shadow"></span><span class="sl-token sl-token-art" style="--tok-col:${t.color}"><img class="sl-tok-art" src="icons/lobby/player-${idx}.webp" alt="${t.emoji}">${this.need > 1 ? `<b>${i + 1}</b>` : ''}</span></span>`;
   }
 
   tileSvg(type) {
@@ -571,7 +559,7 @@ class SnakesGame {
     }
     const marks = {};
     if (this.phase === 'choose') {
-      for (const m of this.moves) if (m.ok) (marks[m.to] = marks[m.to] || []).push(m.i + 1);
+      for (const m of this.moves) if (m.ok) (marks[m.to] = marks[m.to] || []).push(this.need > 1 ? m.i + 1 : '▼');
     }
     const cells = new Set([...Object.keys(at), ...Object.keys(marks)].map(Number));
     return [...cells].map(n => {
@@ -607,7 +595,7 @@ class SnakesGame {
       btns = TRIVIA_CATEGORIES.map(c => `<button class="btn small" data-act="finalCat" data-val="${c.id}" title="${esc(c.name)}">${c.icon}</button>`).join('');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${this.q.final ? '🏁 Final ' : ''}${c.icon} ${esc(c.name)} question${this.q.easier ? ' · 🌱 easier' : ''}: answer out loud!`;
+      text = `${this.q.final ? '🏁 Final ' : ''}${c.icon} ${esc(c.name)} question${Catchup.tag(this.q)}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
       if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
@@ -754,8 +742,10 @@ class SnakesGame {
   }
 
   whereText(pid) {
+    const at = pos => (pos === SNAKES_END ? 'finished 🏁' : `square ${pos}`);
     const ps = this.P(pid);
-    return ps.map((pos, i) => `Piece ${i + 1}: ${pos === SNAKES_END ? 'finished 🏁' : `square ${pos}`}`).join(' · ');
+    if (ps.length === 1) return at(ps[0]);
+    return ps.map((pos, i) => `Piece ${i + 1}: ${at(pos)}`).join(' · ');
   }
 
   viewFor(p) { return { ...this.phoneView(p), dice3d: this.dice3dFor(p) }; }
@@ -765,7 +755,7 @@ class SnakesGame {
     const who = this.name(this.turnPid);
     const where = this.whereText(p.pid);
     if (this.phase === 'intro') return { kind: 'message', emoji: '🐍', head: 'Snakes & Questions', text: 'Get ready to roll…' };
-    if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First piece to the finish wins.' : 'Both pieces at the finish wins.');
+    if (this.phase === 'over') return this.h.overView(this.winners, p, this.need === 1 ? 'First to the finish wins.' : 'Both pieces at the finish wins.');
     if (this.phase === 'finalpick') {
       if (me) return { kind: 'message', emoji: '🏁', head: 'You reached the finish!', text: 'To win, answer one last question. The others are choosing the category…' };
       return {
@@ -779,14 +769,14 @@ class SnakesGame {
       if (this.judging) return Judging.phoneView(this, p, c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
-        return { kind: 'message', emoji: c.icon, head: `${this.q.final ? 'Final ' : ''}${c.name} question${this.q.easier ? ' 🌱' : ''}!`, html: true,
-          text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
+        return { kind: 'message', emoji: c.icon, head: `${this.q.final ? 'Final ' : ''}${c.name} question${Catchup.mark(this.q)}!`, html: true,
+          text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.html(this.q)}${tvReads
             ? 'Listen to the TV read the question, then say your answer out loud. The others will say if you\'re right.'
             : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.'}` };
       }
       return {
-        kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read this out to ${who}:`, html: true,
-        text: `<div class="sl-pq">${esc(this.q.q)}</div><div class="sl-pa">Answer: <b>${esc(this.q.answer)}</b></div>${tvReads
+        kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read ${this.q.opts ? 'it all' : 'this'} out to ${who}:`, html: true,
+        text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.answerHtml(this.q)}${this.q.opts ? '' : tvReads   // no room for this as well as four answers
           ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
           : `Then press whether ${esc(who)} got it right.`}`,
         buttons: [{ label: '✅ Correct', action: 'judge', value: 'right', style: 'good' }, { label: '❌ Wrong', action: 'judge', value: 'wrong', style: 'bad' }],
@@ -814,12 +804,12 @@ class SnakesGame {
           kind: 'choice', title: '💥 Who goes back to the start?', prompt: `You landed on square ${this.P(p.pid)[this.move.i]}. Choose one:`, layout: 'list', action: 'bump',
           options: this.pending.victims.map((v, k) => {
             const vp = this.h.player(v.pid), t = TOKENS[(vp?.token || 0) % TOKENS.length];
-            return { value: k, label: `${this.name(v.pid)}`, sym: t.emoji, color: t.color, note: `their piece ${v.i + 1}` };
+            return { value: k, label: `${this.name(v.pid)}`, sym: t.emoji, color: t.color, note: this.need > 1 ? `their piece ${v.i + 1}` : `on square ${this.P(v.pid)[v.i]}` };
           }),
         };
       }
       const mine = this.pending.victims.some(v => v.pid === p.pid);
-      return { kind: 'message', emoji: '💥', head: `${who} is choosing…`, text: mine ? 'One of your pieces might be going back to the start!' : 'Who goes back to the start?' };
+      return { kind: 'message', emoji: '💥', head: `${who} is choosing…`, text: mine ? `${this.need > 1 ? 'One of your pieces' : 'You'} might be going back to the start!` : 'Who goes back to the start?' };
     }
     const head = me ? '' : this.turnPid ? `${who}'s turn` : 'Waiting…';
     let text = this.msg || '';

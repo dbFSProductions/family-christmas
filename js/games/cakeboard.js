@@ -283,34 +283,22 @@ class CakeGame {
   }
 
   /* ------------------------- Questions ------------------------- */
-  /* The question bank follows the player answering (Catchup): two wrong in a row and it
-     goes down a level, two right and back up one. A 🌱 young player starts on the easier
-     questions and can climb as far as medium. */
-  draw(i, easy = false) {   // easy: true, false, or a level ('main', 'medium', 'easy')
-    const { all, key, level } = triviaBank(this.cat(i).id, easy);
-    let used = store.get(key, []);
-    // Read out with no options, "Which of these…" questions can't be answered.
-    const ok = n => !Blind.needsChoices(all[n][0]);
-    let avail = all.map((_, n) => n).filter(n => ok(n) && !used.includes(n));
-    if (!avail.length) { used = []; avail = all.map((_, n) => n).filter(ok); }
-    const n = pickRandom(avail);
-    used.push(n);
-    store.set(key, used);
-    return { cat: i, q: all[n][0], answer: all[n][1], level, easier: level !== 'main' };
-  }
+  /* The questions follow the player answering: see Catchup, and FourAnswers for the ones
+     that show four answers on the phones. */
+  draw(i, want = 'medium') { return { ...FourAnswers.draw(this.cat(i).id, want), cat: i }; }
 
   ask(c, kind, intro = '') {
     // Not the final question (the others chose its category to make it a challenge):
     // only 🌱 young players get an easier one for the win (at the level they've reached).
     const young = !!this.h.player(this.turnPid)?.easy;
-    const level = young ? Catchup.level(this, this.turnPid, true) : kind === 'final' ? 'main' : Catchup.level(this, this.turnPid);
+    const level = young ? Catchup.level(this, this.turnPid, true) : kind === 'final' ? 'medium' : Catchup.level(this, this.turnPid);
     this.q = { ...this.draw(c, level), kind };
     this.phase = 'question';
     this.judging = null;
     const k = this.cat(c), who = this.name(this.turnPid);
     const lead = kind === 'final' ? `${intro} Final question for ${who}, for the win!`
       : kind === 'cake' ? `${who}, for the ${k.name} slice of cake!` : `${k.name} question for ${who}!`;
-    Speech.say(Speech.readsQuestions() ? `${lead.trim()} ${this.q.q}` : lead.trim());   // or one of you reads it out
+    Speech.say(Speech.readsQuestions() ? `${lead.trim()} ${FourAnswers.spoken(this.q)}` : lead.trim());   // or one of you reads it out
     this.h.update();
   }
 
@@ -369,7 +357,7 @@ class CakeGame {
     else if (action === 'judge' && this.phase === 'question' && (p.host || p.pid !== this.turnPid)) this.judge(value === 'right', p.host ? null : p.pid);
     else if (action === 'undoJudge' && (p.host || p.pid !== this.turnPid)) Judging.undo(this);
     else if (action === 'skip' && p.host && ['roll', 'choose', 'pickcat'].includes(this.phase)) this.nextTurn();
-    else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(this.q.q, { force: true });
+    else if (action === 'reread' && p.host && this.phase === 'question') Speech.say(FourAnswers.spoken(this.q), { force: true });
   }
 
   onPlayersChanged() {
@@ -432,7 +420,7 @@ class CakeGame {
       btns = catBtns('vote');
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
-      text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}${this.q.easier ? ' · 🌱 easier' : ''}: answer out loud!`;
+      text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}${Catchup.tag(this.q)}: answer out loud!`;
       btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
       if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
     } else text = esc(this.msg);
@@ -533,14 +521,14 @@ class CakeGame {
       if (this.judging) return Judging.phoneView(this, p, this.q.kind === 'final' ? '⭐' : c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
-        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}${this.q.easier ? ' 🌱' : ''}!`, html: true,
-          text: `<div class="sl-pq">${esc(this.q.q)}</div>${tvReads
+        return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}${Catchup.mark(this.q)}!`, html: true,
+          text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.html(this.q)}${tvReads
             ? "Listen to the TV read the question, then say your answer out loud. The others will say if you're right."
             : "Listen: someone will read it out. Say your answer out loud, and they'll say if you're right."}` };
       }
       return {
-        kind: 'message', emoji: c.icon, head: tvReads ? `${who}'s ${what}:` : `Read this out to ${who}:`, html: true,
-        text: `<div class="sl-pq">${esc(this.q.q)}</div><div class="sl-pa">Answer: <b>${esc(this.q.answer)}</b></div>${tvReads
+        kind: 'message', emoji: c.icon, head: tvReads ? `${who}'s ${what}:` : `Read ${this.q.opts ? 'it all' : 'this'} out to ${who}:`, html: true,
+        text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.answerHtml(this.q)}${this.q.opts ? '' : tvReads   // no room for this as well as four answers
           ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
           : `Then press whether ${esc(who)} got it right.`}`,
         buttons: [{ label: '✅ Correct', action: 'judge', value: 'right', style: 'good' }, { label: '❌ Wrong', action: 'judge', value: 'wrong', style: 'bad' }],

@@ -76,33 +76,24 @@ class TriviaGame {
     this.chooserIdx = this.h.players.findIndex(p => p.pid === pid);
   }
 
-  /* Draw a question we haven't used recently (remembered between games).
+  /* Draw a question we haven't used recently (see triviaDraw).
      Buzz-in games only use questions whose answer starts with a letter, and not ones
-     that make no sense without the four answers ("Which of these…").
-     Everyone answers the same question, so the chooser's level decides: when a
-     player with 🌱 easier questions picks the category, it comes from their own level:
-     the easier bank to start with, then medium once they've got two right in a row (and
-     back down after two wrong), never the main one. Otherwise the room's level does (Catchup): two questions in a row that most people
-     got wrong and it goes down a level (medium, then easier), two that most got right
-     and it goes back up one. */
+     that need the four answers (Blind.needsChoices).
+     Everyone answers the same question, so the chooser's level decides: when a player
+     with 🌱 easier questions picks the category, it's their own level: easy to start
+     with, then medium once they've got two right in a row (and back down after two
+     wrong). Otherwise the room's level does (Catchup): two questions in a row that most
+     people got wrong and it goes down to easy, two that most got right and it goes back up.
+     Three that most got right on medium bring the hard questions, until most get one
+     wrong: but not in buzz-in, which hides the four answers. */
   draw(catId) {
     const young = !!this.h.player(this.chooser)?.easy;
     let want = young ? Catchup.level(this, this.chooser, true) : Catchup.level(this, 'room');
-    const canAsk = row => !this.hard || Blind.canAsk(row[0], row[1]);
-    // Buzz in can't ask every medium question (years, "Which of these…"): with only a
-    // handful left in a category, it uses the easier ones instead of repeating them.
-    if (want === 'medium' && triviaBank(catId, 'medium').all.filter(canAsk).length < TriviaGame.MIN_MEDIUM) want = 'easy';
-    const { all, key, easy: fromEasy, level } = triviaBank(catId, want);
-    const ok = i => canAsk(all[i]);
-    let used = store.get(key, []);
-    let avail = all.map((_, i) => i).filter(i => ok(i) && !used.includes(i));
-    if (!avail.length) { used = used.filter(i => !ok(i)); avail = all.map((_, i) => i).filter(ok); }
-    const i = pickRandom(avail);
-    used.push(i);
-    store.set(key, used);
-    const [q, correct, ...wrong] = all[i];
+    if (this.hard && want === 'hard') want = 'medium';
+    const { row, level } = triviaDraw(catId, want, r => !this.hard || Blind.canAsk(r[0], r[1]));
+    const [q, correct, ...wrong] = row;
     const opts = shuffle([correct, ...wrong]);
-    return { cat: catId, q, opts, correct: opts.indexOf(correct), easy: fromEasy, level, easier: level !== 'main', young: young ? this.chooser : null };
+    return { cat: catId, q, opts, correct: opts.indexOf(correct), level, easier: level === 'easy', young: young ? this.chooser : null };
   }
 
   pick(catId) {
@@ -337,7 +328,7 @@ class TriviaGame {
         <div class="actions"><button class="btn" data-act="pickCat" data-val="random">🎁 Surprise us</button></div>`;
     }
     const c = this.cat(this.q.cat);
-    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${this.q.easier ? ' · 🌱 easier' : ''}</span>`;
+    const banner = `<span class="cat-banner" style="background:${c.color}">${c.icon} ${esc(c.name)}${Catchup.tag(this.q)}</span>`;
     if (this.phase === 'blind') {
       return `
         ${banner}
@@ -476,4 +467,3 @@ TriviaGame.RIGHT = 2;         // normal quiz: a right answer
 TriviaGame.BUZZ_RIGHT = 3;    // buzz-in: right first letter
 TriviaGame.BUZZ_WRONG = -1;   // buzz-in: wrong letter or too slow
 TriviaGame.OPTION_RIGHT = 1;  // buzz-in: right from the four answers
-TriviaGame.MIN_MEDIUM = 8;    // buzz-in: fewer medium questions it can ask in a category, and catch-up uses the easier ones
