@@ -420,7 +420,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     g.ask('geo');
     const drawn = g.q.level === 'hard' && g.q.opts.length === 4 && g.q.opts.includes(g.q.answer);
     const len = r => r.join('').length, all = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_EASY].flatMap(b => Object.values(b).flat());
-    const row = Object.values(TRIVIA_HARD).flat().concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
+    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
     g.q = { ...g.q, q: row[0], answer: row[1], opts: row.slice(1) };
     Host.update(); Host.render();
     return { drawn, tv: /🔥 harder/.test(document.querySelector('.sl-status').innerText), opts: row.slice(1), said: document.querySelector('.sl-status').innerText, clean: !row.slice(1).some(o => document.body.innerText.includes(o)) };

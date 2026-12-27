@@ -775,7 +775,7 @@ class SnakesGame {
             : 'Listen: someone will read it out. Say your answer out loud, and they\'ll say if you\'re right.'}` };
       }
       return {
-        kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read this out to ${who}${this.q.opts ? ', with the four answers' : ''}:`, html: true,
+        kind: 'message', emoji: c.icon, head: tvReads ? `${c.name} question for ${who}:` : `Read ${this.q.opts ? 'it all' : 'this'} out to ${who}:`, html: true,
         text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.answerHtml(this.q)}${this.q.opts ? '' : tvReads   // no room for this as well as four answers
           ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
           : `Then press whether ${esc(who)} got it right.`}`,

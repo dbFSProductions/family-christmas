@@ -737,6 +737,7 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 /* Four answers to pick from, on every phone. The right one is marked on everyone's but the player answering's. */
 .sl-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; margin: .4em 0; }
 .sl-opts span { border-radius: 12px; padding: .5em .5em; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: center; gap: .4em; }
+.has-btns .sl-opts span { padding: .35em .5em; }   /* leaves room for Correct / Wrong */
 .sl-opts .right { outline: 3px solid var(--good); outline-offset: 1px; }
 
 /* The 3D dice on the TV and phones (js/dice3d.js): a layer over the whole screen, only while rolling. */
