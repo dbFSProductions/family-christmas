@@ -433,12 +433,16 @@ class CakeGame {
     return `<span class="cb-cherries">${TRIVIA_CATEGORIES.map((c, i) => `<i class="${w.includes(i) ? 'on' : ''}" style="--c:${c.color}" title="${esc(c.name)}"></i>`).join('')}</span>`;
   }
 
-  /* Everyone's slices, in a panel down the side of the board. */
+  /* Everyone's slices, in a panel down the side of the board, plus a compact subject colour key. */
   standingsHtml() {
+    const shortName = { geo: 'Geography', tv: 'TV & Film', hist: 'History', music: 'Music', sci: 'Science', sport: 'Sport' };
+    const legend = `<div class="cb-legend">${TRIVIA_CATEGORIES.map(c =>
+      `<span title="${esc(c.name)}"><b style="--c:${c.color}"></b>${c.icon} ${esc(shortName[c.id] || c.name)}</span>`).join('')}</div>`;
     return `<div class="cb-side ${this.h.players.length > 4 ? 'many' : ''}">${this.h.players.map(p => `
       <div class="cb-row ${p.pid === this.turnPid ? 'turn' : ''} ${p.connected ? '' : 'off'}">
         ${tokenHtml(p)}<span class="nm">${esc(p.name)}</span>${this.cherriesHtml(p.pid)}</div>`).join('')}
-      <div class="cb-need">${this.need === 6 ? 'Win all 6 slices' : 'Win 3 slices'}, then the final question in the middle</div></div>`;
+      <div class="cb-need">${this.need === 6 ? 'Win all 6 slices' : 'Win 3 slices'}, then the final question in the middle</div>
+      ${legend}</div>`;
   }
 
   /* A big line over the board for what's happening now (the question itself stays on the phones). */
@@ -573,18 +577,22 @@ const BoardFlat = {
     const rot = s.yaw ? -s.yaw * 180 / Math.PI : 0;
     const h = size / 2;
     if (s.kind === 'cake') {
-      return `<g transform="translate(${s.x} ${s.z}) rotate(${rot})"><rect x="${-h}" y="${-h}" width="${size}" height="${size}" rx=".2" fill="#fffaf0" stroke="${c.color}" stroke-width=".26"/></g>
-        <g transform="translate(${s.x} ${s.z + 0.08}) scale(${size / 230})">${this.cakeSvg(c.color)}</g>`;
+      return `<g transform="translate(${s.x} ${s.z}) rotate(${rot})"><rect x="${-h}" y="${-h}" width="${size}" height="${size}" rx=".2" fill="${c.color}" stroke="#ffcf48" stroke-width=".22"/>
+        <rect x="${-h + 0.16}" y="${-h + 0.16}" width="${size - 0.32}" height="${size - 0.32}" rx=".14" fill="#fffaf0" stroke="${c.color}" stroke-width=".08"/></g>
+        <g transform="translate(${s.x + 0.08} ${s.z + 0.14}) scale(${size / 250})">${this.cakeSvg(c.color)}</g>
+        <circle cx="${s.x - 0.45}" cy="${s.z - 0.45}" r=".42" fill="#fffdf7" stroke="${c.color}" stroke-width=".12"/>
+        <text x="${s.x - 0.45}" y="${s.z - 0.43}" font-size=".55" text-anchor="middle" dominant-baseline="central">${c.icon}</text>`;
     }
     const fill = s.kind === 'again' ? '#f4f1e8' : c.color, icon = s.kind === 'again' ? '🎲' : c.icon;
+    const badge = s.kind === 'again' ? '' : `<circle cx="${s.x}" cy="${s.z}" r="${size * 0.36}" fill="#fffdf7" stroke="rgba(0,0,0,.18)" stroke-width=".05"/>`;
     return `<g transform="translate(${s.x} ${s.z}) rotate(${rot})"><rect x="${-h}" y="${-h}" width="${size}" height="${size}" rx=".2" fill="${fill}" stroke="rgba(0,0,0,.2)" stroke-width=".05"/></g>
-      <text x="${s.x}" y="${s.z + 0.05}" font-size=".85" text-anchor="middle" dominant-baseline="central">${icon}</text>`;
+      ${badge}<text x="${s.x}" y="${s.z + 0.03}" font-size=".78" text-anchor="middle" dominant-baseline="central">${icon}</text>`;
   },
   cakeSvg(color) {
-    return `<path d="M-92,58 L84,58 L84,-26 L-92,26 Z" fill="#f2c77c"/><path d="M-92,40 L84,22 L84,32 L-92,48 Z" fill="#c2185b"/>
-      <path d="M-92,26 L84,-26 L84,-10 L-92,36 Z" fill="#fff8ea"/><path d="M-92,58 L84,58 L84,-26 L-92,26 Z" fill="none" stroke="#8a5a22" stroke-width="6"/>
+    return `<path d="M-92,58 L84,58 L84,-26 L-92,26 Z" fill="#f2c77c"/><path d="M-92,40 L84,22 L84,34 L-92,49 Z" fill="${color}"/>
+      <path d="M-92,26 L84,-26 L84,-6 L-92,38 Z" fill="${color}"/><path d="M-92,58 L84,58 L84,-26 L-92,26 Z" fill="none" stroke="#6d3d0e" stroke-width="7"/>
       <path d="M52,-52 Q58,-84 80,-92" fill="none" stroke="#2e7d32" stroke-width="7"/>
-      <circle cx="50" cy="-40" r="26" fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width="4"/><circle cx="42" cy="-48" r="8" fill="rgba(255,255,255,.8)"/>`;
+      <circle cx="50" cy="-40" r="28" fill="${color}" stroke="rgba(0,0,0,.4)" stroke-width="5"/><circle cx="41" cy="-49" r="9" fill="rgba(255,255,255,.85)"/>`;
   },
   svg(st) {
     const { sq, lanes } = CAKE_BOARD, R = CAKE.R;
