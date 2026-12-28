@@ -11,6 +11,8 @@ const Player = {
   pid: null,
   name: '',
   code: '',
+  easy: false,
+  easyChosen: false,
   net: null,
   view: null,
   connected: false,
@@ -26,6 +28,8 @@ const Player = {
     idStore.set('bdg-pid', this.pid);
     this.name = idStore.get('bdg-name', '');
     this.code = (code || idStore.get('bdg-code', '') || '').toUpperCase();
+    this.easy = !!idStore.get('bdg-easy', false);
+    this.easyChosen = false;
     Awake.init();
     Shake.init({
       onRoll: () => this.triggerRoll(),
@@ -55,6 +59,14 @@ const Player = {
             <input id="nameIn" maxlength="16" value="${esc(this.name)}" placeholder="e.g. Grandad" autocapitalize="words" required>
             <label for="codeIn">Game code (on the TV)</label>
             <input id="codeIn" class="code" maxlength="4" value="${esc(this.code)}" placeholder="ABCD" autocapitalize="characters" required>
+            <button type="button" id="youngToggle" class="entry-young ${this.easy ? 'on' : ''}" aria-pressed="${!!this.easy}">
+              <span class="ey-icon" aria-hidden="true">🌱</span>
+              <span class="ey-txt">
+                <strong>I'm a young player</strong>
+                <small>Easier trivia questions</small>
+              </span>
+              <span class="ey-pill" aria-hidden="true">${this.easy ? '✓ On' : 'Off'}</span>
+            </button>
             ${error ? `<div class="entry-error">${esc(error)}</div>` : ''}
             <div class="entry-wifi">📶 Use the same Wi-Fi as the TV laptop, not mobile data.</div>
             <button class="pbig" type="submit">Join the game ▶</button>
@@ -66,6 +78,15 @@ const Player = {
     // The Home Screen app always opens as a player and has no address bar: this is the way
     // back to the start screen (e.g. to use this device as the TV instead).
     $('#toStart').onclick = () => { this.leave(); location.search = LOCAL_MODE ? '?local' : ''; };
+    const youngBtn = $('#youngToggle');
+    youngBtn.onclick = () => {
+      this.easy = !this.easy;
+      // Only a tap counts as choosing: a toggle left alone never overrides the TV's setting.
+      this.easyChosen = true;
+      youngBtn.classList.toggle('on', this.easy);
+      youngBtn.setAttribute('aria-pressed', String(this.easy));
+      youngBtn.querySelector('.ey-pill').textContent = this.easy ? '✓ On' : 'Off';
+    };
     const nameIn = $('#nameIn');
     if (!this.name) nameIn.focus();
     $('#joinForm').addEventListener('submit', e => {
@@ -75,6 +96,7 @@ const Player = {
       if (!this.name || this.code.length !== 4) return;
       idStore.set('bdg-name', this.name);
       idStore.set('bdg-typed', this.name);  // kept even if the TV calls us "Katie 2"
+      idStore.set('bdg-easy', !!this.easy);
       this.fresh = false;
       idStore.set('bdg-code', this.code);
       this.join();
@@ -130,6 +152,7 @@ const Player = {
   hello() {
     this.net.send({
       type: 'hello', pid: this.pid, name: this.name, wanted: idStore.get('bdg-typed', '') || this.name,
+      easy: !!this.easy, easySet: !!this.easyChosen,
       // canClaim: we can answer "Are you Katie?". fresh: we already said we're someone new.
       appVersion: APP_VERSION, canClaim: true, fresh: !!this.fresh,
     });
@@ -142,6 +165,11 @@ const Player = {
     if (m.type === 'view') {
       if (this.checkVersion(m.view.appVersion)) return;
       this.view = m.view;
+      this.easyChosen = false;
+      if (typeof m.view.me?.easy === 'boolean' && m.view.me.easy !== this.easy) {
+        this.easy = m.view.me.easy;
+        idStore.set('bdg-easy', this.easy);
+      }
       // The TV renamed us (someone else already has our name): use that name from now on.
       const given = m.view.me?.name;
       if (given && given !== this.name) { this.name = given; idStore.set('bdg-name', given); }
@@ -223,6 +251,7 @@ const Player = {
     const bar = me
       ? `<div class="bar">${piece}<div class="bar-info"><div class="bar-top">
            <span class="name">${esc(me.name)}</span>
+           ${me.easy ? '<span class="young-badge" title="Young player: easier questions" aria-label="Young player">🌱</span>' : ''}
            ${this.view?.rules ? '<button class="btn small rules-btn" data-rules title="How to play" aria-label="How to play">📖</button>' : ''}
            <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button>
          </div>${meta ? `<div class="bar-meta">${meta}</div>` : ''}</div></div>`
