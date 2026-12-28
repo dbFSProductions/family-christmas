@@ -285,6 +285,7 @@
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .player .bar .bar-top > :not(.name) { flex-shrink: 0; white-space: nowrap; }
+.player .bar .young-badge { font-size: 1.05em; line-height: 1; }
 .player .bar .bar-meta {
   display: flex; align-items: center; gap: .55em; flex-wrap: nowrap;
   font-size: .92em; color: #ddd2f8;
@@ -518,6 +519,48 @@
 .phone-entry .joinform input.code {
   font-size: 1.48em; letter-spacing: .32em; padding-left: calc(.8em + .32em);
   color: #ffe897; text-shadow: 0 0 12px #ffb42166;
+}
+.entry-young {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  padding: 10px 11px; border-radius: 14px; cursor: pointer;
+  border: 1.5px solid #7c61b8; background: #0c0824; color: #fff;
+  font: inherit; box-shadow: inset 0 2px 6px #03010f88;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.entry-young:active { transform: scale(.985); }
+.entry-young:focus-visible {
+  outline: none; border-color: #f5cb62;
+  box-shadow: inset 0 2px 6px #03010f88, 0 0 0 3px #f5cb6233;
+}
+.entry-young .ey-icon {
+  flex: none; width: 2.1em; height: 2.1em; border-radius: 50%;
+  display: grid; place-items: center; font-size: 1.15em;
+  border: 1px solid #648aa9; background: #0e233c;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.entry-young .ey-txt {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.18;
+}
+.entry-young .ey-txt strong { font-size: .94em; font-weight: 800; color: #fff; }
+.entry-young .ey-txt small { font-size: .78em; font-weight: 600; color: #c7bce6; }
+.entry-young .ey-pill {
+  flex: none; min-width: 4.6em; text-align: center; white-space: nowrap;
+  padding: 5px 8px; border-radius: 999px;
+  font-size: .78em; font-weight: 800; letter-spacing: .02em;
+  border: 1px solid #7c61b8; background: #1d1542; color: #ddd2f8;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.entry-young.on {
+  border-color: #a4ff61;
+  background: linear-gradient(125deg, #21572ce6, #133520ee);
+  box-shadow: inset 0 1px 1px #c8ff9a55, 0 0 .8em #70fb3666;
+}
+.entry-young.on .ey-icon {
+  background: #21572c; border-color: #a4ff61; box-shadow: 0 0 .55em #70fb36aa;
+}
+.entry-young.on .ey-txt small { color: #d8ffd0; }
+.entry-young.on .ey-pill {
+  background: #2e8b42; border-color: #a4ff61; color: #fff;
 }
 .entry-error {
   padding: 10px 14px; border-radius: 12px; font-size: .92em; font-weight: 700;

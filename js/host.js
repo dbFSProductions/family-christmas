@@ -221,9 +221,12 @@ const Host = {
       }
       const name = this.uniqueName(cleanName(msg.name) || 'Player', pid);
       if (!p) {
-        p = { pid, name, token: this.freeToken(), connected: true, lastSeen: Date.now() };
+        p = { pid, name, token: this.freeToken(), connected: true, lastSeen: Date.now(), easy: !!msg.easy };
         this.players.push(p);
-      } else p.name = name;
+      } else {
+        p.name = name;
+        if (msg.easySet && typeof msg.easy === 'boolean') p.easy = msg.easy;
+      }
       p.wanted = wanted;
       p.connected = true;
       p.lastSeen = Date.now();
@@ -378,7 +381,7 @@ const Host = {
       const score = this.game?.scoreFor ? this.game.scoreFor(p.pid) : null;
       const def = this.rulesDef();
       if (def && p.appVersion) view = { ...view, rules: { title: def.title, list: def.rules } };
-      view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, token: p.token % TOKENS.length, emoji: t.emoji, color: t.color, score, trophies: this.trophyCount(p) } };
+      view = { ...view, appVersion: APP_VERSION, family: familyName(), me: { name: p.name, token: p.token % TOKENS.length, emoji: t.emoji, color: t.color, easy: !!p.easy, score, trophies: this.trophyCount(p) } };
       // A countdown's time left changes every moment: on its own it's no reason to send
       // the screen again (and redraw the phone), but whenever the screen is sent it goes
       // with the time left at that moment.
