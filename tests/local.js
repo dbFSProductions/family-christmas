@@ -924,8 +924,35 @@ const speechStub = () => {
     'claiming Sam\'s seat without toggling young player keeps Sam\'s 🌱 setting on the TV');
   check(await waitFor(() => samAgain.evaluate(() => Player.easy === true && !!document.querySelector('.bar .young-badge'))),
     '… and syncs the 🌱 badge back to the new phone');
-  await tv.evaluate(pid => Host.removePlayer(pid), samPid);
+  // The TV's setting changes while Sam's phone is away: joining again from the form without
+  // touching the toggle (which still shows the old choice) keeps what the TV says.
+  await samAgain.goto('about:blank');
+  check(await waitFor(() => tv.evaluate(pid => !Host.player(pid).connected, samPid)), "Sam's new phone goes quiet");
+  await tv.click(`[data-act=easy][data-val="${samPid}"]`);
+  check(await waitFor(() => tv.evaluate(pid => Host.player(pid).easy === false, samPid)), "the TV turns Sam's 🌱 off while the phone is away");
+  await samAgain.goto(`${BASE}?local`);
+  await samAgain.evaluate(() => sessionStorage.setItem('bdg-code', '"ZZZZ"'));  // so the form is shown
+  await samAgain.goto(`${BASE}?join=TEST&local`);
+  check(await waitFor(() => samAgain.evaluate(() => document.querySelector('#youngToggle')?.getAttribute('aria-pressed') === 'true')),
+    "Sam's join form still shows the old choice");
+  await samAgain.click('.pbig[type=submit]');
+  check(await waitFor(() => samAgain.evaluate(() => !!Player.view && Player.easy === false)) &&
+    await tv.evaluate(pid => Host.player(pid).connected && Host.player(pid).easy === false, samPid),
+    'joining again without touching the toggle keeps the TV\'s 🌱 setting');
   await samAgain.close();
+  await waitFor(() => tv.evaluate(pid => !Host.player(pid).connected, samPid));
+  // Someone who taps the toggle on means it, even when they then carry on as a player the TV has as off.
+  await tv.evaluate(pid => { Host.player(pid).easy = false; Host.save(); Host.update(); }, samPid);
+  const samTaps = await page({ width: 375, height: 700 });
+  await samTaps.goto(`${BASE}?join=TEST&local`);
+  await samTaps.fill('#nameIn', 'Sam');
+  await samTaps.click('#youngToggle');
+  await samTaps.click('.pbig[type=submit]');
+  await samTaps.click('text=Yes, I\'m Sam');
+  check(await waitFor(() => tv.evaluate(pid => Host.player(pid)?.connected && Host.player(pid)?.easy === true, samPid)),
+    'tapping "I\'m a young player" on, then claiming Sam\'s seat, turns 🌱 on for Sam on the TV');
+  await tv.evaluate(pid => Host.removePlayer(pid), samPid);
+  await samTaps.close();
 
   /* ---------- Restarting the TV app ---------- */
   const before = await tv.evaluate(() => Host.activePlayers().map(p => p.pid + '=' + p.name).sort().join());

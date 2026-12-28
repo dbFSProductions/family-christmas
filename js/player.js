@@ -81,6 +81,8 @@ const Player = {
     const youngBtn = $('#youngToggle');
     youngBtn.onclick = () => {
       this.easy = !this.easy;
+      // Only a tap counts as choosing: a toggle left alone never overrides the TV's setting.
+      this.easyChosen = true;
       youngBtn.classList.toggle('on', this.easy);
       youngBtn.setAttribute('aria-pressed', String(this.easy));
       youngBtn.querySelector('.ey-pill').textContent = this.easy ? '✓ On' : 'Off';
@@ -95,7 +97,6 @@ const Player = {
       idStore.set('bdg-name', this.name);
       idStore.set('bdg-typed', this.name);  // kept even if the TV calls us "Katie 2"
       idStore.set('bdg-easy', !!this.easy);
-      this.easyChosen = true;
       this.fresh = false;
       idStore.set('bdg-code', this.code);
       this.join();
@@ -621,7 +622,6 @@ const Player = {
           this.name = cleanName(this.claim.name) || this.name;
           idStore.set('bdg-name', this.name);
           this.claim = null;
-          this.easyChosen = false;
           this.renderMessage({ emoji: '📡', head: 'Joining again…', text: '' }, true);
           this.net?.reconnect();
           return;
