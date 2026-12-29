@@ -79,6 +79,7 @@ input { font: inherit; }
 .host header .joininfo { font-size: .95em; color: var(--muted); text-align: right; }
 .host header .joininfo b { color: var(--text); letter-spacing: .12em; font-size: 1.25em; }
 .host header .tools { display: flex; gap: .5em; align-items: center; }
+.host header .fullscreen-btn svg { display: block; width: 1.3em; height: 1.3em; }
 /* 🌱 Young players during a game: drops down from the header, reusing the lobby's rows. */
 .host header { position: relative; }
 .host header .young-panel {

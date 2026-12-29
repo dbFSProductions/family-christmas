@@ -33,6 +33,7 @@ function lobbyIcon(name) {
     gamepad: 'M7 6h10q3 0 4 5l1 6q0 4-3 2l-4-4H9l-4 4q-3 2-3-2l1-6q1-5 4-5zM6 11h4m-2-2v4m7-1h.1m2.5-2h.1M12 6V3h3',
     phone: 'M7 2h10q1 0 1 1v18q0 1-1 1H7q-1 0-1-1V3q0-1 1-1zM10 5h4m-3 14h2',
     full: 'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5',
+    unfull: 'M8 4v5H3m13-5v5h5M8 20v-5H3m13 5v-5h5',   // corners pointing in: leave full screen
     gear: 'M10 2h4l.6 2.5 2 .9 2.3-1.2 2.8 3-1.2 2.1.8 2.1 1.2.3v2.2l-2 .6-.9 2 1.1 2-2.9 2.5-2.2-1.3-1.9.7L13 22h-3l-.7-2.3-2-.9L5 20l-2.6-2.8 1.4-2.3-.7-2L1.5 12V9.5l2.2-.6.7-1.8L3.5 5 6 3.5l2.1 1.3 1.4-.5zM16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
 
     sliders: 'M3 6h3m5 0h10M3 18h10m5 0h3M8.5 3.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5M15.5 15.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5',
@@ -145,6 +146,11 @@ const Host = {
     // Full screen or a resized window: let the game re-fit its layout (e.g. the quiz board).
     let fitTimer;
     window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(() => this.game?.afterRender?.(), 150); });
+    // Its button changes with it, however it's left (Esc doesn't press the button).
+    // Only the button: redrawing more could close a setting someone is using.
+    for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
+      document.addEventListener(ev, () => { const b = $('#hostHeader .fullscreen-btn'); if (b) b.outerHTML = this.fullscreenButton(); });
+    }
     this.save();
     this.connect();
     this.bindUi();
@@ -643,11 +649,17 @@ const Host = {
     this.update();
   },
 
+  isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  /* Corners pointing out to go full screen, and in to leave it. */
+  fullscreenButton() {
+    const full = this.isFullscreen(), label = full ? 'Leave full screen' : 'Full screen';
+    return `<button class="btn small fullscreen-btn" data-act="fullscreen" title="${label}" aria-label="${label}">${lobbyIcon(full ? 'unfull' : 'full')}</button>`;
+  },
+
   toggleFullscreen() {
     const d = document, el = d.documentElement;
-    const isFull = d.fullscreenElement || d.webkitFullscreenElement;
     try {
-      if (isFull) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      if (this.isFullscreen()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
       else (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
     } catch (e) { console.warn('full screen failed', e); }
   },
@@ -734,7 +746,7 @@ const Host = {
           ? `<button class="btn small gold" data-act="settings" title="Close Settings: back to the games">✓ Done</button>`
           : `<button class="btn small" data-act="settings" title="Settings: your family name and the TV's voice">${lobbyIcon('gear')} Settings</button>`) : ''}
         <button class="btn small" data-act="restart" title="Restart the app (e.g. if the sound stops). Everyone stays joined." aria-label="Restart">↻</button>
-        <button class="btn small" data-act="fullscreen" title="Full screen" aria-label="Full screen">${this.game ? '⛶' : lobbyIcon('full')}</button>
+        ${this.fullscreenButton()}
       </div>
       ${this.youngToggleShown() && this.youngOpen ? this.youngPanelHtml() : ''}`;
   },

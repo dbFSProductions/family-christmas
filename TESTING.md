@@ -27,7 +27,7 @@ browser and what was on screen.
 ## 1. Joining (10 min)
 
 - [ ] TV laptop: open the link, choose **📺 This is the TV screen**. The pill says **Online** within about 10 seconds.
-- [ ] Press **⛶**: the TV goes full screen and everything fits without scrolling. **In Firefox too:** in full screen, try **☰ Menu** during a game (an in-page "Stop the game?" box should appear), a few answer buttons, and **Next**. Note any button that does nothing.
+- [ ] Press the four-corners button (top right): the TV goes full screen, everything fits without scrolling, and the corners turn inwards. Press it again, or Esc, to leave: they point outwards again. **In Firefox too:** in full screen, try **☰ Menu** during a game (an in-page "Stop the game?" box should appear), a few answer buttons, and **Next**. Note any button that does nothing.
 - [ ] iPhone: scan the QR code with the **Camera app**. The page opens and the join form already has the code filled in.
 - [ ] Android: scan the QR code (Camera or Google Lens). Same result.
 - [ ] **Before the Android phone joins:** change the filled-in code to `ZZZZ` and press Join. It says "Can't find that game".
