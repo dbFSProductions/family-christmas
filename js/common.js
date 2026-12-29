@@ -536,16 +536,23 @@ const Judging = {
     const pj = g.judging;
     return `${pj.right ? '✅ Correct' : '❌ Wrong'}${pj.by ? ` (said ${g.name(pj.by)})` : ''}`;
   },
-  /* Phone screen while a press is held: Undo for the others, the verdict for the answerer. */
-  phoneView(g, p, emoji) {
-    const qa = `<div class="sl-pq">${esc(g.q.q)}</div>`;
-    // Not the answer for whoever's answering: if the press is undone, the question is still on.
-    if (p.pid === g.turnPid) return { kind: 'message', emoji, head: this.said(g), html: true, text: `${qa}${FourAnswers.html(g.q)}Wait a moment: it might be undone.` };
-    return {
-      kind: 'message', emoji, head: this.said(g), html: true,
-      text: `${qa}${FourAnswers.answerHtml(g.q)}Pressed by mistake? Undo it now.`,
-      buttons: [{ label: '↩ Undo', action: 'undoJudge', style: 'blue' }],
-    };
+  /* The others' phones and the TV while a press is held. Someone else may be about to press
+     the same button, so nothing moves: Correct and Wrong stay exactly where they were,
+     switched off, and Undo is in a bar at the top, over the screen and away from them. */
+  phoneButtons(g) {
+    const off = v => ({ off: true, picked: !!g.judging && g.judging.right === (v === 'right') });
+    return [['✅ Correct', 'right', 'good'], ['❌ Wrong', 'wrong', 'bad']]
+      .map(([label, value, style]) => ({ label, action: 'judge', value, style, ...(g.judging ? off(value) : {}) }));
   },
-  tvButton: '<button class="btn small" data-act="undoJudge" title="Pressed by mistake? Take it back">↩ Undo</button>',
+  phoneBar(g) { return g.judging ? { text: this.said(g), button: { label: '↩ Undo', action: 'undoJudge' } } : null; },
+  tvButtons(g) {
+    const pj = g.judging;
+    const b = (v, icon) => `<button class="btn small${pj ? ` off${pj.right === (v === 'right') ? ' picked' : ''}` : ''}" data-act="judge" data-val="${v}"${pj ? ' disabled' : ''}>${icon}</button>`;
+    return `<button class="btn small" data-act="reread" title="Read it again">🔊</button>${b('right', '✅')}${b('wrong', '❌')}${pj
+      ? `<div class="judge-bar"><span>${esc(this.said(g))}</span><button class="btn small" data-act="undoJudge" title="Pressed by mistake? Take it back">↩ Undo</button></div>` : ''}`;
+  },
+  /* The phone of the player answering. Not the answer: if the press is undone, the question is still on. */
+  answererView(g, emoji) {
+    return { kind: 'message', emoji, head: this.said(g), html: true, text: `<div class="sl-pq">${esc(g.q.q)}</div>${FourAnswers.html(g.q)}Wait a moment: it might be undone.` };
+  },
 };

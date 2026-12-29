@@ -230,16 +230,57 @@ async function waitFor(fn, ms = 15000, step = 100) {
   // Beta test: a mis-tap of Correct / Wrong can be undone.
   const at = await G(lid => Host.game.P(lid)[0], lid);
   await gran.click('[data-btn="1"]'); // Wrong
-  check(await waitFor(() => gran.evaluate(() => /Wrong/.test(document.body.innerText) && /Undo/.test(document.querySelector('[data-btn="0"]')?.innerText || ''))), "after pressing Wrong, Gran's phone offers ↩ Undo");
+  check(await waitFor(() => gran.evaluate(() => /Wrong/.test(document.body.innerText) && [...document.querySelectorAll('[data-btn]')].some(b => /Undo/.test(b.innerText)))), "after pressing Wrong, Gran's phone offers ↩ Undo");
   check(await tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')), '…and so does the TV');
   check(await waitFor(() => lily.evaluate(([a, q]) => /Wrong/.test(document.body.innerText) && document.body.innerText.includes(q) && !document.body.innerText.includes(a), [ans, qtext])),
     "…and Lily's phone shows the verdict and the question, but still not the answer (it might be undone)");
   check(await G(([lid, at]) => Host.game.phase === 'question' && Host.game.P(lid)[0] === at, [lid, at]), "…and nothing has happened yet: Lily's piece hasn't moved");
-  await gran.click('[data-btn="0"]'); // ↩ Undo
+  await gran.click('[data-btn]:has-text("Undo")');
   check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-btn]').length === 2 && /Correct/.test(document.body.innerText))), 'Undo: back to Correct / Wrong');
   await sleep(3500);
   check(await G(([lid, at]) => Host.game.phase === 'question' && !Host.game.judging && Host.game.P(lid)[0] === at, [lid, at]), '…and the undone Wrong never counts');
   check(await G(lid => !Host.game.form?.[lid]?.wrong, lid), '…not even towards easier questions (catch-up)');
+  // Someone else going to press the same button a moment later must not hit Undo: nothing
+  // moves, so a tap (at the same place on the screen) does nothing. In both board games,
+  // with and without four answers, on a small phone, and on the TV.
+  const sameSpot = await (async () => {
+    const bad = [], size = gran.viewportSize();
+    const spots = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)].filter(b => /Correct|Wrong|✅|❌/.test(b.innerText)).slice(0, 2)
+      .map(b => { const r = b.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); }), sel);
+    const inside = ([l, t, r, b]) => [[(l + r) / 2, (t + b) / 2], [(l + r) / 2, t + 5], [(l + r) / 2, b - 5]];
+    const held = () => G(() => !!Host.game.judging);
+    await G(() => { window.__hold = Judging.HOLD_MS; Judging.HOLD_MS = 60000; window.__q = Host.game.q; });
+    for (const vp of [size, { width: 320, height: 568 }]) for (const four of [false, true]) for (const verdict of ['right', 'wrong']) {
+      const name = `${vp.width}px ${four ? 'four answers' : 'one answer'} ${verdict}`;
+      await gran.setViewportSize(vp);
+      await G(four => { const g = Host.game; g.judging = null; g.q = { ...window.__q, opts: four ? [window.__q.answer, 'One', 'Two', 'Three'] : null }; Host.update(); }, four);
+      await waitFor(() => gran.evaluate(four => !!document.querySelector('.sl-opts') === four && !/Undo/.test(document.body.innerText), four));
+      await sleep(150);
+      const phone = await spots(gran, '[data-btn]'), screen = await spots(tv, '#hostHeader [data-act=judge]');
+      await G(v => Host.game.judge(v === 'right', Host.players.find(p => p.name === 'Ben').pid), verdict);
+      await waitFor(() => gran.evaluate(() => /Undo/.test(document.body.innerText)));
+      await waitFor(() => tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')));
+      await sleep(150);
+      if (four) { await shot(gran, `judged-phone-${vp.width}-${verdict}`); await shot(tv, `judged-tv-${verdict}`); }
+      if (JSON.stringify(await spots(gran, '[data-btn]')) !== JSON.stringify(phone)) bad.push(`${name}: the phone's buttons moved`);
+      if (JSON.stringify(await spots(tv, '#hostHeader [data-act=judge]')) !== JSON.stringify(screen)) bad.push(`${name}: the TV's buttons moved`);
+      for (const [p, list] of [[gran, phone], [tv, screen]]) for (const at of list.flatMap(inside)) {
+        await p.mouse.click(...at);
+        await sleep(40);
+        if (!(await held())) { bad.push(`${name}: a tap at ${at} on the ${p === tv ? 'TV' : 'phone'} undid it`); break; }
+      }
+      const undo = await gran.evaluate(() => { const b = [...document.querySelectorAll('[data-btn]')].find(b => /Undo/.test(b.innerText)), r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b; });
+      if (!undo) bad.push(`${name}: Undo can't be reached on the phone`);
+    }
+    // The TV's own Undo still works.
+    await tv.click('[data-act=undoJudge]', { timeout: 3000 }).catch(() => {});
+    if (await held()) bad.push("the TV's Undo does nothing");
+    await gran.setViewportSize(size);
+    await G(() => { const g = Host.game; clearTimeout(g.timer); g.judging = null; Judging.HOLD_MS = window.__hold; g.q = window.__q; Host.update(); });
+    return bad;
+  })();
+  check(!sameSpot.length, `a second person pressing the same button doesn't press Undo: nothing moves, on the phones or the TV${sameSpot.length ? ` (${sameSpot.length}): ` + sameSpot.slice(0, 6).join(' | ') : ''}`);
+  await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-btn]').length === 2));
   await gran.click('[data-btn="1"]'); // Wrong, for real
   check(await waitFor(() => G(lid => Host.game.P(lid)[0] === 1 && Host.game.phase === 'roll', lid), 10000), 'wrong answer (after a moment to undo): the piece goes back to where it was');
   check(await G(lid => Host.game.form?.[lid]?.wrong === 1 && Catchup.level(Host.game, lid) === 'medium', lid), 'catch-up: one wrong answer counts, but the questions stay as they were');

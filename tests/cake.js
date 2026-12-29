@@ -100,7 +100,16 @@ const noWebGL = () => {
   await sleep(1400);
   await shot(tv, 'cake-tv-question');
   await shot(ben, 'cake-phone-judge');
+  // Lily goes to press Correct too, just after Ben: she mustn't press Undo instead.
+  await waitFor(() => lily.evaluate(() => !!document.querySelector('.pbig.good')));
+  const goodAt = await lily.locator('.pbig.good').boundingBox(), tvAt = await tv.locator('#hostHeader [data-act=judge][data-val=right]').boundingBox();
   await ben.click('.pbig.good');
+  await waitFor(() => lily.evaluate(() => /Undo/.test(document.body.innerText)));
+  await lily.mouse.click(goodAt.x + goodAt.width / 2, goodAt.y + goodAt.height / 2);
+  await tv.mouse.click(tvAt.x + tvAt.width / 2, tvAt.y + tvAt.height / 2);
+  await sleep(100);
+  check(await G(() => Host.game.judging?.right === true) && JSON.stringify(await lily.locator('.pbig.good').boundingBox()) === JSON.stringify(goodAt),
+    "Lily and the TV pressing Correct in the same place, just after Ben, doesn't undo it");
   check(await waitFor(() => G(id => Host.game.W(id).includes(Host.game.q?.cat ?? 0), granId)), 'right: Gran wins the slice');
   check(await waitFor(() => G(id => Host.game.phase === 'roll' && Host.game.turnPid === id, granId), 8000), '…and rolls again');
   check(await waitFor(() => gran.evaluate(() => /1 of 3/.test(document.querySelector('.pslices')?.innerText || ''))), "Gran's phone shows 1 of 3");
