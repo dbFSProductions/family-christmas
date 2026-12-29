@@ -42,6 +42,28 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => tv.evaluate(() => Host.activePlayers().length === 2)), '2 players join');
   const G = fn => tv.evaluate(fn);
 
+  // The full screen button: corners pointing out to go in, and in to leave, in the lobby
+  // and in a game, however full screen is left.
+  const fsButton = async where => {
+    const look = () => G(() => { const b = document.querySelector('[data-act=fullscreen]'), r = b.querySelector('svg').getBoundingClientRect();
+      return { label: b.getAttribute('aria-label'), icon: b.querySelector('path').getAttribute('d'), full: !!document.fullscreenElement, ok: r.width > 8 && r.height < b.getBoundingClientRect().height }; });
+    const is = (full, label) => waitFor(async () => { const l = await look(); return l.full === full && l.label === label; }, 5000);
+    const before = await look();
+    await shot(tv, `fullscreen-${where}-off`);
+    await tv.click('[data-act=fullscreen]');
+    const on = await is(true, 'Leave full screen'), during = await look();
+    await shot(tv, `fullscreen-${where}-on`);
+    await tv.click('[data-act=fullscreen]');
+    const off = await is(false, 'Full screen'), after = await look();
+    await tv.click('[data-act=fullscreen]');
+    await is(true, 'Leave full screen');
+    await G(() => document.exitFullscreen());   // as Esc does: without the button
+    const esc = await is(false, 'Full screen');
+    check(before.label === 'Full screen' && on && off && esc && during.icon !== before.icon && after.icon === before.icon && before.ok && during.ok,
+      `${where}: the full screen button shows its other icon while full screen, and goes back`);
+  };
+  await fsButton('lobby');
+
   // Every game on the menu has its rules written down, except Name That Tune, whose
   // own first screen explains how it's played.
   check(await G(() => GAME_LIST.filter(g => g.id !== 'music').every(g => Array.isArray(g.rules) && g.rules.length >= 3)),
@@ -57,6 +79,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   check(await waitFor(() => gran.evaluate(() => document.body.innerText.includes('How to play') && document.body.innerText.includes('Take turns to choose a category'))),
     "Gran's phone shows the rules too");
   await shot(tv, 'rules-tv');
+  await fsButton('game');
   await shot(gran, 'rules-phone');
   // The TV fits the card without scrolling.
   check(await G(() => { const m = document.querySelector('.host main'); return m.scrollHeight <= m.clientHeight + 2; }), 'the card fits on the TV');

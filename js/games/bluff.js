@@ -18,9 +18,10 @@ class BluffGame {
 
   makeDeck() {
     const used = store.get('bdg-used-bluff', []);
-    let avail = BLUFF_WORDS.filter(w => !used.includes(w.w));
-    if (avail.length < this.rounds) { store.set('bdg-used-bluff', []); avail = BLUFF_WORDS.slice(); }
-    return shuffle(avail).slice(0, this.rounds);
+    const words = BLUFF_WORDS.map(w => w.w);
+    // The words not played yet, then (if there aren't enough) some of those played longest ago.
+    const deck = [...shuffle(words.filter(w => !used.includes(w))), ...shuffle(Asked.oldest(words, used))].slice(0, this.rounds);
+    return shuffle(deck).map(w => BLUFF_WORDS.find(x => x.w === w));
   }
 
   destroy() { clearTimeout(this.timer); }
@@ -30,9 +31,7 @@ class BluffGame {
 
   startRound() {
     this.word = this.deck[this.round];
-    const used = store.get('bdg-used-bluff', []);
-    used.push(this.word.w);
-    store.set('bdg-used-bluff', used);
+    Asked.add('bdg-used-bluff', this.word.w);
     this.phase = 'write';
     this.subs = {};      // pid -> { text }, or { house: i, text } for their i-th ready-made bluff
     this.deal = {};      // pid -> the ready-made bluffs offered to that player (different for each)

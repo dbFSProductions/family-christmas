@@ -328,7 +328,7 @@ const Player = {
 
   buttonsHtml(buttons) {
     return (buttons || []).map((b, i) =>
-      `<button class="pbig ${b.style || ''}" data-btn="${i}">${esc(b.label)}</button>`).join('');
+      `<button class="pbig ${b.style || ''}${b.off ? ` off${b.picked ? ' picked' : ''}` : ''}" data-btn="${i}"${b.off ? ' disabled' : ''}>${esc(b.label)}</button>`).join('');
   },
 
   renderMessage(v, standalone = false) {
@@ -343,10 +343,11 @@ const Player = {
         ${v.progress ? this.progressHtml(v.progress) : ''}
         ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
-      ${this.buttonsHtml(v.buttons)}`;
+      ${this.buttonsHtml(v.buttons)}
+      ${v.bar ? `<div class="judge-bar phone" role="status"><span>${esc(v.bar.text)}</span><button class="btn" data-btn="${(v.buttons || []).length}">${esc(v.bar.button.label)}</button></div>` : ''}`;
     const cls = isQ ? (v.buttons?.length ? 'phone-q has-btns' : 'phone-q') : '';
     $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner, cls);
-    this.currentButtons = v.buttons || [];
+    this.currentButtons = [...(v.buttons || []), ...(v.bar ? [v.bar.button] : [])];
   },
 
   /* Triv Purs: my points in each category, and the slices of cake I've won. */

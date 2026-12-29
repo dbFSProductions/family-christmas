@@ -39,7 +39,7 @@ There are **no countdown timers**. Each question waits until everyone has answer
 
 ## How to play on the day
 
-1. **TV laptop:** open the games link and choose **📺 This is the TV screen**. Press ⛶ to go full screen.
+1. **TV laptop:** open the games link and choose **📺 This is the TV screen**. Press the button with four corners (top right) to go full screen, and again to leave it.
 2. **Everyone else:** scan the QR code on the TV, type your name once, and you're in.
    **Best:** put the game on your Home Screen first (the phone shows a **📲 Put the game on your Home Screen** link with the steps). It then opens full screen like an app, without the browser bars.
    - *iPhone/iPad:* in **Safari**, tap **Share ⬆︎** → **Add to Home Screen** → **Add**. Open it from the new 👑 *Three Kings* icon and type your name and the code once more (the app doesn't share Safari's memory).

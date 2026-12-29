@@ -309,7 +309,8 @@ function triviaBank(catId, want) {
 /* Draw a question that hasn't been asked recently (remembered between games).
    'easy' and 'hard' draw only those. 'medium' mixes medium and easy ones, half and
    half: gentler, and longer before any repeat. Once one bank has been used up it carries
-   on with the other, and only when both have does it start again.
+   on with the other, and only when both have do the ones asked longest ago come round
+   again (Asked in js/common.js).
    ok(row): can this game ask it? */
 function triviaDraw(catId, want, ok = () => true) {
   const level = triviaBank(catId, want).level;
@@ -317,13 +318,10 @@ function triviaDraw(catId, want, ok = () => true) {
     const { all, key } = triviaBank(catId, l);
     return { all, key, can: all.map((_, i) => i).filter(i => ok(all[i])), used: store.get(key, []) };
   }).filter(b => b.can.length);
-  const left = b => b.can.filter(i => !b.used.includes(i));
-  if (!banks.some(b => left(b).length)) {
-    for (const b of banks) { b.used = b.used.filter(i => !b.can.includes(i)); store.set(b.key, b.used); }
-  }
-  const b = pickRandom(banks.filter(b => left(b).length));
-  const i = pickRandom(left(b));
-  store.set(b.key, [...b.used, i]);
+  const fresh = banks.filter(b => b.can.some(i => !b.used.includes(i)));
+  const b = pickRandom(fresh.length ? fresh : banks);
+  const i = pickRandom(Asked.next(b.can, b.used));
+  Asked.add(b.key, i);
   return { row: b.all[i], level };
 }
 function triviaUsedKey(catId, level) {

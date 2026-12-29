@@ -421,8 +421,7 @@ class CakeGame {
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       text = `${c.icon} ${this.q.kind === 'final' ? 'final question' : esc(c.name)}${Catchup.tag(this.q)}: answer out loud!`;
-      btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
-      if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
+      btns = Judging.tvButtons(this);
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${esc(turn.name)}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
   }
@@ -522,7 +521,7 @@ class CakeGame {
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat), tvReads = Speech.readsQuestions();
       const what = this.q.kind === 'final' ? 'final question' : this.q.kind === 'cake' ? `question for the ${c.name} slice` : `${c.name} question`;
-      if (this.judging) return Judging.phoneView(this, p, this.q.kind === 'final' ? '⭐' : c.icon);
+      if (me && this.judging) return Judging.answererView(this, this.q.kind === 'final' ? '⭐' : c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
         return { kind: 'message', emoji: this.q.kind === 'final' ? '⭐' : c.icon, head: `Your ${what}${Catchup.mark(this.q)}!`, html: true,
@@ -535,7 +534,7 @@ class CakeGame {
         text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.answerHtml(this.q)}${this.q.opts ? '' : tvReads   // no room for this as well as four answers
           ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
           : `Then press whether ${esc(who)} got it right.`}`,
-        buttons: [{ label: '✅ Correct', action: 'judge', value: 'right', style: 'good' }, { label: '❌ Wrong', action: 'judge', value: 'wrong', style: 'bad' }],
+        buttons: Judging.phoneButtons(this), bar: Judging.phoneBar(this),
       };
     }
     if (this.phase === 'pickcat') {

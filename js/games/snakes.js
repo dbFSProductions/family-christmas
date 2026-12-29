@@ -596,8 +596,7 @@ class SnakesGame {
     } else if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       text = `${this.q.final ? '🏁 Final ' : ''}${c.icon} ${esc(c.name)} question${Catchup.tag(this.q)}: answer out loud!`;
-      btns = '<button class="btn small" data-act="reread" title="Read it again">🔊</button><button class="btn small" data-act="judge" data-val="right">✅</button><button class="btn small" data-act="judge" data-val="wrong">❌</button>';
-      if (this.judging) { text = `${esc(Judging.said(this))}…`; btns = Judging.tvButton; }
+      btns = Judging.tvButtons(this);
     } else text = esc(this.msg);
     return `<div class="sl-status">${tokenHtml(turn)}<b>${who}</b>${die}<span class="tx">${text}</span>${btns}</div>`;
   }
@@ -766,7 +765,7 @@ class SnakesGame {
     if (this.phase === 'question') {
       const c = this.cat(this.q.cat);
       const tvReads = Speech.readsQuestions();   // the TV reads the question out (see ask)
-      if (this.judging) return Judging.phoneView(this, p, c.icon);
+      if (me && this.judging) return Judging.answererView(this, c.icon);
       if (me) {
         // The question is on every phone, even while someone reads it out (beta test).
         return { kind: 'message', emoji: c.icon, head: `${this.q.final ? 'Final ' : ''}${c.name} question${Catchup.mark(this.q)}!`, html: true,
@@ -779,7 +778,7 @@ class SnakesGame {
         text: `<div class="sl-pq">${esc(this.q.q)}</div>${FourAnswers.answerHtml(this.q)}${this.q.opts ? '' : tvReads   // no room for this as well as four answers
           ? `The TV is reading it out. When ${esc(who)} answers, press whether they got it right.`
           : `Then press whether ${esc(who)} got it right.`}`,
-        buttons: [{ label: '✅ Correct', action: 'judge', value: 'right', style: 'good' }, { label: '❌ Wrong', action: 'judge', value: 'wrong', style: 'bad' }],
+        buttons: Judging.phoneButtons(this), bar: Judging.phoneBar(this),
       };
     }
     if (me && this.phase === 'roll') return { kind: 'roll', title: this.again ? 'Roll again!' : 'Your turn!', prompt: where, action: 'roll' };

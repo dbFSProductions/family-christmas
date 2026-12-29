@@ -120,6 +120,60 @@ const check = (ok, msg) => { console.log((ok ? 'PASS ' : 'FAIL ') + msg); if (!o
     set('uk');
     return res;
   });
+  // Once everything has been asked (a few nights of playing), what was asked last must not
+  // come straight back: only the half asked longest ago, in every game with a memory.
+  const again = await tv.evaluate(() => {
+    const bad = [], seen = {};
+    // Play through a list of n three times over: no question within the last half of it.
+    const run = (name, n, draw) => {
+      const asked = [];
+      for (let k = 0; k < n * 3; k++) {
+        const q = draw(), gap = asked.lastIndexOf(q) < 0 ? Infinity : asked.length - asked.lastIndexOf(q);
+        if (gap <= Math.floor(n / 2)) bad.push(`${name}: "${q}" came back after ${gap}`);
+        if (k < n && gap !== Infinity) bad.push(`${name}: "${q}" repeated before all were asked`);
+        asked.push(q);
+      }
+      seen[name] = n;
+    };
+    store.set('bdg-region', 'uk');
+    for (const c of TRIVIA_CATEGORIES.map(c => c.id)) for (const l of ['easy', 'hard']) {
+      const { all, key } = triviaBank(c, l);
+      store.set(key, []);
+      run(`${l} ${c}`, all.length, () => triviaDraw(c, l).row[0]);
+    }
+    // Easy and medium mixed: nothing from the latest half of either list.
+    for (const l of ['easy', 'medium']) { const { all, key } = triviaBank('geo', l); store.set(key, all.map((_, i) => i)); }
+    for (let k = 0; k < 300; k++) {
+      const before = ['easy', 'medium'].map(l => { const b = triviaBank('geo', l), u = store.get(b.key, []); return u.slice(Math.ceil(u.length / 2)).map(i => b.all[i][0]); }).flat();
+      const q = triviaDraw('geo', 'medium').row[0];
+      if (before.includes(q)) bad.push(`mixed geo: "${q}" was asked lately`);
+    }
+    // Saved by an older version, or before the lists changed: places that no longer exist.
+    const { all, key } = triviaBank('geo', 'hard');
+    store.set(key, [999, ...all.map((_, i) => i), 998]);
+    if (!all.includes(triviaDraw('geo', 'hard').row)) bad.push('an old saved list breaks the draw');
+
+    for (const d of MUSIC_QUIZ_DECADES.map(d => d.id)) {
+      store.set('bdg-used-mq-' + d, []);
+      run(`music quiz ${d}`, MUSIC_QUIZ[d].length, () => MusicQuizGame.prototype.draw.call({ hard: false }, d).q);
+    }
+    store.set('bdg-used-bnb', []);
+    run('brothers', BROTHERS_QUIZ.length, () => BrothersGame.prototype.draw.call({}).band);
+
+    // Bluff: the words left over first, and never one from the last few games.
+    store.set('bdg-used-bluff', BLUFF_WORDS.slice(2).map(w => w.w));
+    const late = BLUFF_WORDS.slice(2 + Math.ceil((BLUFF_WORDS.length - 2) / 2)).map(w => w.w);
+    for (let k = 0; k < 50; k++) {
+      const deck = BluffGame.prototype.makeDeck.call({ rounds: 8 }).map(w => w.w);
+      if (deck.length !== 8 || new Set(deck).size !== 8) bad.push('bluff: not 8 different words');
+      if (!BLUFF_WORDS.slice(0, 2).every(w => deck.includes(w.w))) bad.push('bluff: left out a word nobody has had');
+      if (deck.some(w => late.includes(w))) bad.push('bluff: a word played lately');
+    }
+    for (const k of Object.keys(localStorage).filter(k => k.startsWith('bdg-used'))) localStorage.removeItem(k);
+    return { bad, lists: Object.keys(seen).length };
+  });
+  check(!again.bad.length && again.lists === 18, `once a list has all been asked, only the half asked longest ago comes round again (${again.lists} lists, and Bluff)${again.bad.length ? ': ' + again.bad.slice(0, 5).join(' | ') : ''}`);
+
   check(!r.badRows.length, `every question has five different answers and no [brackets]${r.badRows.length ? ': ' + r.badRows.slice(0, 5).join(' | ') : ''}`);
   check(!r.badUk.length, `every UK-only wording matches exactly one question${r.badUk.length ? ': ' + r.badUk.slice(0, 5).join(' | ') : ''}`);
   check(r.ukSame, 'UK: the whole of each question list, with its own memory');
