@@ -24,14 +24,10 @@ class BrothersGame extends MusicQuizGame {
   draw() {
     const all = BROTHERS_QUIZ;
     const key = 'bdg-used-bnb';
-    let used = store.get(key, []);
     // Not a band already asked this game, and not one from the last few games if it can be helped.
     const asked = new Set(this.asked || []);
-    let avail = all.map((_, i) => i).filter(i => !used.includes(i) && !asked.has(i));
-    if (!avail.length) { used = []; avail = all.map((_, i) => i).filter(i => !asked.has(i)); }
-    const i = pickRandom(avail);
-    used.push(i);
-    store.set(key, used);
+    const i = pickRandom(Asked.next(all.map((_, i) => i).filter(i => !asked.has(i)), store.get(key, [])));
+    Asked.add(key, i);
     if (!this.asked) this.asked = [];
     this.asked.push(i);
     const [band, word, answer, fact, extra = {}] = all[i];

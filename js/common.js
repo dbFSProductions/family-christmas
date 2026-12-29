@@ -43,6 +43,23 @@ const store = {
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode etc. */ } },
 };
 
+/* What has been asked before, kept between games as a list in the order it was asked.
+   When everything has been asked, the list isn't wiped (last night's questions could come
+   straight back): only the half asked longest ago can come round again. */
+const Asked = {
+  /* Which of these can be asked now: the ones not asked yet or, if none are left, the
+     half asked longest ago. */
+  next(can, used) {
+    const fresh = can.filter(x => !used.includes(x));
+    return fresh.length ? fresh : this.oldest(can, used);
+  },
+  oldest(can, used) {
+    const asked = can.filter(x => used.includes(x)).sort((a, b) => used.lastIndexOf(a) - used.lastIndexOf(b));
+    return asked.slice(0, Math.ceil(asked.length / 2));
+  },
+  add(key, x) { store.set(key, [...store.get(key, []).filter(y => y !== x), x]); },
+};
+
 const PARAMS = new URLSearchParams(location.search);
 const LOCAL_MODE = PARAMS.has('local'); // same-browser testing without the internet
 

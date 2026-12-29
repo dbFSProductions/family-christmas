@@ -802,9 +802,15 @@ const speechStub = () => {
     only1066();
     const q = hard.draw('hist');
     out.hardSkips = !/which year/.test(q.q);
-    // Only the ones it can't ask stay marked as used, plus the one it has just asked.
-    const cannot = banks.flat().filter(r => r[1] !== '1066' && !Blind.canAsk(r[0], r[1])).length;
-    out.hardRecycles = keys.reduce((n, k) => n + store.get(k, []).length, 0) === cannot + 1;
+    // It asked one of the half asked longest ago (of those it can ask), which now counts
+    // as the latest asked, and nothing else about what's been asked was forgotten.
+    out.hardRecycles = banks.filter((all, b) => {
+      const before = all.map((_, i) => i).filter(i => all[i][1] !== '1066'), after = store.get(keys[b], []);
+      const i = all.findIndex(r => r[0] === q.q);
+      if (i < 0) return after.join() !== before.join();   // the other list: untouched
+      const can = before.filter(j => Blind.canAsk(all[j][0], all[j][1]));
+      return !can.slice(0, Math.ceil(can.length / 2)).includes(i) || after.join() !== [...before.filter(j => j !== i), i].join();
+    }).length === 0;
     hard.destroy();
     const normal = new TriviaGame(h, 3, false);
     only1066();
@@ -814,7 +820,7 @@ const speechStub = () => {
     keys.forEach((k, i) => store.set(k, saved[i]));
     return out;
   });
-  check(draws.hardSkips && draws.hardRecycles, 'buzz-in quiz: with only a "which year" question left, it starts the other questions again instead');
+  check(draws.hardSkips && draws.hardRecycles, 'buzz-in quiz: with only a "which year" question left, it goes back to the ones asked longest ago instead');
   check(draws.normalAsks, '… while the ordinary quiz still asks it (it shows the four answers)');
   check(draws.blindRule, '… and the rule is the same one the board games use');
 
