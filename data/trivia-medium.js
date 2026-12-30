@@ -209,7 +209,7 @@ const TRIVIA_MEDIUM = {
     ['Which plotter was caught guarding the gunpowder under Parliament in 1605?', 'Guy Fawkes', 'Robert Catesby', 'Thomas Percy', 'Francis Tresham'],
     ['At which battle in 1815 was Napoleon finally defeated?', 'Waterloo', 'Trafalgar', 'Austerlitz', 'Borodino'],
     ['In which year did the Spanish Armada sail against England?', '1588', '1558', '1603', '1605'],
-    ['Which famous charter did King John agree to in 1215?', 'Magna Carta', 'The Domesday Book', 'The Bill of Rights', 'The Act of Union'],
+    ["What did the ancient Romans race in, pulled by horses?", "Chariots", "Sleighs", "Stagecoaches", "Wheelbarrows"],
     ['In which year did the First World War end?', '1918', '1916', '1919', '1945'],
     ['Which ancient wonder of the world still stands at Giza?', 'The Great Pyramid', 'The Colossus of Rhodes', 'The Lighthouse of Alexandria', 'The Hanging Gardens'],
     ['In 1492, Columbus sailed for the king and queen of which country?', 'Spain', 'Portugal', 'Italy', 'England'],

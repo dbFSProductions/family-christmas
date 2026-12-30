@@ -216,7 +216,7 @@ const TRIVIA_EASY = {
     ['Who gave the famous "I have a dream" speech in 1963?', 'Martin Luther King Jr', 'Malcolm X', 'John F. Kennedy', 'Nelson Mandela'],
     ['Which Anglo-Saxon king is said to have burnt the cakes?', 'Alfred the Great', 'Canute', 'Harold II', 'Edward the Confessor'],
     ['Which famous prehistoric stone circle stands on Salisbury Plain?', 'Stonehenge', 'Avebury', 'Callanish', 'Castlerigg'],
-    ['What was the name of the plague that swept across Europe in the 1340s?', 'The Black Death', 'The Great Plague', 'The Red Death', 'The Sweating Sickness'],
+    ["What do we call a house built from blocks of snow?", "An igloo", "A wigwam", "A log cabin", "A tepee"],
     ['Which South African leader was freed from prison in 1990?', 'Nelson Mandela', 'Desmond Tutu', 'F. W. de Klerk', 'Steve Biko'],
     ['In which year did the First World War begin?', '1914', '1904', '1918', '1939'],
     ['Which Roman town was buried when Mount Vesuvius erupted in AD 79?', 'Pompeii', 'Rome', 'Venice', 'Florence'],
