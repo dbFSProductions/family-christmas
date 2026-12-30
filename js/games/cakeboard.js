@@ -614,7 +614,8 @@ const BoardFlat = {
     for (const m of st.markers) {
       const s = sq[m.node];
       for (const id of m.path.slice(0, -1)) out += `<circle cx="${sq[id].x}" cy="${sq[id].z}" r=".22" fill="#fff" stroke="${st.turnColor}" stroke-width=".08"/>`;
-      out += `<circle cx="${s.x}" cy="${s.z}" r="${m.node === 'hub' ? CAKE.HUB + 0.2 : 1.25}" fill="none" stroke="${st.turnColor}" stroke-width=".28"/>
+      const r = m.node === 'hub' ? CAKE.HUB + 0.2 : 1.25, ring = (r, col, w, o = 1) => `<circle cx="${s.x}" cy="${s.z}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${o}"/>`;
+      out += `${ring(r + 0.55, st.turnColor, 1.1, 0.35)}${ring(r + 0.3, st.turnColor, 0.6, 0.6)}${ring(r, '#14082a', 0.6)}${ring(r, '#ffe600', 0.34)}
         <circle cx="${s.x}" cy="${s.z - 1.9}" r=".8" fill="#fff" stroke="${st.turnColor}" stroke-width=".18"/>
         <text class="cb-letter" x="${s.x}" y="${s.z - 1.85}" font-size="1.05" font-weight="900" text-anchor="middle" dominant-baseline="central" fill="#1a1a1a">${m.letter}</text>`;
     }

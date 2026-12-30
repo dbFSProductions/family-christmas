@@ -82,6 +82,8 @@ const noWebGL = () => {
   check(opts.includes('r0') && opts.length === 6, `six places to go, one per lane, including the cake square r0 (${opts})`);
   check(await G(() => Host.game.boardState().markers.length === 6 && Host.game.boardState().focus.kind === 'frame'), 'the TV marks them A–F and zooms in on them');
   check(await G(() => Board3D.markers.children.length > 6), '…drawn on the 3D board');
+  check(await G(() => { const m = Board3D.markers.children; return m.filter(x => x.userData.pulse != null).length === 6 && m.filter(x => x.userData.glow != null && x.material.map).length === 6; }),
+    '…each with a bright ring and a wide glow in the player\'s colour');
   check(await waitFor(() => gran.evaluate(() => document.querySelectorAll('[data-opt]').length === 6)), "Gran's phone has 6 letters to choose from");
   check(await ben.evaluate(() => !document.querySelector('[data-opt]')), "…Ben's phone doesn't");
   await sleep(1500);
