@@ -12,6 +12,14 @@ async function waitFor(fn, ms = 15000, step = 100) {
   return false;
 }
 
+/* Which kind of question comes up is a draw: about half show four answers. For the checks on
+   how one of the others looks (no answers to pick from), only draw those. */
+const onlyOpen = page => page.evaluate(() => {
+  const real = FourAnswers.draw;
+  window.__drawAny = () => { FourAnswers.draw = real; };
+  FourAnswers.draw = (cat, want) => { let q; do q = real.call(FourAnswers, cat, 'easy'); while (q.opts); return { ...q, level: want, easier: want === 'easy' }; };
+});
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -169,6 +177,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Lily').pid), 6000);
 
   // Set up a question: Lily's piece on 1 rolls a 1 to square 2 (Geography).
+  await onlyOpen(tv);
   const lid = await id('Lily');
   await G(lid => { Host.game.P(lid)[0] = 1; Host.game.nextDice = [1]; Host.update(); }, lid);
   await waitFor(() => lily.evaluate(() => !!document.querySelector('[data-roll]')));
@@ -452,6 +461,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
     }
   }
 
+  await G(() => window.__drawAny());
+
   // Hard questions (someone on a streak): four answers on every phone, the right one marked
   // on everyone's but the player answering's, and it all fits. Tried with the longest.
   const hardQ = await G(gid => {
@@ -463,7 +474,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     g.ask('geo');
     const drawn = g.q.level === 'hard' && g.q.opts.length === 4 && g.q.opts.includes(g.q.answer);
     const len = r => r.join('').length, all = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_EASY].flatMap(b => Object.values(b).flat());
-    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
+    const row = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_CATALAN.hard, TRIVIA_CATALAN.medium].flatMap(b => Object.values(b).flat()).concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
     g.q = { ...g.q, q: row[0], answer: row[1], opts: row.slice(1) };
     Host.update(); Host.render();
     return { drawn, tv: /🔥 harder/.test(document.querySelector('.sl-status').innerText), opts: row.slice(1), said: document.querySelector('.sl-status').innerText, clean: !row.slice(1).some(o => document.body.innerText.includes(o)) };
@@ -488,6 +499,26 @@ async function waitFor(fn, ms = 15000, step = 100) {
     Speech.mode = was;
     return said[0] === q.q && q.opts.every(o => said[1].includes(o));
   }), '…and the TV reads the four answers out when it is set to read them');
+
+  // An ordinary medium question has four answers too, and while a ✅ / ❌ can still be undone
+  // the player answering isn't shown which was right.
+  const medQ = await G(gid => {
+    const g = Host.game, keepHold = Judging.HOLD_MS;
+    g.form = {}; g.judging = null;
+    do g.ask('geo'); while (!TRIVIA_MEDIUM.geo.some(r => r[0] === g.q.q));
+    Judging.HOLD_MS = 60000; window.__hold = keepHold;
+    return { opts: g.q.opts, level: g.q.level, answer: g.q.answer, q: g.q.q };
+  }, await id('Gran'));
+  check(medQ.level === 'medium' && medQ.opts?.length === 4 && medQ.opts.includes(medQ.answer), 'a medium question comes with four answers');
+  await waitFor(() => lily.evaluate(q => document.body.innerText.includes(q) && !!document.querySelector('.sl-opts'), medQ.q));
+  await waitFor(() => gran.evaluate(q => document.body.innerText.includes(q) && !!document.querySelector('.sl-opts'), medQ.q));
+  const granM = await optsOn(gran), lilyM = await optsOn(lily);
+  check(granM.n.join() === medQ.opts.join() && !granM.right && !granM.ticks && lilyM.n.join() === medQ.opts.join() && lilyM.right === 1, "…on Gran's phone with none marked, and on Lily's with the right one marked");
+  check(await lily.evaluate(() => /Read it all out/.test(document.body.innerText)), "…and Lily's phone says to read it all out");
+  await lily.click('[data-btn="1"]');   // Wrong
+  check(await waitFor(() => gran.evaluate(q => /Wrong/.test(document.body.innerText) && document.body.innerText.includes(q), medQ.q))
+    && await gran.evaluate(() => !document.querySelector('.sl-opts .right, .sl-pa')) , "…and after Wrong is pressed, Gran's phone still doesn't say which was right");
+  await G(() => { Judging.undo(Host.game); Judging.HOLD_MS = window.__hold; });
 
   const heard = await tv.evaluate(() => [...new Set(Sfx.log)].sort().join(','));
   check(heard === 'bump,dice,ladder,right,snake,step,wrong', `the TV played every sound effect (${heard})`);
@@ -555,10 +586,10 @@ async function waitFor(fn, ms = 15000, step = 100) {
     store.set('bdg-used-medium-geo', []);   // earlier checks may have used them all
     const mix = [...Array(20)].map(() => { g.ask('geo'); return g.q.q; });
     const inMix = mix.every(q => has(TRIVIA_MEDIUM.geo, q) || has(TRIVIA_EASY.geo, q)) && mix.some(q => has(TRIVIA_MEDIUM.geo, q));
-    const noDates = [...Array(60)].every(() => { g.ask('hist'); return /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });
+    const choices = [...Array(60)].every(() => { g.ask('hist'); return (has(TRIVIA_MEDIUM.hist, g.q.q) || Blind.needsChoices(g.q.q)) === !!g.q.opts && (!g.q.opts || (g.q.opts.length === 4 && g.q.opts.includes(g.q.answer))); });
     me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; Host.update();
-    return inEasy && inMix && noDates;
-  }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (dates and Prime Ministers with four answers, the rest without)');
+    return inEasy && inMix && choices;
+  }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (the medium ones, dates and Prime Ministers with four answers, the easy ones without)');
 
   // Sent back to the start while everyone else is near the end: easy questions until caught up.
   for (const need of [1, 2]) {

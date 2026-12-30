@@ -330,13 +330,13 @@ function triviaDraw(catId, want, ok = () => true) {
   const level = triviaBank(catId, want).level;
   const banks = (level === 'medium' ? ['medium', 'easy'] : [level]).map(l => {
     const { all, key } = triviaBank(catId, l);
-    return { all, key, can: all.map((_, i) => i).filter(i => ok(all[i])), used: store.get(key, []) };
+    return { all, key, from: l, can: all.map((_, i) => i).filter(i => ok(all[i])), used: store.get(key, []) };
   }).filter(b => b.can.length);
   const fresh = banks.filter(b => b.can.some(i => !b.used.includes(i)));
   const b = pickRandom(fresh.length ? fresh : banks);
   const i = pickRandom(Asked.next(b.can, b.used));
   Asked.add(b.key, i);
-  return { row: b.all[i], level };
+  return { row: b.all[i], level, from: b.from };   // from: the bank it came out of (medium has easy ones mixed in)
 }
 function triviaUsedKey(catId, level) {
   const prefix = `bdg-used-${level}-`;

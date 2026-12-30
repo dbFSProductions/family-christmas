@@ -16,6 +16,14 @@ const noWebGL = () => {
   HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); };
 };
 
+/* Which kind of question comes up is a draw: about half show four answers. For the checks on
+   how one of the others looks (no answers to pick from), only draw those. */
+const onlyOpen = page => page.evaluate(() => {
+  const real = FourAnswers.draw;
+  window.__drawAny = () => { FourAnswers.draw = real; };
+  FourAnswers.draw = (cat, want) => { let q; do q = real.call(FourAnswers, cat, 'easy'); while (q.opts); return { ...q, level: want, easier: want === 'easy' }; };
+});
+
 (async () => {
   const browser = await chromium.launch();
   const newCtx = async () => {
@@ -59,6 +67,7 @@ const noWebGL = () => {
   // A slow voice (a cloud voice still reading the introduction): nobody can roll until it's finished.
   await G(() => { window.__real = { say: Speech.say, busy: Speech.busy, mode: Speech.mode }; window.__busy = true;
     Speech.say = () => {}; Speech.busy = () => window.__busy; Speech.mode = 'question'; });
+  await onlyOpen(tv);
   await tv.click('[data-act=startGame][data-val=cake-quick]');
   await new Promise(r => setTimeout(r, 7500));
   check(await G(() => Host.game.phase === 'intro' && !Host.game.turnPid), 'the voice is still reading the introduction after 7½ seconds: no turn yet');
@@ -155,6 +164,7 @@ const noWebGL = () => {
   await G(() => Host.onAction(HOST_ACTOR, 'judge', 'wrong'));
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid !== Host.players.find(p => p.name === 'Ben').pid), 8000 + 3000);  // + the Undo wait
   check(await G(() => Host.game.form?.[Host.players.find(p => p.name === 'Ben').pid]?.wrong >= 1), 'catch-up: the wrong answer counts towards easier questions for Ben');
+  await G(() => window.__drawAny());
   // Catch-up: a player who's got two wrong in a row gets easier questions, marked 🌱.
   check(await G(() => {
     const g = Host.game, ben = Host.players.find(p => p.name === 'Ben'), keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
@@ -168,10 +178,10 @@ const noWebGL = () => {
     g.form = {};
     g.ask(0, 'q');
     const normal = g.q.level === 'medium' && !g.q.easier && finalNormal &&
-      [...Array(60)].every(() => { g.ask(2, 'q'); return g.cat(2).id === 'hist' && /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });   // dates and PMs come with four answers
+      [...Array(60)].every(() => { g.ask(2, 'q'); return g.cat(2).id === 'hist' && (TRIVIA_MEDIUM.hist.some(x => x[0] === g.q.q) || Blind.needsChoices(g.q.q)) === !!g.q.opts; });   // medium ones, dates and PMs come with four answers
     Object.assign(g, keep); Host.update();
     return easier && marked && normal;
-  }), 'catch-up: easy questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question); dates and Prime Ministers come with four answers');
+  }), 'catch-up: easy questions after two wrong in a row, marked 🌱 on the TV and the phone (but not for the final question); medium questions, dates and Prime Ministers come with four answers');
   // A 🌱 young player: easier questions to start with, medium once they've climbed (the
   // final question too), and their answers count towards it.
   check(await G(() => {
@@ -197,7 +207,7 @@ const noWebGL = () => {
     const g = Host.game; window.__keep = { turnPid: g.turnPid, q: g.q, phase: g.phase, form: g.form };
     g.turnPid = id; g.form = { [id]: { down: 0, wrong: 0, right: 0 } }; g.ask(0, 'cake');
     window.__hard = g.q.level === 'hard' && g.q.opts.length === 4;
-    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().sort((a, b) => b.join('').length - a.join('').length)[0];
+    const row = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_CATALAN.hard, TRIVIA_CATALAN.medium].flatMap(b => Object.values(b).flat()).sort((a, b) => b.join('').length - a.join('').length)[0];
     g.q = { ...g.q, cat: 4, q: row[0], answer: row[1], opts: row.slice(1) };   // the longest category name
     Host.update();
   }, granId);
@@ -302,6 +312,7 @@ const noWebGL = () => {
   await tv3.evaluate(() => { window.__said = []; Speech.say = t => window.__said.push(t); });
   const [ann, bob] = await join(ctx3, 'TALK', ['Ann', 'Bob']);
   await waitFor(() => tv3.evaluate(() => Host.activePlayers().length === 2));
+  await onlyOpen(tv3);
   await tv3.click('[data-act=startGame][data-val=cake-quick]');
   check(await tv3.evaluate(() => Host.game.phase === 'intro' && /board game/.test(window.__said.join(' '))), 'speech on: the TV explains the game');
   check(await waitFor(() => tv3.evaluate(() => Host.game.phase === 'roll'), 9000), '…then the first turn starts');
@@ -393,6 +404,7 @@ const noWebGL = () => {
   await tv5.click('#hostHeader [data-act=settings]'); // the voice settings are behind ⚙️ Settings
   check(await tv5.evaluate(() => /Rules &amp; scores|Rules & scores/.test(document.querySelector('[data-act=speech][data-val=rules]')?.textContent || '') && document.querySelector('[data-act=speech][data-val=rules]').classList.contains('gold')), 'the TV menu has a "Rules & scores" speech setting');
   await tv5.click('#hostHeader [data-act=settings]'); // ✓ Done: back to the games
+  await onlyOpen(tv5);
   await tv5.click('[data-act=startGame][data-val=cake-quick]');
   await waitFor(() => tv5.evaluate(() => Host.game.phase === 'roll'), 9000);
   check(await tv5.evaluate(() => /board game/.test(window.__said.join(' '))), 'rules & scores: the TV still explains the game');

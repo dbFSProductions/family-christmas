@@ -482,14 +482,14 @@ const Catchup = {
   mark(q) { return q.level === 'easy' ? ' 🌱' : q.level === 'hard' ? ' 🔥' : ''; },
 };
 
-/* The board games' questions are answered out loud. Hard ones, and ones that make no
-   sense or are too hard without them (Blind.needsChoices: dates, Prime Ministers), show
-   four answers on every phone: q.opts. The others have q.opts = null. */
+/* The board games' questions are answered out loud. Only the easy ones have no answers to
+   pick from (q.opts = null). Medium and hard ones, and easy ones that make no sense
+   without them (Blind.needsChoices: dates, Prime Ministers), show four on every phone: q.opts. */
 const FourAnswers = {
   draw(catId, want) {
-    const { row, level } = triviaDraw(catId, want);
+    const { row, level, from } = triviaDraw(catId, want);
     const [q, answer, ...wrong] = row;
-    return { cat: catId, q, answer, level, easier: level === 'easy', opts: level === 'hard' || Blind.needsChoices(q) ? shuffle([answer, ...wrong]) : null };
+    return { cat: catId, q, answer, level, easier: level === 'easy', opts: from !== 'easy' || Blind.needsChoices(q) ? shuffle([answer, ...wrong]) : null };
   },
   /* right: mark the right one (never on the phone of the player answering). */
   html(q, right = false) {
