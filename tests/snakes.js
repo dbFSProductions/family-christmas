@@ -351,14 +351,14 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 6, gid), 6000), 'the snake on 16 slides down to 6');
 
-  // Bounce: from 46, a 6 goes up to 50 and back 2 to 48… which is a snake down to 34.
+  // No exact roll needed: from 46, a 6 (or a 4) stops at the finish, 50.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
   await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.nextDice = [6]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
-  check(await G(() => Host.game.moves[0].to === 48 && Host.game.moves[0].note.includes('bounces')), 'an overshoot bounces back from the finish');
+  check(await G(() => { const m = Host.game.moves[0]; return m.to === 50 && m.path.join() === '47,48,49,50' && m.note.includes('finish'); }), 'a roll bigger than needed stops at the finish');
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 34, gid), 8000), '…and the snake on 48 takes it to 34');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 50 && Host.game.phase === 'roll', gid), 8000), '…and the piece stays there');
 
   // Full game, the first piece home: no final question, it just waits at the finish.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);

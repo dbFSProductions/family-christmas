@@ -2,7 +2,8 @@
  * Snakes & Questions — a board game on the TV, played with dice on the phones.
  *
  * Quick game: each player has 1 piece. Full game: 2. They start on square 1. On your turn
- * you tap Roll on your phone; with 2 pieces, you then choose which to move. The finish (square 50) needs an exact roll: any extra bounces you back.
+ * you tap Roll on your phone; with 2 pieces, you then choose which to move. Any roll that
+ * reaches the finish (square 50) will do: the piece stops there, whatever is left over.
  *
  * Squares:
  *  - question (the six Triv Purs categories): the OTHER players' phones show the
@@ -171,22 +172,14 @@ class SnakesGame {
     const m = { i, from, ok: false };
     if (from === SNAKES_END) return { ...m, note: 'Already at the finish' };
     const path = [];
-    let to;
-    let pos = from, dir = 1;
-    for (let k = 0; k < d; k++) {
-      if (pos === SNAKES_END) dir = -1;
-      pos += dir;
-      path.push(pos);
-    }
-    to = pos;
+    const to = Math.min(from + d, SNAKES_END);   // no exact roll needed for the finish
+    for (let pos = from + 1; pos <= to; pos++) path.push(pos);
     const s = this.sq(to);
     const rest = s.t === 'snake' || s.t === 'ladder' ? s.to : to;
     const bump = this.isSafe(rest) ? [] : this.othersOn(rest, pid);
     const there = this.othersOn(rest, pid).length + this.P(pid).filter((p, j) => j !== i && p === rest).length;
     if (this.sq(rest).t === 'safe' && there >= 2) return { ...m, note: `🛡️ Square ${rest} is safe and full` };
-    const bounced = from + d > SNAKES_END;
     const bits = [];
-    if (bounced) bits.push(`bounces back to ${to}`);
     if (s.t === 'q') bits.push(`${this.cat(s.cat).icon} ${this.cat(s.cat).name} question`);
     else if (s.t === 'snake') bits.push(`🐍 Snake! Down to ${s.to}`);
     else if (s.t === 'ladder') { const c = this.cat(this.sq(s.to).cat); bits.push(`🪜 Ladder up to ${s.to}, if you answer ${c ? `a ${c.icon} ${c.name} question` : 'a question'}`); }
