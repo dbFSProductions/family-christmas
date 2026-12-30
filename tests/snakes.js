@@ -250,18 +250,20 @@ async function waitFor(fn, ms = 15000, step = 100) {
     const inside = ([l, t, r, b]) => [[(l + r) / 2, (t + b) / 2], [(l + r) / 2, t + 5], [(l + r) / 2, b - 5]];
     const held = () => G(() => !!Host.game.judging);
     await G(() => { window.__hold = Judging.HOLD_MS; Judging.HOLD_MS = 60000; window.__q = Host.game.q; });
-    for (const vp of [size, { width: 320, height: 568 }]) for (const four of [false, true]) for (const verdict of ['right', 'wrong']) {
-      const name = `${vp.width}px ${four ? 'four answers' : 'one answer'} ${verdict}`;
+    for (const vp of [size, { width: 320, height: 568 }]) for (const four of [false, true, 'long']) for (const verdict of ['right', 'wrong']) {
+      const name = `${vp.width}px ${four === 'long' ? 'long question' : four ? 'four answers' : 'one answer'} ${verdict}`;
       await gran.setViewportSize(vp);
-      await G(four => { const g = Host.game; g.judging = null; g.q = { ...window.__q, opts: four ? [window.__q.answer, 'One', 'Two', 'Three'] : null }; Host.update(); }, four);
-      await waitFor(() => gran.evaluate(four => !!document.querySelector('.sl-opts') === four && !/Undo/.test(document.body.innerText), four));
+      await G(four => { const g = Host.game; g.judging = null; g.q = { ...window.__q, ...(four === 'long' ? { q: 'A long question that goes on and on for a while, '.repeat(6) } : {}), opts: four ? [window.__q.answer, 'One', 'Two', 'Three'] : null }; Host.update(); }, four);
+      await waitFor(() => gran.evaluate(four => !!document.querySelector('.sl-opts') === !!four && (four !== 'long' || /on and on/.test(document.body.innerText)) && !/Undo/.test(document.body.innerText), four));
       await sleep(150);
+      await gran.evaluate(() => { const c = document.querySelector('.content'); c.scrollTop = c.scrollHeight; });   // a long question: scroll down to the buttons
       const phone = await spots(gran, '[data-btn]'), screen = await spots(tv, '#hostHeader [data-act=judge]');
       await G(v => Host.game.judge(v === 'right', Host.players.find(p => p.name === 'Ben').pid), verdict);
       await waitFor(() => gran.evaluate(() => /Undo/.test(document.body.innerText)));
       await waitFor(() => tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')));
       await sleep(150);
-      if (four) { await shot(gran, `judged-phone-${vp.width}-${verdict}`); await shot(tv, `judged-tv-${verdict}`); }
+      if (four === 'long' && !(await gran.evaluate(() => document.querySelector('.content').scrollTop > 0)) && vp.width === 320) bad.push(`${name}: not long enough to scroll`);
+      if (four) { await shot(gran, `judged-phone-${vp.width}-${four}-${verdict}`); await shot(tv, `judged-tv-${verdict}`); }
       if (JSON.stringify(await spots(gran, '[data-btn]')) !== JSON.stringify(phone)) bad.push(`${name}: the phone's buttons moved`);
       if (JSON.stringify(await spots(tv, '#hostHeader [data-act=judge]')) !== JSON.stringify(screen)) bad.push(`${name}: the TV's buttons moved`);
       for (const [p, list] of [[gran, phone], [tv, screen]]) for (const at of list.flatMap(inside)) {
@@ -269,8 +271,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
         await sleep(40);
         if (!(await held())) { bad.push(`${name}: a tap at ${at} on the ${p === tv ? 'TV' : 'phone'} undid it`); break; }
       }
-      const undo = await gran.evaluate(() => { const b = [...document.querySelectorAll('[data-btn]')].find(b => /Undo/.test(b.innerText)), r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b; });
-      if (!undo) bad.push(`${name}: Undo can't be reached on the phone`);
+      const undo = await gran.evaluate(() => { const b = [...document.querySelectorAll('[data-btn]')].find(b => /Undo/.test(b.innerText)), r = b?.getBoundingClientRect(); return !!r && r.top >= Math.max(innerHeight - 80, document.querySelector('.content').getBoundingClientRect().bottom) && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b; });
+      if (!undo) bad.push(`${name}: Undo isn't along the bottom of the phone, clear of the buttons`);
     }
     // The TV's own Undo still works.
     await tv.click('[data-act=undoJudge]', { timeout: 3000 }).catch(() => {});

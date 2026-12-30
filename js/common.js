@@ -538,7 +538,8 @@ const Judging = {
   },
   /* The others' phones and the TV while a press is held. Someone else may be about to press
      the same button, so nothing moves: Correct and Wrong stay exactly where they were,
-     switched off, and Undo is in a bar at the top, over the screen and away from them. */
+     switched off, and Undo is in a bar away from them: along the bottom of the phones
+     (in a strip kept free for it), and below the TV's header. */
   phoneButtons(g) {
     const off = v => ({ off: true, picked: !!g.judging && g.judging.right === (v === 'right') });
     return [['✅ Correct', 'right', 'good'], ['❌ Wrong', 'wrong', 'bad']]
