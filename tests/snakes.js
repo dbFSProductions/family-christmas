@@ -560,6 +560,49 @@ async function waitFor(fn, ms = 15000, step = 100) {
     return inEasy && inMix && noDates;
   }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (dates and Prime Ministers with four answers, the rest without)');
 
+  // Sent back to the start while everyone else is near the end: easy questions until caught up.
+  for (const need of [1, 2]) {
+    const bad = await tv.evaluate(need => {
+      const [a, b, c] = Host.players.slice(0, 3).map(p => p.pid), was = Host.game, bad = [], say = Speech.say;
+      const eq = (got, want, what) => { if (got !== want) bad.push(`${what}: ${got}, not ${want}`); };
+      Speech.say = () => {};
+      const g = Host.game = new SnakesGame(Host, need);
+      const put = (pid, n) => { g.pieces[pid] = Array(need).fill(n); };
+      for (const p of Host.players.slice(3)) put(p.pid, 48);   // everyone else: near the end
+      const level = () => { g.startTurn(a); g.ask('geo'); return g.q.level; };
+      // b lands on a (all of a's pieces, one at a time): the real way to be sent back.
+      const bump = () => { g.turnPid = b; g.move = { i: 0 }; for (let i = 0; i < need; i++) g.afterBump('', false, { pid: a, i }); clearTimeout(g.timer); };
+      const reset = (x, y, form) => { g.sentBack = {}; g.form = form ? { [a]: { down: form === 'hard' ? 0 : 1, wrong: 0, right: 0 } } : {}; put(a, 40); put(b, x); put(c, y); };
+
+      reset(40, 45, 'hard'); eq(level(), 'hard', 'not sent back');
+      bump(); eq(level(), 'easy', 'sent back, others near the end');
+      eq([...Array(30)].every(() => { g.ask('geo'); return TRIVIA_EASY.geo.some(x => x[0] === g.q.q); }), true, 'only easy ones');
+      // Right answers meanwhile don't move their ordinary level.
+      reset(40, 45, 'medium'); bump();
+      for (let k = 0; k < 3; k++) { g.startTurn(a); g.move = { i: 0, from: 1, to: 2, path: [2] }; g.ask('geo'); g.judgeNow(true); clearTimeout(g.timer); }
+      put(a, 20); eq(level(), 'easy', 'still behind');
+      put(b, 25); eq(level(), 'easy', 'still behind, though someone slid down');
+      put(a, 25); eq(level(), 'medium', 'caught up with the last of the others: as before');
+      put(a, 10); eq(level(), 'medium', 'and it is over, even after a snake');
+      reset(20, 45); bump(); eq(level(), 'medium', 'sent back, but someone else is not near the end');
+      put(b, 33); eq(level(), 'easy', 'until they are too');
+      reset(40, 45); put(a, 5); eq(level(), 'medium', 'behind, but never sent back');
+      // Two sent back, one after the other: the second doesn't end the first one's easy questions.
+      reset(40, 45); bump(); g.turnPid = b; g.move = { i: 0 };
+      for (let i = 0; i < need; i++) g.afterBump('', false, { pid: c, i });
+      clearTimeout(g.timer); put(a, 10); eq(level(), 'easy', 'someone else sent back too');
+      g.startTurn(c); g.ask('geo'); eq(g.q.level, 'easy', 'and so are theirs');
+      // A young player: easy as well, and their own level carries on afterwards.
+      const p = Host.player(a), young = p.easy;
+      p.easy = true; reset(40, 45); g.form = { [`young:${a}`]: { down: 1, wrong: 0, right: 0 } }; bump();
+      eq(level(), 'easy', 'young player'); put(a, 41); eq(level(), 'medium', 'young player, caught up');
+      p.easy = young;
+      clearTimeout(g.timer); Speech.say = say; Host.game = was; Host.update();
+      return bad;
+    }, need);
+    check(!bad.length, `${need === 1 ? 'quick' : 'full'} game: sent back to the start with everyone else near the end, the questions stay easy until they catch up${bad.length ? ': ' + bad.join(' | ') : ''}`);
+  }
+
   // Catch-up (beta test: the harder questions were too hard for some): two wrong in a row
   // and the questions go down a level (medium to easy), two right in a row back up.
   check(await tv.evaluate(() => {
