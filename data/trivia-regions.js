@@ -28,10 +28,12 @@ const TRIVIA_UK_ONLY = {
       'What is the capital of Northern Ireland?',
       'Which sea lies between Great Britain and Ireland?',
       'What is the highest mountain in Britain?',
+      "Which UK country has a red dragon on its flag?",
     ],
     tv: [
       'Which "Doctor Who" villains shout "Exterminate!"?',
       'What is the BBC show where celebrities learn to dance with professional partners?',
+      "Which TV baking contest is held in a big white tent?",
     ],
     hist: [
       'In which year was the Battle of Hastings?',
@@ -43,6 +45,8 @@ const TRIVIA_UK_ONLY = {
       'Which of Henry VIII\'s warships was raised from the Solent in 1982?',
       'Who was the famous admiral killed at the Battle of Trafalgar in 1805?',
       'Which queen reigned during most of the 1800s and gave her name to an era?',
+      "What is the model of Guy Fawkes that's burnt on Bonfire Night called?",
+      "Which flower is worn in Britain to remember soldiers who died in war?",
     ],
     sport: [
       'How many points is the black ball worth in snooker?',
@@ -65,6 +69,8 @@ const TRIVIA_UK_ONLY = {
       "Which river flows through Newcastle?",
       "Which English city is known as \"the Steel City\"?",
       "Which Welsh city stands at the mouth of the River Taff?",
+      "Which English city has a famous Shambles street and a Minster?",
+      "In which city is the Clifton Suspension Bridge?",
     ],
     tv: [
       "What was Del Boy's surname in 'Only Fools and Horses'?",
@@ -89,6 +95,8 @@ const TRIVIA_UK_ONLY = {
       "Who played Doctor Who from 1974 to 1981, with a very long scarf?",
       "What was the name of the robot dog in \"Doctor Who\"?",
       "Which comedy double act signed off with \"Bring Me Sunshine\"?",
+      "Who plays the boss David Brent in the British \"The Office\"?",
+      "Which soap is set in the village once called Beckindale?",
     ],
     hist: [
       'Which plotter was caught guarding the gunpowder under Parliament in 1605?',
@@ -99,6 +107,11 @@ const TRIVIA_UK_ONLY = {
       "The Falklands War was fought in which year?",
       "Which ship did Nelson command at Trafalgar?",
       "Which queen of the Iceni led a revolt against the Romans in AD 60?",
+      "Which wife of Henry VIII was the mother of Elizabeth I?",
+      "Who led the Parliament side to victory over Charles I and later became Lord Protector?",
+      "Which architect rebuilt St Paul's Cathedral after the Great Fire?",
+      "Which Scottish king won the Battle of Bannockburn in 1314?",
+      "Which king was found buried under a car park in Leicester?",
     ],
     music: [
       "Who had the 1984 Christmas No.1 with 'Do They Know It's Christmas?'",
@@ -119,6 +132,7 @@ const TRIVIA_UK_ONLY = {
     sci: [
       "What is Britain's largest native land carnivore?",
       "Who presented \"The Sky at Night\" for over 50 years?",
+      "Which tree produces conkers?",
     ],
   },
   hard: {
