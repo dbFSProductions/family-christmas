@@ -258,7 +258,7 @@ const TRIVIA_MEDIUM = {
     ["Which Spanish conquistador defeated the Aztecs?", "Hernán Cortés", "Francisco Pizarro", "Christopher Columbus", "Vasco da Gama"],
     ["Which Portuguese explorer first sailed from Europe round Africa to India?", "Vasco da Gama", "Ferdinand Magellan", "Bartolomeu Dias", "Marco Polo"],
     ["Which English explorer reached the east coast of Australia in 1770?", "James Cook", "Francis Drake", "Walter Raleigh", "William Bligh"],
-    ["What do we call the long, narrow ships the Vikings sailed in?", "Longships", "Galleons", "Submarines", "Gondolas"],
+    ["Which French swordsmen had the motto \"All for one, and one for all\"?", "The Three Musketeers", "The Knights Templar", "The Foreign Legion", "The Gladiators"],
     ["Which ship had a famous mutiny against Captain Bligh?", "The Bounty", "The Endeavour", "The Mayflower", "The Beagle"],
     ["Which protest saw chests thrown into an American harbour in 1773?", "The Boston Tea Party", "The Gold Rush", "The Whiskey Rebellion", "The Salem trials"],
     ["What do Americans celebrate on 4 July?", "Independence Day", "Thanksgiving", "Labor Day", "Halloween"],
