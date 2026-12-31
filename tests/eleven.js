@@ -70,11 +70,18 @@ function wav() {
   // The lobby still fits the TV with three engine buttons.
   check(await tv.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), 'the TV menu still fits the screen');
 
+  await sleep(300);   // the line the mood change read, in the old voice, has been sent
   let before = calls.length;
   await tv.selectOption('#elevenVoicePick', 'gb1');
   await sleep(500);
   let sent = ttsCalls(before);
   check(sent.length && sent.every(c => c.url.endsWith('/text-to-speech/gb1')) && sent.some(c => c.body.includes('This is my voice.')), 'picking a voice speaks with it through ElevenLabs');
+  // Changing the voice just as a line is about to be fetched: that line is still asked for (and
+  // kept) in the voice it was meant for.
+  before = calls.length;
+  await tv.evaluate(async () => { const p = ElevenVoice.fetchAudio('Quick switch.'); ElevenVoice.settings.voice = 'gb2'; await p; ElevenVoice.settings.voice = 'gb1'; });
+  const swap = ttsCalls(before).filter(c => c.body.includes('Quick switch.'));
+  check(swap.length === 1 && swap[0].url.endsWith('/text-to-speech/gb1'), '... even if the voice is changed just before it is sent');
   check(JSON.parse(sent[0].body).model_id === 'eleven_v4_turbo', 'it uses the Eleven v4 Turbo model');
   check(sent.every(c => !JSON.parse(c.body).text.includes('[')) && sent.some(c => /^[^\[]*This is my voice\./.test(JSON.parse(c.body).text)), 'with the Normal mood the line is sent exactly as it is, with no tag');
   check(!('speed' in JSON.parse(sent[0].body).voice_settings), 'and sends no speed (Eleven v4 has none)');

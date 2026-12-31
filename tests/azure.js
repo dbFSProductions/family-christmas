@@ -87,6 +87,58 @@ function wav() {
   await tv.reload();
   await tv.click('#hostHeader [data-act=settings]');
   check(await waitFor(() => tv.evaluate(() => AzureVoice.ok && !!document.querySelector('#azureVoicePick'))), 'after a reload the key and voice are remembered');
+  // A sentence read before is kept on this laptop: not fetched again, even after a reload.
+  const spoken = async (text, from = calls.length) => {
+    await waitFor(() => tv.evaluate(() => !Speech.busy()));
+    await tv.evaluate(t => Speech.say(t), text);
+    await sleep(300);
+    const done = await waitFor(() => tv.evaluate(() => !Speech.busy() && !AzureVoice.playing));
+    await sleep(200);
+    return { done, fetched: calls.slice(from).filter(c => c.url.endsWith('/v1')).length };
+  };
+  const first = await spoken('Roll the dice again.');
+  const again = await spoken('Roll the dice again.');
+  check(first.done && first.fetched === 1 && again.done && again.fetched === 0, `the same sentence twice: fetched once (${first.fetched}, then ${again.fetched})`);
+  await tv.reload();
+  await waitFor(() => tv.evaluate(() => AzureVoice.ok));
+  const played = await tv.evaluate(() => { window.__played = 0; const p = AzureVoice.play; AzureVoice.play = function (...a) { window.__played++; return p.apply(this, a); }; return window.__played; });
+  const later = await spoken('Roll the dice again.');
+  check(played === 0 && later.done && later.fetched === 0 && await tv.evaluate(() => window.__played === 1 && !window.__said.length), 'after a reload it plays the saved clip: nothing fetched, and not the laptop voice');
+  await tv.evaluate(() => AzureVoice.setVoice('en-GB-RyanNeural'));
+  const other = await spoken('Roll the dice again.');
+  await tv.evaluate(() => AzureVoice.setVoice('en-GB-SoniaNeural'));
+  const back = await spoken('Roll the dice again.');
+  check(other.fetched === 1 && back.fetched === 0, 'another voice is fetched for itself, and going back to the first one is not');
+  const swapFrom = calls.length;
+  await tv.evaluate(async () => { const p = AzureVoice.fetchAudio('Quick switch.'); AzureVoice.settings.voice = 'en-GB-RyanNeural'; await p; AzureVoice.settings.voice = 'en-GB-SoniaNeural'; });
+  const swap = calls.slice(swapFrom).filter(c => c.body?.includes('Quick switch.'));
+  check(swap.length === 1 && swap[0].body.includes('en-GB-SoniaNeural'), 'a voice changed just as a line is fetched: the clip is still in the voice it is kept under');
+  // A saved clip that won't play is thrown away and fetched afresh next time.
+  await tv.evaluate(async () => { const c = await SavedClips.open(); for (const k of await c.keys()) await c.put(k, new Response('not a sound')); AzureVoice.clearCache(); });
+  const broken = await spoken('Roll the dice again.');
+  const fresh = await spoken('Roll the dice again.');
+  check(broken.done && broken.fetched === 0 && fresh.fetched === 1, "a saved clip that won't play doesn't get stuck: fetched again the next time");
+  // Only so many are kept, and the one used longest ago goes first.
+  check(await tv.evaluate(async () => {
+    await SavedClips.clear();
+    const max = SavedClips.MAX, b = new Blob(['x']);
+    SavedClips.MAX = 2;
+    await SavedClips.put('one', b); await SavedClips.put('two', b);
+    await SavedClips.get('one'); await new Promise(r => setTimeout(r, 300));   // used again: 'two' is now the oldest
+    await SavedClips.put('three', b);
+    const left = [];
+    for (const k of ['one', 'two', 'three']) if (await SavedClips.get(k)) left.push(k);
+    SavedClips.MAX = max; await SavedClips.clear();
+    return left.join();
+  }) === 'one,three', 'a full store drops the clip used longest ago');
+  // A browser without the store (or that refuses it, or never answers) fetches as before.
+  for (const [how, open] of [['refuses', "() => Promise.reject(new Error('no'))"], ['never answers', '() => new Promise(() => {})']]) {
+    await tv.evaluate(open => { window.__open = SavedClips.open; SavedClips.open = eval(open); AzureVoice.clearCache(); }, open);
+    const r = await spoken(`The store ${how}.`);
+    check(r.done && r.fetched === 1, `if the browser's store ${how}, the voice still reads`);
+    await tv.evaluate(() => { SavedClips.open = window.__open; });
+  }
+  await tv.click('#hostHeader [data-act=settings]');   // open again after the reload
   // Azure fails mid-game: the laptop voice takes over.
   ttsWorks = false;
   await tv.evaluate(() => Speech.say('Question one. What is the capital of France?'));

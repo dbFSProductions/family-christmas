@@ -2,7 +2,8 @@
  * Snakes & Questions — a board game on the TV, played with dice on the phones.
  *
  * Quick game: each player has 1 piece. Full game: 2. They start on square 1. On your turn
- * you tap Roll on your phone; with 2 pieces, you then choose which to move. The finish (square 50) needs an exact roll: any extra bounces you back.
+ * you tap Roll on your phone; with 2 pieces, you then choose which to move. Any roll that
+ * reaches the finish (square 50) will do: the piece stops there, whatever is left over.
  *
  * Squares:
  *  - question (the six Triv Purs categories): the OTHER players' phones show the
@@ -54,6 +55,7 @@ class SnakesGame {
     this.h = host;
     this.title = need === 1 ? 'Snakes & Questions — quick' : 'Snakes & Questions';
     this.easyQuestions = true;   // players with 🌱 easier questions get the easier bank (see draw)
+    this.sentBack = {};  // pid -> 'sent' (back to the start) or 'easy' (and only getting easy questions: see farBehind)
     this.pieces = {};    // pid -> [pos] (quick) or [pos, pos] (full); 1 = start, 50 = finished
     this.phase = 'intro';
     this.dice = null;
@@ -102,6 +104,7 @@ class SnakesGame {
     this.turnPid = pid;
     this.turnIdx = this.h.players.findIndex(p => p.pid === pid);
     this.again = again;
+    this.checkSentBack(pid);
     this.phase = 'roll';
     this.dice = null;
     this.moves = [];
@@ -169,22 +172,14 @@ class SnakesGame {
     const m = { i, from, ok: false };
     if (from === SNAKES_END) return { ...m, note: 'Already at the finish' };
     const path = [];
-    let to;
-    let pos = from, dir = 1;
-    for (let k = 0; k < d; k++) {
-      if (pos === SNAKES_END) dir = -1;
-      pos += dir;
-      path.push(pos);
-    }
-    to = pos;
+    const to = Math.min(from + d, SNAKES_END);   // no exact roll needed for the finish
+    for (let pos = from + 1; pos <= to; pos++) path.push(pos);
     const s = this.sq(to);
     const rest = s.t === 'snake' || s.t === 'ladder' ? s.to : to;
     const bump = this.isSafe(rest) ? [] : this.othersOn(rest, pid);
     const there = this.othersOn(rest, pid).length + this.P(pid).filter((p, j) => j !== i && p === rest).length;
     if (this.sq(rest).t === 'safe' && there >= 2) return { ...m, note: `🛡️ Square ${rest} is safe and full` };
-    const bounced = from + d > SNAKES_END;
     const bits = [];
-    if (bounced) bits.push(`bounces back to ${to}`);
     if (s.t === 'q') bits.push(`${this.cat(s.cat).icon} ${this.cat(s.cat).name} question`);
     else if (s.t === 'snake') bits.push(`🐍 Snake! Down to ${s.to}`);
     else if (s.t === 'ladder') { const c = this.cat(this.sq(s.to).cat); bits.push(`🪜 Ladder up to ${s.to}, if you answer ${c ? `a ${c.icon} ${c.name} question` : 'a question'}`); }
@@ -284,6 +279,8 @@ class SnakesGame {
     if (bumped) {
       const bumpedFrom = this.P(bumped.pid)[bumped.i];
       this.P(bumped.pid)[bumped.i] = 1;
+      this.sentBack[bumped.pid] ||= 'sent';
+      this.checkSentBack(bumped.pid);
       this._anim = { pid: bumped.pid, i: bumped.i, kind: 'bump', from: bumpedFrom, to: 1, duration: 520 };
       Sfx.play('bump');
       const name = this.name(bumped.pid);
@@ -325,8 +322,27 @@ class SnakesGame {
      that show four answers on the phones. */
   draw(catId, want = 'medium') { return FourAnswers.draw(catId, want); }
 
+  /* How far a player has got: with two pieces, the average of the two. */
+  progress(pid) { const at = this.P(pid); return at.reduce((a, b) => a + b, 0) / at.length; }
+
+  /* Sent back to the start while everyone else is near the end (Finbar, December 2026): only
+     easy questions, until they've caught up with whoever is last of the others (not counting
+     anyone else in the same boat). Checked when they're sent back and at the start of their
+     turn, so it doesn't change halfway through one. */
+  checkSentBack(pid) {
+    if (!this.sentBack[pid]) return;
+    const others = this.h.activePlayers().filter(p => p.pid !== pid && !this.farBehind(p.pid)).map(p => this.progress(p.pid));
+    if (!others.length) { delete this.sentBack[pid]; return; }
+    const last = Math.min(...others);
+    if (this.progress(pid) >= last) delete this.sentBack[pid];
+    else if (last >= SnakesGame.NEAR_END) this.sentBack[pid] = 'easy';
+  }
+  farBehind(pid) { return this.sentBack[pid] === 'easy'; }
+
   ask(catId) {
-    this.q = this.draw(catId, Catchup.level(this, this.turnPid, !!this.h.player(this.turnPid)?.easy));
+    const behind = this.farBehind(this.turnPid);
+    this.q = this.draw(catId, behind ? 'easy' : Catchup.level(this, this.turnPid, !!this.h.player(this.turnPid)?.easy));
+    this.q.behind = behind;
     this.phase = 'question';
     this.judging = null;
     const c = this.cat(catId), who = this.name(this.turnPid);
@@ -371,7 +387,9 @@ class SnakesGame {
   judgeNow(right, by) {
     if (this.phase !== 'question') return;
     const pid = this.turnPid, who = this.name(pid), m = this.move;
-    Catchup.record(this, pid, right, !!this.h.player(pid)?.easy);
+    // The easy questions while they're far behind don't count, or two right would bring hard
+    // ones the moment they caught up: they carry on at the level they were on before.
+    if (!this.q.behind) Catchup.record(this, pid, right, !!this.h.player(pid)?.easy);
     this.q.result = right;
     this.q.by = by;
     Sfx.play(right ? 'right' : 'wrong');
@@ -413,7 +431,7 @@ class SnakesGame {
     if (i >= 0) this.turnIdx = i;   // players before them may have gone: keep their place right
     // Forget the pieces of anyone who has gone.
     const here = new Set(this.h.players.map(p => p.pid));
-    for (const pid of Object.keys(this.pieces)) if (!here.has(pid)) delete this.pieces[pid];
+    for (const pid of Object.keys(this.pieces)) if (!here.has(pid)) { delete this.pieces[pid]; delete this.sentBack[pid]; }
     if (this.turnPid && i < 0 && ['roll', 'rolling', 'choose', 'question', 'finalpick', 'bump', 'moving', 'slide'].includes(this.phase)) {
       clearTimeout(this.timer);
       this._anim = null;
@@ -817,3 +835,4 @@ class SnakesGame {
     return { kind: 'message', emoji: me ? '🎲' : '🐍', die: ['choose', 'nomove'].includes(this.phase) ? this.dice : null, head: head || (this.phase === 'nomove' ? 'No move' : 'Moving…'), text: `${text}${text ? '\n\n' : ''}You: ${where}` };
   }
 }
+SnakesGame.NEAR_END = 31;   // the top two rows (see checkSentBack)

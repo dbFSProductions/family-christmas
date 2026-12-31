@@ -237,7 +237,7 @@ const Player = {
   },
 
   /* ------------------------- Rendering ------------------------- */
-  shell(inner, cls = '') {
+  shell(inner, cls = '', after = '') {
     const me = this.view?.me;
     const tokIdx = Number.isInteger(me?.token) ? me.token % TOKENS.length : TOKENS.findIndex(t => t.emoji === me?.emoji);
     const piece = me
@@ -256,7 +256,7 @@ const Player = {
            <button class="btn small reload" data-reload title="Stuck? Reload this page: you stay in the game" aria-label="Reload">↻</button>
          </div>${meta ? `<div class="bar-meta">${meta}</div>` : ''}</div></div>`
       : '';
-    return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div></div><div id="connBanner"></div>`;
+    return `<div class="player${cls ? ' ' + cls : ''}">${bar}${this.slicesHtml(this.view?.slices)}<div class="content">${inner}</div>${after}</div><div id="connBanner"></div>`;
   },
 
   /* Triv Purs, the board game: the cake slices I've won, as the cherries on my piece. */
@@ -343,10 +343,15 @@ const Player = {
         ${v.progress ? this.progressHtml(v.progress) : ''}
         ${v.standing ? `<div class="standing"><div>${esc(v.standing.points)}</div>${v.standing.place ? `<div class="place">${esc(v.standing.place)}</div>` : ''}</div>` : ''}
       </div>
-      ${this.buttonsHtml(v.buttons)}
-      ${v.bar ? `<div class="judge-bar phone" role="status"><span>${esc(v.bar.text)}</span><button class="btn" data-btn="${(v.buttons || []).length}">${esc(v.bar.button.label)}</button></div>` : ''}`;
+      ${this.buttonsHtml(v.buttons)}`;
     const cls = isQ ? (v.buttons?.length ? 'phone-q has-btns' : 'phone-q') : '';
-    $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner, cls);
+    // Correct / Wrong: a strip along the bottom is kept free for Undo, so nothing moves when
+    // it appears. If the question is too long to fit, it stays scrolled where it was.
+    const strip = cls.includes('has-btns') ? `<div class="undo-strip" role="status">${v.bar
+      ? `<div class="judge-bar phone"><span>${esc(v.bar.text)}</span><button class="btn" data-btn="${v.buttons.length}">${esc(v.bar.button.label)}</button></div>` : ''}</div>` : '';
+    const scrolled = v.bar ? $('.has-btns .content')?.scrollTop : 0;
+    $('#app').innerHTML = standalone ? `<div class="player phone-entry"><div class="content">${inner}</div></div><div id="connBanner"></div>` : this.shell(inner, cls, strip);
+    if (scrolled) $('.content').scrollTop = scrolled;
     this.currentButtons = [...(v.buttons || []), ...(v.bar ? [v.bar.button] : [])];
   },
 

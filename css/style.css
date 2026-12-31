@@ -616,7 +616,8 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-status .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sl-status .btn.small { flex: none; }
 /* Correct / Wrong just pressed (Judging in js/common.js): both stay put, switched off, and
-   Undo is in a bar over the top of the screen, so nobody presses it going for the same button. */
+   Undo is in a bar below the TV's header or along the bottom of the phone, so nobody
+   presses it going for the same button. */
 .btn.off, .pbig.off { opacity: .35; }
 .btn.off.picked, .pbig.off.picked { opacity: 1; outline: 3px solid #fff; outline-offset: 2px; }
 .judge-bar {
@@ -626,11 +627,24 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
   box-shadow: 0 .6em 1.6em #0009; font-weight: 700; white-space: nowrap;
 }
 .judge-bar.phone {
-  position: fixed; top: 0; left: 0; right: 0; transform: none; white-space: normal; font-size: 1.1em;
-  border-radius: 0 0 16px 16px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  position: static; transform: none; height: 100%; white-space: normal; line-height: 1.15;
+  border-width: 1px 0 0; border-radius: 16px 16px 0 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom));
 }
 .judge-bar.phone span { min-width: 0; overflow-wrap: anywhere; }
 .judge-bar.phone .btn { flex: none; min-height: 48px; background: #1565c0; }
+/* The strip is always there with Correct / Wrong, and only the question above it scrolls,
+   so Undo can't cover them or move them. */
+.undo-strip { flex: none; height: calc(70px + env(safe-area-inset-bottom)); }
+.player.has-btns { height: 100vh; height: 100dvh; }
+.player.has-btns .content { min-height: 0; overflow-y: auto; justify-content: safe center; }
+.player.has-btns .content > * { flex-shrink: 0; }
+@media (max-height: 640px) {   /* a small phone: closer together, so the question still fits */
+  .undo-strip { height: calc(58px + env(safe-area-inset-bottom)); }
+  .judge-bar.phone { padding-top: 4px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 1em; }
+  .player.phone-q.has-btns .content { padding: 8px 12px; gap: 8px; }
+  .player.phone-q.has-btns .bigmsg.qcard { padding: 10px 14px; gap: 6px; }
+  .player.has-btns .pbig { min-height: 50px; padding: 8px 20px; }
+}
 .sl-mini { width: 1.7em; height: 1.7em; flex: none; display: inline-block; }
 .sl-mini .die-svg { width: 100%; height: 100%; }
 .sl-grid { position: absolute; inset: .24em; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 5px;
@@ -666,10 +680,11 @@ button.qb-cat:hover { filter: brightness(1.12) saturate(1.08); transform: transl
 .sl-over .sl-art-snake { filter: drop-shadow(3px 6px 5px rgba(0,0,0,.5)); }
 .sl-layer { pointer-events: none; }
 .sl-cell { position: relative; display: flex; align-items: center; justify-content: center; }
-.sl-cell.target { border-radius: 9px; box-shadow: 0 0 0 4px #fff3a4, 0 0 18px 4px rgba(255,207,74,.85); animation: slpulse 1s ease-in-out infinite; }
-@keyframes slpulse { 50% { box-shadow: 0 0 0 4px var(--gold), 0 0 4px 1px rgba(255,207,74,.3); } }
+/* A square you can move to: a thick bright ring with a dark edge, and a wide glow. */
+.sl-cell.target { z-index: 5; border-radius: 9px; box-shadow: inset 0 0 0 2px #14082a, 0 0 0 6px #ffe600, 0 0 0 9px #14082a, 0 0 34px 16px rgba(255,230,0,.95); animation: slpulse 1s ease-in-out infinite; }
+@keyframes slpulse { 50% { box-shadow: inset 0 0 0 2px #14082a, 0 0 0 6px #fff9b0, 0 0 0 9px #14082a, 0 0 22px 8px rgba(255,230,0,.7); } }
 .sl-mark { position: absolute; top: -.4em; right: -.3em; display: flex; gap: .15em; }
-.sl-mark b { background: var(--gold); color: #222; border-radius: 99px; min-width: 1.4em; text-align: center; font-size: .85em; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+.sl-mark b { background: var(--gold); color: #222; border-radius: 99px; min-width: 1.4em; text-align: center; font-size: 1.15em; font-weight: 900; border: 2px solid #14082a; box-shadow: 0 2px 4px rgba(0,0,0,.5); }
 .sl-mark { z-index: 6; }
 /* Pieces are sized from --cell, a square's shorter side in px (set by snakes.js): Safari 15 has no container units.
    One or two on a square are big; a crowd (the start square) gets smaller so it fits. */

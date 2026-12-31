@@ -12,6 +12,14 @@ async function waitFor(fn, ms = 15000, step = 100) {
   return false;
 }
 
+/* Which kind of question comes up is a draw: about half show four answers. For the checks on
+   how one of the others looks (no answers to pick from), only draw those. */
+const onlyOpen = page => page.evaluate(() => {
+  const real = FourAnswers.draw;
+  window.__drawAny = () => { FourAnswers.draw = real; };
+  FourAnswers.draw = (cat, want) => { let q; do q = real.call(FourAnswers, cat, 'easy'); while (q.opts); return { ...q, level: want, easier: want === 'easy' }; };
+});
+
 (async () => {
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
@@ -169,6 +177,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await waitFor(() => G(() => Host.game.phase === 'roll' && Host.game.turnPid === Host.players.find(p => p.name === 'Lily').pid), 6000);
 
   // Set up a question: Lily's piece on 1 rolls a 1 to square 2 (Geography).
+  await onlyOpen(tv);
   const lid = await id('Lily');
   await G(lid => { Host.game.P(lid)[0] = 1; Host.game.nextDice = [1]; Host.update(); }, lid);
   await waitFor(() => lily.evaluate(() => !!document.querySelector('[data-roll]')));
@@ -250,18 +259,20 @@ async function waitFor(fn, ms = 15000, step = 100) {
     const inside = ([l, t, r, b]) => [[(l + r) / 2, (t + b) / 2], [(l + r) / 2, t + 5], [(l + r) / 2, b - 5]];
     const held = () => G(() => !!Host.game.judging);
     await G(() => { window.__hold = Judging.HOLD_MS; Judging.HOLD_MS = 60000; window.__q = Host.game.q; });
-    for (const vp of [size, { width: 320, height: 568 }]) for (const four of [false, true]) for (const verdict of ['right', 'wrong']) {
-      const name = `${vp.width}px ${four ? 'four answers' : 'one answer'} ${verdict}`;
+    for (const vp of [size, { width: 320, height: 568 }]) for (const four of [false, true, 'long']) for (const verdict of ['right', 'wrong']) {
+      const name = `${vp.width}px ${four === 'long' ? 'long question' : four ? 'four answers' : 'one answer'} ${verdict}`;
       await gran.setViewportSize(vp);
-      await G(four => { const g = Host.game; g.judging = null; g.q = { ...window.__q, opts: four ? [window.__q.answer, 'One', 'Two', 'Three'] : null }; Host.update(); }, four);
-      await waitFor(() => gran.evaluate(four => !!document.querySelector('.sl-opts') === four && !/Undo/.test(document.body.innerText), four));
+      await G(four => { const g = Host.game; g.judging = null; g.q = { ...window.__q, ...(four === 'long' ? { q: 'A long question that goes on and on for a while, '.repeat(6) } : {}), opts: four ? [window.__q.answer, 'One', 'Two', 'Three'] : null }; Host.update(); }, four);
+      await waitFor(() => gran.evaluate(four => !!document.querySelector('.sl-opts') === !!four && (four !== 'long' || /on and on/.test(document.body.innerText)) && !/Undo/.test(document.body.innerText), four));
       await sleep(150);
+      await gran.evaluate(() => { const c = document.querySelector('.content'); c.scrollTop = c.scrollHeight; });   // a long question: scroll down to the buttons
       const phone = await spots(gran, '[data-btn]'), screen = await spots(tv, '#hostHeader [data-act=judge]');
       await G(v => Host.game.judge(v === 'right', Host.players.find(p => p.name === 'Ben').pid), verdict);
       await waitFor(() => gran.evaluate(() => /Undo/.test(document.body.innerText)));
       await waitFor(() => tv.evaluate(() => !!document.querySelector('[data-act=undoJudge]')));
       await sleep(150);
-      if (four) { await shot(gran, `judged-phone-${vp.width}-${verdict}`); await shot(tv, `judged-tv-${verdict}`); }
+      if (four === 'long' && !(await gran.evaluate(() => document.querySelector('.content').scrollTop > 0)) && vp.width === 320) bad.push(`${name}: not long enough to scroll`);
+      if (four) { await shot(gran, `judged-phone-${vp.width}-${four}-${verdict}`); await shot(tv, `judged-tv-${verdict}`); }
       if (JSON.stringify(await spots(gran, '[data-btn]')) !== JSON.stringify(phone)) bad.push(`${name}: the phone's buttons moved`);
       if (JSON.stringify(await spots(tv, '#hostHeader [data-act=judge]')) !== JSON.stringify(screen)) bad.push(`${name}: the TV's buttons moved`);
       for (const [p, list] of [[gran, phone], [tv, screen]]) for (const at of list.flatMap(inside)) {
@@ -269,8 +280,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
         await sleep(40);
         if (!(await held())) { bad.push(`${name}: a tap at ${at} on the ${p === tv ? 'TV' : 'phone'} undid it`); break; }
       }
-      const undo = await gran.evaluate(() => { const b = [...document.querySelectorAll('[data-btn]')].find(b => /Undo/.test(b.innerText)), r = b?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b; });
-      if (!undo) bad.push(`${name}: Undo can't be reached on the phone`);
+      const undo = await gran.evaluate(() => { const b = [...document.querySelectorAll('[data-btn]')].find(b => /Undo/.test(b.innerText)), r = b?.getBoundingClientRect(); return !!r && r.top >= Math.max(innerHeight - 80, document.querySelector('.content').getBoundingClientRect().bottom) && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2) === b; });
+      if (!undo) bad.push(`${name}: Undo isn't along the bottom of the phone, clear of the buttons`);
     }
     // The TV's own Undo still works.
     await tv.click('[data-act=undoJudge]', { timeout: 3000 }).catch(() => {});
@@ -349,14 +360,14 @@ async function waitFor(fn, ms = 15000, step = 100) {
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
   check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 6, gid), 6000), 'the snake on 16 slides down to 6');
 
-  // Bounce: from 46, a 6 goes up to 50 and back 2 to 48… which is a snake down to 34.
+  // No exact roll needed: from 46, a 6 (or a 4) stops at the finish, 50.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
   await G(([gid]) => { const g = Host.game; g.turnPid = gid; g.P(gid)[0] = 46; g.nextDice = [6]; g.phase = 'roll'; Host.update(); }, [gid]);
   await G(() => Host.onAction(HOST_ACTOR, 'roll'));
   await waitFor(() => G(() => Host.game.phase === 'choose'));
-  check(await G(() => Host.game.moves[0].to === 48 && Host.game.moves[0].note.includes('bounces')), 'an overshoot bounces back from the finish');
+  check(await G(() => { const m = Host.game.moves[0]; return m.to === 50 && m.path.join() === '47,48,49,50' && m.note.includes('finish'); }), 'a roll bigger than needed stops at the finish');
   await G(() => Host.onAction(HOST_ACTOR, 'piece', '0'));
-  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 34, gid), 8000), '…and the snake on 48 takes it to 34');
+  check(await waitFor(() => G(gid => Host.game.P(gid)[0] === 50 && Host.game.phase === 'roll', gid), 8000), '…and the piece stays there');
 
   // Full game, the first piece home: no final question, it just waits at the finish.
   await waitFor(() => G(() => Host.game.phase === 'roll'), 6000);
@@ -450,6 +461,8 @@ async function waitFor(fn, ms = 15000, step = 100) {
     }
   }
 
+  await G(() => window.__drawAny());
+
   // Hard questions (someone on a streak): four answers on every phone, the right one marked
   // on everyone's but the player answering's, and it all fits. Tried with the longest.
   const hardQ = await G(gid => {
@@ -461,7 +474,7 @@ async function waitFor(fn, ms = 15000, step = 100) {
     g.ask('geo');
     const drawn = g.q.level === 'hard' && g.q.opts.length === 4 && g.q.opts.includes(g.q.answer);
     const len = r => r.join('').length, all = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_EASY].flatMap(b => Object.values(b).flat());
-    const row = [...Object.values(TRIVIA_HARD), ...Object.values(TRIVIA_CATALAN.hard)].flat().concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
+    const row = [TRIVIA_HARD, TRIVIA_MEDIUM, TRIVIA_CATALAN.hard, TRIVIA_CATALAN.medium].flatMap(b => Object.values(b).flat()).concat(all.filter(r => Blind.needsChoices(r[0]))).sort((a, b) => len(b) - len(a))[0];
     g.q = { ...g.q, q: row[0], answer: row[1], opts: row.slice(1) };
     Host.update(); Host.render();
     return { drawn, tv: /🔥 harder/.test(document.querySelector('.sl-status').innerText), opts: row.slice(1), said: document.querySelector('.sl-status').innerText, clean: !row.slice(1).some(o => document.body.innerText.includes(o)) };
@@ -486,6 +499,26 @@ async function waitFor(fn, ms = 15000, step = 100) {
     Speech.mode = was;
     return said[0] === q.q && q.opts.every(o => said[1].includes(o));
   }), '…and the TV reads the four answers out when it is set to read them');
+
+  // An ordinary medium question has four answers too, and while a ✅ / ❌ can still be undone
+  // the player answering isn't shown which was right.
+  const medQ = await G(gid => {
+    const g = Host.game, keepHold = Judging.HOLD_MS;
+    g.form = {}; g.judging = null;
+    do g.ask('geo'); while (!TRIVIA_MEDIUM.geo.some(r => r[0] === g.q.q));
+    Judging.HOLD_MS = 60000; window.__hold = keepHold;
+    return { opts: g.q.opts, level: g.q.level, answer: g.q.answer, q: g.q.q };
+  }, await id('Gran'));
+  check(medQ.level === 'medium' && medQ.opts?.length === 4 && medQ.opts.includes(medQ.answer), 'a medium question comes with four answers');
+  await waitFor(() => lily.evaluate(q => document.body.innerText.includes(q) && !!document.querySelector('.sl-opts'), medQ.q));
+  await waitFor(() => gran.evaluate(q => document.body.innerText.includes(q) && !!document.querySelector('.sl-opts'), medQ.q));
+  const granM = await optsOn(gran), lilyM = await optsOn(lily);
+  check(granM.n.join() === medQ.opts.join() && !granM.right && !granM.ticks && lilyM.n.join() === medQ.opts.join() && lilyM.right === 1, "…on Gran's phone with none marked, and on Lily's with the right one marked");
+  check(await lily.evaluate(() => /Read it all out/.test(document.body.innerText)), "…and Lily's phone says to read it all out");
+  await lily.click('[data-btn="1"]');   // Wrong
+  check(await waitFor(() => gran.evaluate(q => /Wrong/.test(document.body.innerText) && document.body.innerText.includes(q), medQ.q))
+    && await gran.evaluate(() => !document.querySelector('.sl-opts .right, .sl-pa')) , "…and after Wrong is pressed, Gran's phone still doesn't say which was right");
+  await G(() => { Judging.undo(Host.game); Judging.HOLD_MS = window.__hold; });
 
   const heard = await tv.evaluate(() => [...new Set(Sfx.log)].sort().join(','));
   check(heard === 'bump,dice,ladder,right,snake,step,wrong', `the TV played every sound effect (${heard})`);
@@ -553,10 +586,53 @@ async function waitFor(fn, ms = 15000, step = 100) {
     store.set('bdg-used-medium-geo', []);   // earlier checks may have used them all
     const mix = [...Array(20)].map(() => { g.ask('geo'); return g.q.q; });
     const inMix = mix.every(q => has(TRIVIA_MEDIUM.geo, q) || has(TRIVIA_EASY.geo, q)) && mix.some(q => has(TRIVIA_MEDIUM.geo, q));
-    const noDates = [...Array(60)].every(() => { g.ask('hist'); return /which year|prime minister/i.test(g.q.q) === !!g.q.opts; });
+    const choices = [...Array(60)].every(() => { g.ask('hist'); return (has(TRIVIA_MEDIUM.hist, g.q.q) || Blind.needsChoices(g.q.q)) === !!g.q.opts && (!g.q.opts || (g.q.opts.length === 4 && g.q.opts.includes(g.q.answer))); });
     me.easy = was; g.turnPid = turn; g.q = q; g.phase = ph; Host.update();
-    return inEasy && inMix && noDates;
-  }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (dates and Prime Ministers with four answers, the rest without)');
+    return inEasy && inMix && choices;
+  }), 'a player with easier questions gets the easy bank, and one without gets medium and easy mixed (the medium ones, dates and Prime Ministers with four answers, the easy ones without)');
+
+  // Sent back to the start while everyone else is near the end: easy questions until caught up.
+  for (const need of [1, 2]) {
+    const bad = await tv.evaluate(need => {
+      const [a, b, c] = Host.players.slice(0, 3).map(p => p.pid), was = Host.game, bad = [], say = Speech.say;
+      const eq = (got, want, what) => { if (got !== want) bad.push(`${what}: ${got}, not ${want}`); };
+      Speech.say = () => {};
+      const g = Host.game = new SnakesGame(Host, need);
+      const put = (pid, n) => { g.pieces[pid] = Array(need).fill(n); };
+      for (const p of Host.players.slice(3)) put(p.pid, 48);   // everyone else: near the end
+      const level = () => { g.startTurn(a); g.ask('geo'); return g.q.level; };
+      // b lands on a (all of a's pieces, one at a time): the real way to be sent back.
+      const bump = () => { g.turnPid = b; g.move = { i: 0 }; for (let i = 0; i < need; i++) g.afterBump('', false, { pid: a, i }); clearTimeout(g.timer); };
+      const reset = (x, y, form) => { g.sentBack = {}; g.form = form ? { [a]: { down: form === 'hard' ? 0 : 1, wrong: 0, right: 0 } } : {}; put(a, 40); put(b, x); put(c, y); };
+
+      reset(40, 45, 'hard'); eq(level(), 'hard', 'not sent back');
+      bump(); eq(level(), 'easy', 'sent back, others near the end');
+      eq([...Array(30)].every(() => { g.ask('geo'); return TRIVIA_EASY.geo.some(x => x[0] === g.q.q); }), true, 'only easy ones');
+      // Right answers meanwhile don't move their ordinary level.
+      reset(40, 45, 'medium'); bump();
+      for (let k = 0; k < 3; k++) { g.startTurn(a); g.move = { i: 0, from: 1, to: 2, path: [2] }; g.ask('geo'); g.judgeNow(true); clearTimeout(g.timer); }
+      put(a, 20); eq(level(), 'easy', 'still behind');
+      put(b, 25); eq(level(), 'easy', 'still behind, though someone slid down');
+      put(a, 25); eq(level(), 'medium', 'caught up with the last of the others: as before');
+      put(a, 10); eq(level(), 'medium', 'and it is over, even after a snake');
+      reset(20, 45); bump(); eq(level(), 'medium', 'sent back, but someone else is not near the end');
+      put(b, 33); eq(level(), 'easy', 'until they are too');
+      reset(40, 45); put(a, 5); eq(level(), 'medium', 'behind, but never sent back');
+      // Two sent back, one after the other: the second doesn't end the first one's easy questions.
+      reset(40, 45); bump(); g.turnPid = b; g.move = { i: 0 };
+      for (let i = 0; i < need; i++) g.afterBump('', false, { pid: c, i });
+      clearTimeout(g.timer); put(a, 10); eq(level(), 'easy', 'someone else sent back too');
+      g.startTurn(c); g.ask('geo'); eq(g.q.level, 'easy', 'and so are theirs');
+      // A young player: easy as well, and their own level carries on afterwards.
+      const p = Host.player(a), young = p.easy;
+      p.easy = true; reset(40, 45); g.form = { [`young:${a}`]: { down: 1, wrong: 0, right: 0 } }; bump();
+      eq(level(), 'easy', 'young player'); put(a, 41); eq(level(), 'medium', 'young player, caught up');
+      p.easy = young;
+      clearTimeout(g.timer); Speech.say = say; Host.game = was; Host.update();
+      return bad;
+    }, need);
+    check(!bad.length, `${need === 1 ? 'quick' : 'full'} game: sent back to the start with everyone else near the end, the questions stay easy until they catch up${bad.length ? ': ' + bad.join(' | ') : ''}`);
+  }
 
   // Catch-up (beta test: the harder questions were too hard for some): two wrong in a row
   // and the questions go down a level (medium to easy), two right in a row back up.

@@ -141,10 +141,11 @@ const ssml = t => `<speak version="1.0"><voice name="en-GB-SoniaNeural"><prosody
   const realNow = Date.now;
   const elevenBack = period('eleven', env).resets;
   let at = realNow() + 86400000;
-  if (today(at) >= elevenBack) at = realNow();   // (today is the last day of the month: stay on it)
+  const lastDay = today(at) >= elevenBack;
+  if (lastDay) at = realNow();   // (today is the last day of the month: stay on it)
   Date.now = () => at;
   s = await (await call('/status')).json();
-  if (at !== realNow()) check(s.azure.used === 0 && s.day === today(at), 'the next day Azure\'s count starts again');
+  if (!lastDay) check(s.azure.used === 0 && s.day === today(at), 'the next day Azure\'s count starts again');
   check(s.eleven.used === 100 && (await say('Good morning')).status === 429, '... but ElevenLabs is still used up: it\'s a monthly allowance');
   // The day the month starts again (ELEVEN_RESET_DAY, the 1st if not set).
   Date.now = () => Date.parse(elevenBack + 'T00:00:01Z');

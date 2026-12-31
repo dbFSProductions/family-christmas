@@ -226,6 +226,7 @@ function wav() {
   // Azure stops working too: the laptop's voice.
   azureDown = true;
   await tv.evaluate(() => { for (const c of Speech.clouds()) c.clearCache(); window.__said = []; });
+  await tv.evaluate(() => SavedClips.clear());
   await tv.evaluate(() => Speech.say('Name the reindeer with the red nose.'));
   check(await waitFor(() => tv.evaluate(() => window.__said.some(t => t.includes('reindeer')))), 'Azure down as well: the laptop\'s voice reads it');
   check((await noticeText()).includes('Azure stopped working') && (await noticeText()).includes('laptop'), 'and the TV says so: ' + await noticeText());

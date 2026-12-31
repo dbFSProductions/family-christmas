@@ -1325,18 +1325,24 @@ const Board3D = {
     }
     for (const [pid, pc] of this.pieces) if (!seen.has(pid)) { this.dropPiece(pc); this.pieces.delete(pid); }
 
-    // The squares this roll can reach: a glowing ring, a crisp letter badge above it, and breadcrumb dots.
+    // The squares this roll can reach: a thick bright ring in a wide glow of the player's colour
+    // (plain gold got lost on the snow), a crisp letter badge above it, and breadcrumb dots.
     const mk = JSON.stringify([st.markers, st.turnColor]);
     if (mk !== this.markerKey) {
       this.markerKey = mk;
       this.frameDirty = true;
       this.clearMarkers();
       const color = st.turnColor, sq = CAKE_BOARD.sq;
-      const ringCol = new T.Color(color).lerp(new T.Color('#ffe382'), 0.42);
       st.markers.forEach((m, i) => {
         const s = sq[m.node];
-        const ring = new T.Mesh(new T.TorusGeometry(m.node === 'hub' ? CAKE.HUB - 0.12 : 1.18, 0.1, 8, 32),
-          new T.MeshBasicMaterial({ color: ringCol }));
+        const r = m.node === 'hub' ? CAKE.HUB - 0.12 : 1.22;
+        const glow = new T.Mesh(new T.PlaneGeometry(r * 5, r * 5),
+          new T.MeshBasicMaterial({ map: this.markerGlowTex(color), transparent: true, depthWrite: false, toneMapped: false }));
+        glow.rotation.x = -Math.PI / 2;
+        glow.position.set(s.x, s.top + 0.08, s.z);
+        glow.userData.glow = i;
+        this.markers.add(glow);
+        const ring = new T.Mesh(new T.TorusGeometry(r, 0.17, 10, 40), new T.MeshBasicMaterial({ color: '#ffe600', toneMapped: false }));
         ring.rotation.x = Math.PI / 2;
         ring.position.set(s.x, s.top + 0.12, s.z);
         ring.userData.pulse = i;
@@ -1368,6 +1374,25 @@ const Board3D = {
   clearMarkers() {
     for (const m of this.markers.children) { m.geometry?.dispose(); m.material.dispose(); }
     this.markers.clear();
+  },
+
+  /* A wide glow round a ring a fifth of its size across, clear in the middle so the square
+     still shows, with a dark edge either side of the ring. */
+  markerGlowTex(color) {
+    return this.canvasTex('mark' + color, (g, S) => {
+      const h = S / 2, r = S / 5;
+      g.clearRect(0, 0, S, S);
+      const rad = g.createRadialGradient(h, h, r * 0.8, h, h, h);
+      const c = new this.T.Color(color), rgba = a => `rgba(${c.getStyle().match(/[\d.]+/g).slice(0, 3).join(',')},${a})`;
+      rad.addColorStop(0, rgba(0));
+      rad.addColorStop(0.14, rgba(1));
+      rad.addColorStop(0.45, rgba(0.85));
+      rad.addColorStop(1, rgba(0));
+      g.fillStyle = rad;
+      g.fillRect(0, 0, S, S);
+      g.lineWidth = r * 0.5; g.strokeStyle = 'rgba(20,8,40,.92)';
+      g.beginPath(); g.arc(h, h, r, 0, 7); g.stroke();
+    }, 256);
   },
 
   letterTex(letter, color) {
@@ -1469,7 +1494,14 @@ const Board3D = {
         if (k >= 1) { ch.pop = 0; ch.scale.setScalar(1); }
       }
     }
-    for (const m of this.markers.children) if (m.userData.pulse != null) m.scale.setScalar(1 + 0.08 * Math.sin(now / 220 + m.userData.pulse));
+    for (const m of this.markers.children) {
+      if (m.userData.pulse != null) m.scale.setScalar(1 + 0.08 * Math.sin(now / 220 + m.userData.pulse));
+      if (m.userData.glow != null) {   // in step with its ring, and brighter as it grows
+        const w = Math.sin(now / 220 + m.userData.glow);
+        m.scale.setScalar(1 + 0.08 * w);
+        m.material.opacity = 0.85 + 0.15 * w;
+      }
+    }
     if (!this.reduce) {
       const w = 0.5 + 0.5 * Math.sin(now / 520);
       for (const fm of this.twinkleMats) fm.color.setRGB(1, 0.85 + 0.12 * w, 0.45 + 0.2 * w);
