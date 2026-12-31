@@ -8,6 +8,45 @@
  * voice is used instead, so the game never goes silent.
  */
 
+/* Voice clips kept on this laptop between games, so a sentence it has read before isn't
+   fetched (and paid for) again after a reload or on another night. Only in this browser.
+   Anything going wrong here just means fetching the clip as usual. */
+const SavedClips = {
+  NAME: 'bdg-voice-clips',
+  MAX: 1500,       // the ones used longest ago make room
+  WAIT: 1000,      // ms to look for one before fetching it instead
+  open() { return caches.open(this.NAME); },
+  /* The address a clip is kept under: a fingerprint of the voice, settings and words. */
+  async url(key) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+    return `${location.origin}/voice-clip/${[...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  },
+  async get(key) {
+    const look = async () => {
+      const c = await this.open(), url = await this.url(key), hit = await c.match(url);
+      const blob = hit && await hit.blob();
+      if (!blob?.size) return null;
+      this.put(key, blob);   // used just now: to the back of the queue
+      return blob;
+    };
+    let timer;
+    try { return await Promise.race([look(), new Promise(r => { timer = setTimeout(r, this.WAIT, null); })]); }
+    catch { return null; } finally { clearTimeout(timer); }
+  },
+  async put(key, blob) {
+    try {
+      if (!blob.size) return;
+      const c = await this.open(), url = await this.url(key);
+      await c.delete(url);
+      await c.put(url, new Response(blob));
+      const all = await c.keys();   // oldest first
+      for (const old of all.slice(0, Math.max(0, all.length - this.MAX))) await c.delete(old);
+    } catch { /* storage full or switched off: carry on without */ }
+  },
+  async drop(key) { try { await (await this.open()).delete(await this.url(key)); } catch { /* ignore */ } },
+  async clear() { try { await caches.delete(this.NAME); } catch { /* ignore */ } },
+};
+
 /* What every cloud voice (Azure here, ElevenLabs in js/eleven.js) shares: playing the
    clips in order, remembering them, and handing over to the laptop voice on failure.
    Each call makes a fresh object, so the two never share a cache or an audio player. */
@@ -20,6 +59,7 @@ function cloudVoice(title, engine, own) {
     status: '',      // shown on the TV menu
     ok: false,       // the key has worked
     cache: new Map(),
+    clipKeys: new Map(),   // clip address -> its key in cache
     gen: 0,
     audio: null,
     playing: false,  // reading something out (or fetching it to read)
@@ -73,22 +113,40 @@ function cloudVoice(title, engine, own) {
     },
 
     /* Free the memory a cached clip holds. Later, not now: it might be playing. */
-    release(p) { p?.then(url => setTimeout(() => URL.revokeObjectURL(url), 60000), () => {}); },
+    release(p) { p?.then(url => { this.clipKeys.delete(url); setTimeout(() => URL.revokeObjectURL(url), 60000); }, () => {}); },
+    /* A clip that won't play: forget it, here and on the laptop, so it's fetched afresh next time. */
+    badClip(url) {
+      const key = this.clipKeys.get(url);
+      if (key == null) return;
+      this.release(this.cache.get(key));
+      this.cache.delete(key);
+      SavedClips.drop(`${this.engine}|${key}`);
+    },
     clearCache() { for (const p of this.cache.values()) this.release(p); this.cache.clear(); },
 
-    /* The audio for one piece of text, remembered (so "Read again" is instant).
-       request(signal) returns a fetch(); it gets 8 seconds before we give up, so a
+    /* The audio for one piece of text, remembered (so "Read again" is instant), and kept
+       on this laptop for next time (SavedClips).
+       request(signal) returns a fetch() (of a request already put together: it may be sent
+       a moment later, after looking for a saved clip); it gets 8 seconds before we give up, so a
        request that never answers can't leave the game silent. */
     cached(key, request, errorFor) {
       if (!this.cache.has(key)) {
-        const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = ctl && setTimeout(() => ctl.abort(), 8000);
-        const p = request(ctl?.signal).then(async r => {
-          if (typeof Family !== 'undefined') Family.track(r);
-          if (!r.ok) throw (typeof Family !== 'undefined' && await Family.problem(r)) || new Error(await errorFor(r));
-          return r.blob();
-        }).then(b => { clearTimeout(timer); return URL.createObjectURL(b); },
-          e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error(`${this.title} took too long to answer.`) : e; });
+        const saved = `${this.engine}|${key}`;
+        const fetchIt = () => {
+          const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctl && setTimeout(() => ctl.abort(), 8000);
+          return request(ctl?.signal).then(async r => {
+            if (typeof Family !== 'undefined') Family.track(r);
+            if (!r.ok) throw (typeof Family !== 'undefined' && await Family.problem(r)) || new Error(await errorFor(r));
+            return r.blob();
+          }).then(b => { clearTimeout(timer); SavedClips.put(saved, b); return b; },
+            e => { clearTimeout(timer); throw e.name === 'AbortError' ? new Error(`${this.title} took too long to answer.`) : e; });
+        };
+        const p = SavedClips.get(saved).then(b => b || fetchIt()).then(b => {
+          const url = URL.createObjectURL(b);
+          this.clipKeys.set(url, key);
+          return url;
+        });
         p.catch(() => this.cache.delete(key));
         this.cache.set(key, p);
         if (this.cache.size > 300) {
@@ -146,7 +204,7 @@ function cloudVoice(title, engine, own) {
     play(url, next, blocked) {
       const a = this.audio;
       a.onended = next;
-      a.onerror = next;
+      a.onerror = () => { this.badClip(url); next(); };
       a.src = url;
       a.play().catch(blocked);
     },
@@ -285,15 +343,18 @@ const AzureVoice = cloudVoice('Azure', 'azure', {
     this.ensure();
     const fam = this.viaFamily();
     const key = `${this.settings.voice}|${this.settings.style || ''}|${Speech.rate}|${text}`;
-    return this.cached(key, signal => fetch(fam ? `${Family.url()}/azure/speak` : `${this.base()}/v1`, {
-      signal,
+    // Put together now, not when it's sent: the voice might be changed in between, and the
+    // clip would then be kept as the wrong one.
+    const url = fam ? `${Family.url()}/azure/speak` : `${this.base()}/v1`;
+    const req = {
       method: 'POST',
       headers: {
         ...this.auth({ 'Ocp-Apim-Subscription-Key': this.settings.key, 'X-Microsoft-OutputFormat': 'audio-24khz-48kbitrate-mono-mp3' }),
         'Content-Type': 'application/ssml+xml',
       },
       body: this.ssml(text),
-    }), r => r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');
+    };
+    return this.cached(key, signal => fetch(url, { ...req, signal }), r => r.status === 401 || r.status === 403 ? 'The key was refused.' : r.status === 429 ? 'Too many requests (free tier limit?).' : 'Azure answered ' + r.status + '.');
   },
 });
 

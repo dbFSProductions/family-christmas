@@ -142,19 +142,20 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
     this.ensure();
     const { tag } = this.mood();
     const text = tag && line.trim() ? `${tag} ${line}` : line; // never a tag on its own
-    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${text}`;
+    const key = `${this.settings.voice}|${ELEVEN_MODEL}|${ELEVEN_STABILITY}|${text}`;
     // With a family pass the Worker adds the key and the model; it just needs the words.
     // No speed: Eleven v4 has none, so ElevenLabs always speaks at its own pace.
     if (this.viaFamily()) {
-      return this.cached(key, signal => fetch(`${Family.url()}/eleven/speak/${encodeURIComponent(this.settings.voice)}`, {
-        signal,
+      const url = `${Family.url()}/eleven/speak/${encodeURIComponent(this.settings.voice)}`;
+      const req = {   // put together now, in case the voice is changed before it's sent (see Azure's)
         method: 'POST',
         headers: { ...Family.headers(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, stability: ELEVEN_STABILITY }),
-      }), r => this.problem(r));
+      };
+      return this.cached(key, signal => fetch(url, { ...req, signal }), r => this.problem(r));
     }
-    return this.cached(key, signal => fetch(`${ELEVEN_API}/text-to-speech/${encodeURIComponent(this.settings.voice)}`, {
-      signal,
+    const url = `${ELEVEN_API}/text-to-speech/${encodeURIComponent(this.settings.voice)}`;
+    const req = {
       method: 'POST',
       headers: { 'xi-api-key': this.settings.key, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
       body: JSON.stringify({
@@ -162,7 +163,8 @@ const ElevenVoice = cloudVoice('ElevenLabs', 'eleven', {
         model_id: ELEVEN_MODEL,
         voice_settings: { stability: ELEVEN_STABILITY, similarity_boost: 0.75 },
       }),
-    }), r => this.problem(r));
+    };
+    return this.cached(key, signal => fetch(url, { ...req, signal }), r => this.problem(r));
   },
 
   /* ◀ ▶ auditions: play the voice's own free sample clip rather than spend the
